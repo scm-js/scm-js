@@ -21,6 +21,8 @@ import {
   buildMapFile, createBuildCache, DEFAULT_SAVE_OPTIONS, defaultSaveOptions, formatBytes, initialSaveOptions, planSave, SAVE_PRESETS, type MapFormat, type SaveOptions,
 } from "../../editor/save";
 import { issueCounts, validateScenario } from "../../editor/validate";
+import { KNOWN_VERSIONS } from "../../formats/chk/game";
+import { MAP_VERSIONS, mapVersionOf } from "../../formats/chk/scenario";
 import type { ArchiveCompression, MemberInfo } from "../../formats/mpq/scm";
 import {
   DEFAULT_IMAGE_OPTIONS, drawsSprites, exportMapImage, IMAGE_SCALES, imageSize, loadMapImageAssets, renderMapImage,
@@ -343,7 +345,15 @@ export function SaveMapDialog({ entry }: DialogProps) {
   const [built, setBuilt] = useState<{ options: SaveOptions; bytes: Uint8Array } | null>(null);
 
   const plan = useMemo(() => (scenario ? planSave(scenario, extras, opts, storedMembers) : null), [scenario, extras, opts, storedMembers]);
-  const issues = useMemo(() => (scenario ? issueCounts(validateScenario(scenario, { extras })) : null), [scenario, extras]);
+  // What Check Map finds, as a count and the first finding of the worst kind in its own words:
+  // a bare "8 errors" beside the Save button says nothing about whether the file will play.
+  const issues = useMemo(() => {
+    if (!scenario) return null;
+    const found = validateScenario(scenario, { extras });
+    const counts = issueCounts(found);
+    const level = counts.error > 0 ? "error" : "warn";
+    return { level, count: counts[level], first: found.find((i) => i.level === level)?.text ?? "" };
+  }, [scenario, extras]);
 
   // The real bytes, for the size: built a moment after the last change, off the click path.
   // The last few are kept by their options (`createBuildCache`), so going back to a choice
@@ -382,6 +392,15 @@ export function SaveMapDialog({ entry }: DialogProps) {
   const keptExtras = plan ? plan.extras.filter((e) => e.kept).length : 0;
   // The extension only says which game the file is for; say so when it disagrees with the map's revision.
   const revisionMismatch = scenario !== null && archive && (opts.format === "scx") !== (scenario.fileVersion >= 205);
+  // Which versions of the game open the file is the revision's to say, and the first thing someone
+  // with an old map wants to know before saving over it. Not said of a VER the game does not know.
+  const revision = scenario !== null && KNOWN_VERSIONS.includes(scenario.fileVersion) ? MAP_VERSIONS[mapVersionOf(scenario.fileVersion)] : null;
+  const formatHint = opts.format === "chk"
+    ? t("The scenario alone, no archive around it.")
+    : [
+      revision && `${t("Map revision: {label}.", { label: translate(revision.label) })} ${translate(revision.playsIn)}`,
+      revisionMismatch && t("The extension does not change the map's revision; Scenario ▸ Map Revision does."),
+    ].filter(Boolean).join(" ") || undefined;
 
   const archiveLine = !archive
     ? t("none, a bare .chk")
@@ -440,7 +459,7 @@ export function SaveMapDialog({ entry }: DialogProps) {
             </Field>
             <Field
               label={t("Format")}
-              hint={opts.format === "chk" ? t("The scenario alone, no archive around it.") : revisionMismatch ? t("The extension does not change the map's revision; Scenario ▸ Map Revision does.") : undefined}
+              hint={formatHint}
             >
               <Select value={opts.format} onChange={(e) => set("format", e.target.value as MapFormat)} options={FORMAT_OPTIONS} />
             </Field>
@@ -541,12 +560,16 @@ export function SaveMapDialog({ entry }: DialogProps) {
           {plan.warnings.map((w) => (
             <div key={w} className="save-warning"><TriangleAlert size={13} /><span>{w}</span></div>
           ))}
-          {issues && (issues.error > 0 || issues.warn > 0) && (
+          {issues && issues.count > 0 && (
             <div className="save-check">
-              <span className={`badge ${issues.error > 0 ? "danger" : "warn"}`}>
-                {issues.error > 0 ? t("{error, plural, one {# error} other {# errors}}", { error: issues.error }) : t("{warn, plural, one {# warning} other {# warnings}}", { warn: issues.warn })}
+              <span className={`badge ${issues.level === "error" ? "danger" : "warn"}`}>
+                {issues.level === "error" ? t("{error, plural, one {# error} other {# errors}}", { error: issues.count }) : t("{warn, plural, one {# warning} other {# warnings}}", { warn: issues.count })}
               </span>
-              <span className="hint">{t("Check Map found problems. The map saves either way.")}</span>
+              <span className="hint">
+                {issues.first}{" "}
+                {issues.count > 1 && <>{t("{more, plural, one {And # more.} other {And # more.}}", { more: issues.count - 1 })}{" "}</>}
+                {t("The map saves either way.")}
+              </span>
               <Button size="sm" onClick={() => openDialog("validateMap")}>{t("Open Check Map…")}</Button>
             </div>
           )}

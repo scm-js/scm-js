@@ -1206,7 +1206,8 @@
   padding: 8px;
   border-top: 1px solid var(--border);
 }
-.save-check { display: flex; gap: 8px; align-items: center; font-size: var(--fs-sm); }
+.save-check { display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-sm); }
+.save-check .badge { flex: none; }
 .save-check .hint { flex: 1; }
 .save-sections {
   max-height: 240px;

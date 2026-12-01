@@ -165,7 +165,11 @@ Check Map follows the game (evidence `~/github/scm-sim-reader/editor-audit/`):
   list → error "Invalid Scenario", melee → error, UMS → error with triggers / warn without,
   briefing → warn.
 - "ums" in validate = the map has triggers. Melee vs UMS decides: start-location level (melee
-  error/warn, UMS info), which units the game drops (UNIT loader steps 2–4: slot types 1–7,
+  warn, UMS info; one finding for the humans without one and one for the computers, the
+  players as `numberRanges`, so a new map has 1 warning where it had 8 errors; the single-player
+  wording is kept for one. A human without one was an error until 2026-12-01: the user's call
+  that it is a warning, since the game loads the file, nothing is lost, and "melee" is a guess
+  from the map having no triggers; `map check --strict` still fails on it), which units the game drops (UNIT loader steps 2–4: slot types 1–7,
   User Selectable keeps only units.dat group flag 0x80, melee keeps P12 176–178/188/89/90/93–96).
 - `ValidateContext.units` / `.tileset` (the dialog passes `useUnitAssets` + `peekTileset`; the plugin
   API too): without both the unwalkable-ground rule is skipped (no flyer flag without units.dat).

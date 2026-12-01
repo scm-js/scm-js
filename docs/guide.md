@@ -1421,7 +1421,7 @@ saved in the form you want to release.
 
 ### Check Map
 
-![Check Map on a new map: eight players and no start locations yet](images/check-map.webp)
+![Check Map on a new map: no start locations yet](images/check-map.webp)
 
 Tools ▸ Check Map… looks for what the game would refuse or silently drop. A map with no
 triggers is judged as a melee map and one with triggers as a scenario, since that is how
@@ -1435,11 +1435,11 @@ each is played.
   no triggers, which the game plays only as Use Map Settings. A verification table
   (`VCOD`) that fails the game's check for the map's players is reported, and Save puts
   StarEdit's table, which always passes, in its place.
-- **Players and start locations:** a player without a start location, which eliminates
-  them at once in melee and only moves the opening view in a scenario; several start
-  locations for one player (the game uses the last); start locations for Players 9–12;
-  player colours on a StarCraft 1.00 or Hybrid map, which StarCraft 1.16.1 does not show,
-  and colours past the twelve the game takes from the palette.
+- **Players and start locations:** players without a start location, named together, which
+  eliminates them at once in melee and only moves the opening view in a scenario; several
+  start locations for one player (the game uses the last); start locations for Players
+  9–12; player colours on a StarCraft 1.00 or Hybrid map, which StarCraft 1.16.1 does not
+  show, and colours past the twelve the game takes from the palette.
 - **Units the game leaves out:** in a scenario, the placed units of a player whose race is
   User Selectable (the game removes them and hands out melee start units instead) and of a
   slot that is not in the game; in melee, everything but start locations and Player 12's
@@ -1581,7 +1581,10 @@ The Save dialog asks for a file name, a format and what to keep. Everything else
 away underneath and can be left alone:
 
 - **Format**: `.scx` (Brood War), `.scm` (original StarCraft), or a bare `.chk`, the
-  scenario alone with no archive around it.
+  scenario alone with no archive around it. Under it the dialog names the map's revision
+  and which versions of the game play it: a new map is Brood War 1.04, which plays in
+  Brood War (1.16.1 included) and in StarCraft: Remastered. Scenario ▸ Map Revision
+  changes the revision; the extension does not.
 - **What to keep**: *Everything* writes the whole file, so any editor can open it with
   nothing lost. *Smallest that plays* leaves out the parts only an editor reads (the
   isometric record, the editor's copies of the player settings and so on) and compresses
@@ -1600,9 +1603,10 @@ away underneath and can be left alone:
 - **Sections** (folded): every section the file will hold, with its size and whether it
   changed, was left out or was merged.
 
-If Check Map finds problems, the dialog says how many beside a button that opens it; the
-map saves either way. The options confirmed here are what Ctrl+S reuses for that map from
-then on.
+If Check Map finds problems, the dialog says how many and gives the first in full, beside
+a button that opens Check Map for the rest; the map saves either way. A new map has one
+warning: it has no start locations yet. The options confirmed here are what Ctrl+S reuses
+for that map from then on.
 
 **The file a save replaces** is kept, so a bad save can be undone:
 

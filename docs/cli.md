@@ -872,8 +872,8 @@ $ scmjs map new maps/ridge.scx --size 96x64 --tileset jungle --players 2
 | `--revision remastered` | The file's revision, any of the five `map set` takes: original, hybrid, broodwar (the default), remastered, remasteredHybrid, in any case |
 | `--force` | Writes over a file that is already there; without it the command refuses |
 
-Without `--players` the map has no start locations, so Check Map finds an error for each
-open slot; the command says so under its line.
+Without `--players` the map has no start locations, which Check Map warns about; the
+command says so under its line.
 
 A name ending in `.chk` writes the bare scenario, and a name with no extension gets the
 revision's (`.scx`, or `.scm` for the original and hybrid ones). A name with another

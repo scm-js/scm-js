@@ -7,7 +7,7 @@ import { ActionType, ConditionType, PlayerGroup, SwitchAction, TriggerFlag } fro
 import { START_LOCATION } from "../src/data/units";
 import { makeUnit } from "../src/editor/units";
 import { newAction, newCondition, newTrigger } from "../src/editor/triggers";
-import { issueCounts, triggerIssues, UNIT_LIMIT, validateScenario } from "../src/editor/validate";
+import { issueCounts, numberRanges, triggerIssues, UNIT_LIMIT, validateScenario } from "../src/editor/validate";
 import { decodeCv5, type Tileset } from "../src/formats/tileset/decode";
 
 function fresh() {
@@ -87,6 +87,34 @@ describe("validateScenario", () => {
     const ums = texts(scn);
     expect(ums).toContain("info: No start location for Player 3 (slot is Computer): in a Use Map Settings game the view starts at the top-left corner.");
     expect(ums.some((t) => t.startsWith("error: Player 10 has a start location. Only Players 1–8 can"))).toBe(true);
+  });
+
+  it("says once that several players have no start location", () => {
+    // A new map: eight open slots, nothing placed. One thing left to do, so one finding.
+    const blank = validateScenario(createScenario({ width: 64, height: 64, era: 0, name: "New" }));
+    // A warning: the file is as the game wants it, and the map is only not finished.
+    expect(blank.filter((i) => i.level !== "info").map((i) => `${i.level}: ${i.text}`)).toEqual([
+      "warn: No start location for Players 1–8 (slots are Human): in a melee game those players get no start units and are eliminated at once.",
+    ]);
+    expect(blank.find((i) => i.level === "warn")?.target).toEqual({ kind: "dialog", id: "playerSettings" });
+    // Humans and computers are named apart.
+    const scn = createScenario({ width: 64, height: 64, era: 0, name: "New" });
+    scn.playerTypes[2] = PlayerType.Computer;
+    scn.playerTypes[3] = PlayerType.Computer;
+    scn.units.push(makeUnit(null, START_LOCATION, 0, 300, 300, 0));
+    scn.units.push(makeUnit(null, START_LOCATION, 5, 500, 500, 1));
+    const out = texts(scn).filter((t) => t.includes("No start location"));
+    expect(out).toEqual([
+      "warn: No start location for Players 2, 5, 7, 8 (slots are Human): in a melee game those players get no start units and are eliminated at once.",
+      "warn: No start location for Players 3, 4 (slots are Computer): in a melee game those players get no start units and are eliminated at once.",
+    ]);
+    scn.triggers.push(newTrigger());
+    expect(texts(scn).filter((t) => t.includes("No start location"))).toEqual([
+      "info: No start location for Players 2, 5, 7, 8 (slots are Human): in a Use Map Settings game their view starts at the top-left corner.",
+      "info: No start location for Players 3, 4 (slots are Computer): in a Use Map Settings game their view starts at the top-left corner.",
+    ]);
+    expect(numberRanges([1])).toBe("1");
+    expect(numberRanges([1, 2, 3, 5, 7, 8])).toBe("1–3, 5, 7, 8");
   });
 
   it("checks units and locations", () => {

@@ -362,6 +362,9 @@ what stays on your computer, and that the scmJS desktop app does not link yet.
 
 ## When something goes wrong
 
+What you may see when the AI and scmJS are not working together, and what to do about
+each.
+
 | What you see | What to do |
 | --- | --- |
 | The AI does not seem to know scmJS, says it has no such tools, or searches your computer for scmJS instead | In Claude Desktop, check that scmJS is switched on under **Settings ▸ Desktop app ▸ Extensions** (it is off after the install), and start a new chat. A Code session in Claude Desktop does not get extensions: ask in a chat. In other apps, restart the app after changing its MCP settings. |
@@ -792,6 +795,9 @@ trace or cost run plays, an AI app that shows progress is sent the frame reached
 cancelling the request stops the game.
 
 ## In the source
+
+For developers. The tools are built on the command line's own functions, so a tool and its
+command give the same answer.
 
 | File | What it holds |
 | --- | --- |

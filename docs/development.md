@@ -151,6 +151,8 @@ tests and the build run on every pull request and every push to `main`.
 
 ## Repository layout
 
+What each folder and file at the top of the repository holds:
+
 ```
 index.html      The editor's page, with the boot splash in plain markup
 data.html       The Game Data page, on its own

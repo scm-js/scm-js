@@ -116,6 +116,17 @@ function hasSection(scn: Scenario, name: string): boolean {
   return scn.chk.sections.some((s) => s.name === name) || scn.dirty.has(name);
 }
 
+/** Ascending numbers as runs, a run of three or more as a range: 1, 2, 3, 5, 7, 8 is "1–3, 5, 7, 8". */
+export function numberRanges(numbers: readonly number[]): string {
+  const runs: string[] = [];
+  for (let i = 0; i < numbers.length; i++) {
+    const from = numbers[i];
+    while (i + 1 < numbers.length && numbers[i + 1] === numbers[i] + 1) i++;
+    runs.push(numbers[i] === from ? String(from) : numbers[i] === from + 1 ? `${from}, ${numbers[i]}` : `${from}–${numbers[i]}`);
+  }
+  return runs.join(", ");
+}
+
 export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issue[] {
   const issues: Issue[] = [];
   const add = (level: IssueLevel, text: string, where: string, target?: IssueTarget) => { issues.push({ level, text, where, target }); };
@@ -206,16 +217,31 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
     add("warn", t("Player {n}'s colour, {name}, is past the twelve the game takes as a palette colour: older versions show a wrong colour and Remastered the player's usual one.", { n: p + 1, name: colorName(scn.playerColors[p]) }), msg("Players"), { kind: "dialog", id: "playerColors" });
   }
   const starts = scn.units.map((u, index) => ({ u, index })).filter(({ u }) => u.unitId === START_LOCATION);
+  // Melee puts a player's start units at the start location, and without one the player is
+  // eliminated at once. A Use Map Settings game starts fine; only the view starts at the top-left.
+  // One finding for the humans and one for the computers, however many lack one: a new map has
+  // eight open slots and no start locations, and that is one thing left to do, not eight.
+  // A warning, not an error: the game loads the map and nothing in the file is wrong or lost,
+  // and "melee" here is only the guess that a map with no triggers is one.
+  for (const kind of [PlayerType.Human, PlayerType.Computer]) {
+    const without: number[] = [];
+    scn.playerTypes.forEach((type, p) => { if (type === kind && !starts.some(({ u }) => u.owner === p)) without.push(p + 1); });
+    if (without.length === 0) continue;
+    const type = kind === PlayerType.Human ? t("Human") : t("Computer");
+    const level: IssueLevel = ums ? "info" : "warn";
+    const target: IssueTarget = { kind: "dialog", id: "playerSettings" };
+    if (without.length === 1) {
+      if (!ums) add(level, t("No start location for Player {n} (slot is {type}): in a melee game that player gets no start units and is eliminated at once.", { n: without[0], type }), msg("Players"), target);
+      else add(level, t("No start location for Player {n} (slot is {type}): in a Use Map Settings game the view starts at the top-left corner.", { n: without[0], type }), msg("Players"), target);
+    } else {
+      const players = numberRanges(without);
+      if (!ums) add(level, t("No start location for Players {players} (slots are {type}): in a melee game those players get no start units and are eliminated at once.", { players, type }), msg("Players"), target);
+      else add(level, t("No start location for Players {players} (slots are {type}): in a Use Map Settings game their view starts at the top-left corner.", { players, type }), msg("Players"), target);
+    }
+  }
   scn.playerTypes.forEach((type, p) => {
     const mine = starts.filter(({ u }) => u.owner === p);
     const playable = type === PlayerType.Human || type === PlayerType.Computer;
-    // Melee puts a player's start units at the start location, and without one the player is
-    // eliminated at once. A Use Map Settings game starts fine; only the view starts at the top-left.
-    if (playable && mine.length === 0) {
-      const slot = type === PlayerType.Human ? t("Human") : t("Computer");
-      if (!ums) add(type === PlayerType.Human ? "error" : "warn", t("No start location for Player {n} (slot is {type}): in a melee game that player gets no start units and is eliminated at once.", { n: p + 1, type: slot }), msg("Players"), { kind: "dialog", id: "playerSettings" });
-      else add("info", t("No start location for Player {n} (slot is {type}): in a Use Map Settings game the view starts at the top-left corner.", { n: p + 1, type: slot }), msg("Players"), { kind: "dialog", id: "playerSettings" });
-    }
     // StarCraft 1.16.1 writes a start location of Players 9–12 past the end of its table.
     if (p >= 8 && mine.length > 0) add("error", t("Player {v} has a start location. Only Players 1–8 can: StarCraft 1.16.1 writes it past the end of its table, and Remastered ignores it.", { v: p + 1 }), msg("Players"), { kind: "unit", index: mine[0].index });
     else if (!playable && type !== PlayerType.Rescuable && mine.length > 0) add("warn", t("Player {v} has a start location but its slot is not playable.", { v: p + 1 }), msg("Players"), { kind: "unit", index: mine[0].index });

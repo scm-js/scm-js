@@ -161,7 +161,7 @@ arguments give the same file. Exits 2 when the file is there (--force overwrites
       const r = await writeNewMap(file, { width, height, tileset, name: o.name !== undefined ? mapText(o.name) : piped ? "Untitled Scenario" : nameFromFile(file), description: mapText(o.description), version: revision, players, layout: layout as (typeof LAYOUTS)[number] });
       if (o.json) { print(JSON.stringify({ file, ...r }, null, 2)); return; }
       say(piped, `${mark.ok} ${pc.bold(piped ? t("standard output") : relative(process.cwd(), r.path) || r.path)}: ${r.width} × ${r.height}${dot}${translate(r.tileset)}${dot}${translate(r.version)}${r.starts ? `${dot}${t("{n, plural, one {# start location} other {# start locations}}", { n: r.starts })}` : ""}${dot}${size(r.bytes)}`,
-        r.starts ? null : pc.dim(`  ${t("No start locations yet, so Check Map finds an error for each open slot; --players <n> lays them out for n players and closes the other slots.")}`));
+        r.starts ? null : pc.dim(`  ${t("No start locations yet, which Check Map warns about; --players <n> lays them out for n players and closes the other slots.")}`));
     });
 
   map.command("generate").description(t("a symmetric melee map from a seed, laid with your copy of the game's tileset")).argument("<map>", t("the file to write: .scx, .scm or .chk")).addOption(json)

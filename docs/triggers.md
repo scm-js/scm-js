@@ -2531,6 +2531,8 @@ Players 9 to 12, as in 1.16.1. (Found playing Remastered.)
 
 ## In the source
 
+For developers. Where the editor reads, writes and describes triggers.
+
 | What | Where |
 | --- | --- |
 | The trigger record, its flags and the numbers of every condition and action | `src/formats/chk/sections/triggers.ts` |

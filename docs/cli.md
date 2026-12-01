@@ -512,7 +512,10 @@ ums.scx         Test Scenario             64 × 64  Badlands      Brood War 1.04
 `scmjs map check` runs Check Map, as the editor does, and lists the errors and then the
 warnings, each with the part of the map it is in. `--all` adds the notes. The command
 exits with 1 when a map has errors, so it can stop a build; `--strict` fails a map on
-warnings too.
+warnings too. An error is something the game refuses or the file loses, such as a missing
+section or a unit outside the map. A warning is a map the game accepts but that will not
+play as meant, such as a melee map whose players have no start location, so a build that
+should stop on those needs `--strict`.
 
 ![map check over several maps: one with no problems, others with warnings](images/cli-map-check.webp)
 
@@ -872,8 +875,8 @@ $ scmjs map new maps/ridge.scx --size 96x64 --tileset jungle --players 2
 | `--revision remastered` | The file's revision, any of the five `map set` takes: original, hybrid, broodwar (the default), remastered, remasteredHybrid, in any case |
 | `--force` | Writes over a file that is already there; without it the command refuses |
 
-Without `--players` the map has no start locations, so Check Map finds an error for each
-open slot; the command says so under its line.
+Without `--players` the map has no start locations, which Check Map warns about; the
+command says so under its line.
 
 A name ending in `.chk` writes the bare scenario, and a name with no extension gets the
 revision's (`.scx`, or `.scm` for the original and hybrid ones). A name with another

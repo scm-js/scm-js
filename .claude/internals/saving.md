@@ -49,8 +49,11 @@ and *What to keep* in front; **Archive** and **Sections** are `<details>` folds 
 summaries carry the current state (compression · encrypted · n of m other files; kept sections ·
 chk size). The Archive fold starts open only when the options differ from `defaultSaveOptions` for
 this map (compression, encryption, or an omitted extra) — nothing is persisted. The revision hint
-under Format shows only when the extension disagrees with `fileVersion`. Check Map shows only with
-errors or warnings.
+under Format names the revision and what plays it (`MAP_VERSIONS[…].playsIn`, not said for a VER
+outside `KNOWN_VERSIONS`), and adds the extension line only when the extension disagrees with
+`fileVersion`. Check Map shows only with errors or warnings, as the count and the first finding of
+the worst level in its own words ("and n more"): a user-perspective review (2026-12-01) read a bare
+"8 errors" on a new map as the save not being trustworthy (a new map now shows one warning).
 
 `mapIo.ts` keeps the File System Access handle (`MapFileHandle`, typed locally — the DOM lib lacks the
 permission methods) from `pickMapFile`, `droppedHandle` (must be *called* inside the drop event) and

@@ -12,6 +12,9 @@ run only inside the game that the play page and the engine's bot runners play.
 
 ## Three ways in
 
+A mod can be worked on from the command line, played on the play page, and given to the
+editor to make maps for.
+
 **The command line.** `scmjs mod` reads a mod from what it ships as — a folder of files,
 an `.mpq`, a self-executing `.exe` or a `.zip` — says what it is, unpacks it into a folder
 of text, checks it, compares two versions, packs it again and hands it to the play page.
@@ -969,6 +972,9 @@ give `--bot cosmonarchy-example` in step 5.
 - Remastered's own formats (`.anim`, `.dds`) are kept as bytes.
 
 ## In the source
+
+For developers. Reading a mod is a library of its own, and the folder's form, the checks
+and the commands are in the editor's repository.
 
 | File | Does |
 | --- | --- |

@@ -22,7 +22,15 @@ the build writes `sitemap.xml` (every emitted page) and `robots.txt`; a local or
 build has no domain to be absolute against and leaves all of it out. A guide page's
 `<meta name=description>` is `summaryOf` — sentences from the top until there is about a
 search result's worth, or the page's `###` headings when it opens on a table — while its
-card on the section page stays `firstLine`, one sentence. A source may set `pageTitle`, which
+card on the section page is `cardLine`: the opening sentence, the next one too when the first
+is under 60 characters ("There are two kinds."), list items read as prose, markup stripped with
+what was in backticks masked so its punctuation ends nothing. Prose below the page's first table
+or code block is not the opening; a page with under 40 characters of opening is described by its
+`###` headings. Past 190 characters the card ends at its last colon or semicolon (still a
+sentence), else on the whole sentences it has, and only a single over-long sentence is cut, at a
+comma or between words. `tests/docs.test.ts` fails on a page whose card is empty, so a page that
+is only a table needs a sentence above it (the older `firstLine` left six cards empty, cut
+mid-word, and began some in the middle of a list item). A source may set `pageTitle`, which
 makes its pages' `<title>` "`<page> — <pageTitle>`" instead of "… — scmJS StarCraft map editor":
 the trigger reference and the CHK reference use it, since those pages are found by the name of
 one action or section, and so do the user guide and the map-files guide. Every title names

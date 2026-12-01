@@ -28,7 +28,7 @@ import { highlight } from "../scripts/lib/docs/render.mjs";
 // @ts-expect-error - as above.
 import { codeBlocksOf, playgroundUrl, runnableSnippets } from "../scripts/lib/docs/tryit.mjs";
 // @ts-expect-error - as above.
-import { firstLine, plainTextOf, sitemapXml, summaryOf } from "../scripts/build-docs.mjs";
+import { cardLine, plainTextOf, sitemapXml, summaryOf } from "../scripts/build-docs.mjs";
 // @ts-expect-error - as above.
 import { docFiles, wrap, WIDTH } from "../scripts/wrap-docs.mjs";
 
@@ -185,10 +185,55 @@ describe("rendering", () => {
     expect(plainTextOf("<p>a &amp; <code>b</code></p>")).toBe("a & b");
   });
 
-  it("takes a page's first sentence for its card", () => {
-    expect(firstLine("Layers along the left rail. And more.\n\nNext para.")).toBe("Layers along the left rail.");
-    expect(firstLine("```sh\nnpm run dev\n```\n\nThe dev server.")).toBe("The dev server.");
-    expect(firstLine("![The editor window](docs/images/editor.webp)\n\nThe parts, numbered.")).toBe("The parts, numbered.");
+  it("takes a page's opening sentence for its card", () => {
+    const card = (body: string, headings: { text: string }[] = []) => cardLine({ body, headings });
+    const long = "Layers along the left rail, each with a palette of its own and a set of tools.";
+    expect(card(`${long} And more.\n\nNext para.`)).toBe(long);
+    expect(card("![The editor window](docs/images/editor.webp)\n\nThe parts of the window, each numbered in the picture.")).toBe("The parts of the window, each numbered in the picture.");
+    // A sentence that says too little takes the next one with it.
+    expect(card("There are two kinds of sprite. Pure sprites are a graphic drawn where it stands.")).toBe("There are two kinds of sprite. Pure sprites are a graphic drawn where it stands.");
+    // Markup goes, and what was in backticks is not read for punctuation.
+    expect(card("The revision is the `VER ` value. It decides which *sections* the game **reads**:\n\n| a |")).toBe("The revision is the VER value. It decides which sections the game reads.");
+    expect(card("**`on.*` runs a function each time something happens to a unit**, from the frame it is written on.")).toBe("on.* runs a function each time something happens to a unit, from the frame it is written on.");
+    expect(card("The files are `a. b` and `c: d`, which the editor reads when it opens a map of this kind.")).toBe("The files are a. b and c: d, which the editor reads when it opens a map of this kind.");
+  });
+
+  it("gives a card whole sentences where it can", () => {
+    const card = (body: string, headings: { text: string }[] = []) => cardLine({ body, headings });
+    const tail = "one, two and three, ".repeat(12);
+    // Too long: ended at the colon, where it is still a sentence.
+    expect(card(`The editor opens replays and shows, on the map the game was played on, what the players did: ${tail}and more.`)).toBe("The editor opens replays and shows, on the map the game was played on, what the players did.");
+    // A short sentence stays alone when the next will not fit.
+    expect(card(`Each player's race. In a game ${tail}and more.`)).toBe("Each player's race.");
+    // One sentence too long for the card is cut after a word, never inside one.
+    const cut = card(`A protected map is ${tail}and more.`);
+    expect(cut.length).toBeLessThanOrEqual(190);
+    expect(cut).toMatch(/(one|two and three)…$/);
+    // A list is prose, a continuation line with it; a paragraph that is nearly enough is not filled from the list.
+    expect(card("- The command line keeps and lists plugins and never\n  runs them on your computer.\n- Another.")).toBe("The command line keeps and lists plugins and never runs them on your computer.");
+    expect(card("1. Install the app and sign in.\n2. Download the extension for your computer:\n   - Windows")).toBe("Install the app and sign in. Download the extension for your computer.");
+    expect(card("The window has nine parts, numbered below.\n\n1. **Menu bar.** Everything.")).toBe("The window has nine parts, numbered below.");
+  });
+
+  it("describes a page that opens on a table or a listing by its headings", () => {
+    const headings = [{ text: "Conditions and actions" }, { text: "Names from the map" }];
+    expect(cardLine({ body: "A trigger is one call:\n\n```ts\ntrigger();\n```\n\nProse about the listing, which is not the page's opening.", headings })).toBe("Conditions and actions, Names from the map.");
+    expect(cardLine({ body: "### Terms\n\n| a | b |\n\nProse about the table above, further down the page.", headings })).toBe("Conditions and actions, Names from the map.");
+    expect(cardLine({ body: "```sh\nnpm run dev\n```\n\nThe dev server." })).toBe("The dev server.");
+    expect(cardLine({ body: "| a |" })).toBe("");
+  });
+
+  it("has something to say on every page's card", () => {
+    for (const source of SOURCES) {
+      for (const page of buildGuide(source, read(source.file)).pages) {
+        const card: string = cardLine(page);
+        const where = `${source.file} ▸ ${page.title}: "${card}"`;
+        expect(card.length, where).toBeGreaterThanOrEqual(12);
+        expect(card.length, where).toBeLessThanOrEqual(190);
+        expect(card, where).not.toMatch(/ {2}|:$/);
+        expect(/^\d+\.$/.test(card), where).toBe(false);
+      }
+    }
   });
 
   it("describes a page with enough of its opening to say what it is about", () => {

@@ -6,6 +6,7 @@
  * `plugin.running` line for each plugin that is running. The layer, the terrain tool, the
  * mirror and a plugin's view in the map's place (a replay) are counted as they change,
  * however they were changed, and a replay dropped anywhere on the page is counted as opened.
+ * In the desktop app none of that runs: it only says it opened (`countDesktopOpen`).
  */
 import { useEffect, useRef } from "react";
 import { useAtomValue, useStore } from "jotai";
@@ -15,7 +16,7 @@ import { activeLayerAtom, symmetryAtom, terrainModeAtom } from "../atoms/editorA
 import { currentAssetSource } from "../gamedata/source";
 import { locale } from "../i18n";
 import { DEFAULT_REGISTRIES, pluginKey } from "../plugins/defaults";
-import { count, countingHere, countingWanted, countReplays, gameDataOf, modOf, pluginName, setCounting, setListedPlugins } from "../services/usage";
+import { count, countDesktopOpen, countingHere, countingOpensOnly, countingWanted, countReplays, gameDataOf, modOf, pluginName, setCounting, setListedPlugins } from "../services/usage";
 
 let started = false;
 
@@ -35,6 +36,8 @@ export function useUsageCounts() {
       if (countingHere() && wanted !== on) { store.set(preferencesAtom, { ...store.get(preferencesAtom), counting: wanted }); return; }
     }
     setCounting(on);
+    // The desktop app's one hit for this open, once the preference has its answer.
+    if (on) countDesktopOpen();
   }, [on, store]);
 
   useEffect(() => {
@@ -44,7 +47,7 @@ export function useUsageCounts() {
   }, [registries]);
 
   useEffect(() => {
-    if (!countingHere()) return;
+    if (!countingHere() || countingOpensOnly()) return;
     const subs = [
       store.sub(activeLayerAtom, () => count("layer", { id: store.get(activeLayerAtom) })),
       store.sub(terrainModeAtom, () => count("terrain.mode", { mode: store.get(terrainModeAtom) })),
@@ -65,7 +68,7 @@ export function useUsageCounts() {
   }, [store]);
 
   useEffect(() => {
-    if (!pluginsStarted || started || !countingHere()) return;
+    if (!pluginsStarted || started || !countingHere() || countingOpensOnly()) return;
     started = true;
     const runtimes = Object.values(store.get(pluginRuntimesAtom));
     const source = currentAssetSource(), mod = modOf(source);

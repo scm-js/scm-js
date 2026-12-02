@@ -243,10 +243,10 @@ Each release has `scmjs` as a single program with Node inside it:
 
 | System | Download |
 | --- | --- |
-| Windows (x64) | [scmjs-cli-windows-x64.zip](https://github.com/scm-js/scm-js/releases/latest/download/scmjs-cli-windows-x64.zip) |
-| macOS (Apple silicon) | [scmjs-cli-macos-arm64.tar.gz](https://github.com/scm-js/scm-js/releases/latest/download/scmjs-cli-macos-arm64.tar.gz) |
-| macOS (Intel) | [scmjs-cli-macos-x64.tar.gz](https://github.com/scm-js/scm-js/releases/latest/download/scmjs-cli-macos-x64.tar.gz) |
-| Linux (x64) | [scmjs-cli-linux-x64.tar.gz](https://github.com/scm-js/scm-js/releases/latest/download/scmjs-cli-linux-x64.tar.gz) |
+| Windows (x64) | [scmjs-cli-windows-x64.zip](https://scmjs.dev/download/scmjs-cli-windows-x64.zip) |
+| macOS (Apple silicon) | [scmjs-cli-macos-arm64.tar.gz](https://scmjs.dev/download/scmjs-cli-macos-arm64.tar.gz) |
+| macOS (Intel) | [scmjs-cli-macos-x64.tar.gz](https://scmjs.dev/download/scmjs-cli-macos-x64.tar.gz) |
+| Linux (x64) | [scmjs-cli-linux-x64.tar.gz](https://scmjs.dev/download/scmjs-cli-linux-x64.tar.gz) |
 
 Each archive holds `scmjs` (`scmjs.exe` on Windows) and the licences of what is inside it.
 Put the program in a folder on your PATH so that `scmjs` works from any folder.
@@ -259,7 +259,7 @@ On macOS and Linux, download and unpack it in one step, using the file name for 
 system from the table:
 
 ```sh
-curl -L https://github.com/scm-js/scm-js/releases/latest/download/scmjs-cli-linux-x64.tar.gz | tar -xz scmjs
+curl -L https://scmjs.dev/download/scmjs-cli-linux-x64.tar.gz | tar -xz scmjs
 sudo mv scmjs /usr/local/bin/
 ```
 

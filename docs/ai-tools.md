@@ -26,11 +26,11 @@ Desktop.
 
 1. Install [Claude Desktop](https://claude.ai/download) and sign in.
 2. Download the scmJS extension for your computer:
-   - [Windows](https://github.com/scm-js/scm-js/releases/latest/download/scmjs-mcp-windows-x64.mcpb)
+   - [Windows](https://scmjs.dev/download/scmjs-mcp-windows-x64.mcpb)
    - [Mac with Apple silicon (M1 or
-     later)](https://github.com/scm-js/scm-js/releases/latest/download/scmjs-mcp-macos-arm64.mcpb)
+     later)](https://scmjs.dev/download/scmjs-mcp-macos-arm64.mcpb)
    - [Mac with an Intel
-     processor](https://github.com/scm-js/scm-js/releases/latest/download/scmjs-mcp-macos-x64.mcpb)
+     processor](https://scmjs.dev/download/scmjs-mcp-macos-x64.mcpb)
 
    On a Mac, **Apple menu ▸ About This Mac** says which you have: "Chip" means Apple
    silicon, "Processor … Intel" means Intel.

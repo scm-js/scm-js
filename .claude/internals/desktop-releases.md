@@ -260,6 +260,30 @@ bundle (`scmjs://`), and none of those may report. The "real users" figure is th
 forwarder's own count of `HEAD /StarEdit.zip` (one per install started, web only — the desktop goes
 to Blizzard directly), written to its Analytics Engine dataset. The site's privacy page has to
 keep saying what is counted.
+
+**Desktop opens** (2026-12-02, the user's ask for "real users" rather than GitHub's download
+totals): the packaged app — `location.protocol === "app:"` and the bridge there, so
+`dev:desktop` against the Vite server never reports — sends ONE hit a session,
+`countDesktopOpen` in `services/usage.ts`, called from `useUsageCounts` once the preference has
+its answer: a `view` of `https://scmjs.dev/desktop/` with `version` (APP_VERSION; ai-server reads
+the channel from `-nightly`), `language`, `screen`, and `flags`/`firstWeek` from `openFlags`,
+the same bits and the same `scmjs.visits` record shape as the site's tracker (kept in the app's
+own `app://scmjs` storage; stable and nightly share `appId`, so they share it). Sent with
+`sendBeacon` (fetch `no-cors` as the fallback) to `scmjs.dev/_e`, whose worker accepts the
+`app://scmjs` origin; ai-server files it as app `desktop`, kept out of the web visitor numbers.
+No feature counts in the app: `count()` still needs `hosted`, and the hook's feature
+subscriptions are skipped when `countingOpensOnly()`. `countingHere()` is true in the app so
+Preferences ▸ General ▸ Privacy shows there, worded for opens only. The forwarder's
+`HEAD /StarEdit.zip` count above is now the web's figure only.
+
+**Download links**: the site and `docs/{installing,cli,ai-tools}.md` link to
+`scmjs.dev/download/<asset>` / `scmjs.dev/download/nightly/<asset>`; the front-door worker
+(`downloadPlace`, `countDownload`) 302s to GitHub's `/releases/latest/download/` or the nightly
+tag and relays one `download` event `{ file, channel, from }` on a GET. The asset names here and
+`electron-builder.yml`'s `artifactName`s must still change together. The worker cannot read
+`scmjs.counting`, so the site's script adds `?nocount` to its download links where it is `off`
+(no cookie: the privacy page promises none). Package-manager manifests keep GitHub's versioned
+URLs.
 A `v*` tag also pushes the **container image**: the `image` job downloads the `web` job's own zip,
 unzips it and builds `docker/Dockerfile` (nginx + `docker/nginx.conf`, no `RUN` step, so
 `linux/amd64,linux/arm64` is one buildx manifest and needs no QEMU) to `ghcr.io/<repo>` as `latest`,

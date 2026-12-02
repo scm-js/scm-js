@@ -624,19 +624,24 @@ the same commit.
 ### Download links
 
 GitHub redirects `/releases/latest/download/<asset>` to the newest release that is not a
-prerelease or a draft, so the download buttons on the site are plain links that never need
-updating and never resolve to a nightly:
+prerelease or a draft, so a download link never needs updating and never resolves to a
+nightly. The site and these guides link to `scmjs.dev/download/<asset>` (and
+`scmjs.dev/download/nightly/<asset>`) instead, which the site's front door sends on to
+that GitHub address after counting the download:
 
 ```
-https://github.com/scm-js/scm-js/releases/latest/download/scmJS-windows-x64-setup.exe
-https://github.com/scm-js/scm-js/releases/latest/download/scmJS-windows-x64.zip
-https://github.com/scm-js/scm-js/releases/latest/download/scmJS-macos-arm64.dmg
-https://github.com/scm-js/scm-js/releases/latest/download/scmJS-macos-x64.dmg
-https://github.com/scm-js/scm-js/releases/latest/download/scmJS-linux-x86_64.AppImage
-https://github.com/scm-js/scm-js/releases/latest/download/scmJS-linux-amd64.deb
-https://github.com/scm-js/scm-js/releases/latest/download/scmJS-web.zip
-https://github.com/scm-js/scm-js/releases/download/nightly/scmJS-windows-x64-setup.exe
+https://scmjs.dev/download/scmJS-windows-x64-setup.exe
+https://scmjs.dev/download/scmJS-windows-x64.zip
+https://scmjs.dev/download/scmJS-macos-arm64.dmg
+https://scmjs.dev/download/scmJS-macos-x64.dmg
+https://scmjs.dev/download/scmJS-linux-x86_64.AppImage
+https://scmjs.dev/download/scmJS-linux-amd64.deb
+https://scmjs.dev/download/scmJS-web.zip
+https://scmjs.dev/download/nightly/scmJS-windows-x64-setup.exe
 ```
+
+Package managers (winget, Scoop, Homebrew) keep GitHub's own addresses: they check each
+file against a hash and need an address that never moves to another release.
 
 The redirect can only resolve a fixed file name, so asset names carry no version; the
 version is in the release title, the notes and `latest*.yml`. To withdraw a bad release,

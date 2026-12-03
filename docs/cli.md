@@ -1682,7 +1682,7 @@ The files are in the map all the same, so the corrected file alone is enough:
 ```
 $ scmjs map script import ridge.scx script/main.ts
 ridge.scx: main.ts changed · written to ridge.scx · 4.3 KB
-✔ compiles: 2 triggers · TrigScript 4.5.0, TypeScript 6.0.3
+✔ compiles: 2 triggers · TrigScript 4.6.0, TypeScript 6.0.3
 The map's triggers are as they were: scmjs map build applies the script.
 ```
 

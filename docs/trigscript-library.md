@@ -706,9 +706,10 @@ order the player gives afterwards stands.
 
 **A gas building still being built.** A worker the player right-clicks onto their own gas
 building while it is going up waits the same way a rallied one does, so workers can be
-sent to the gas before it is ready. A waiting worker that is given another order, or
-stopped before it gets near the building, is left alone. An Assimilator is finished once
-it has warped in, not when its build time runs out.
+sent to the gas before it is ready. That holds for a worker right-clicked from right
+beside the building too, such as the Probe that has just placed an Assimilator. A waiting
+worker that is given another order, or stopped before it gets near the building, is left
+alone. An Assimilator is finished once it has warped in, not when its build time runs out.
 
 Computer players' workers and units made by Create Unit are left alone. A field or a gas
 building that is already busy is the game's to sort out, as it is when the player

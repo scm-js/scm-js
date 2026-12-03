@@ -1021,12 +1021,13 @@ game raised its under-attack alert for the unit within the last second or so, wh
 does for a hit out of the player's view), `hasTarget` (its order is aimed at a unit),
 `orderTarget` (the unit its order is aimed at, such as the one it follows, attacks or
 mines, or `null`), `orderTargetX` and `orderTargetY` (where its order is aimed, in
-pixels), `orderState` (how far it has got with its order, from 0 as the order starts; what
-each number means is the order's own), `queuedOrders` (how many orders wait behind the one
-it is doing, such as those a shift-click adds), `acidSpores` (0 to 9), `opticalFlare`
-(whether it is blinded) and `inTransport`. The game keeps these to itself: writing a
-position ends the game with "EUD not supported", and a cloak write shows nothing. The
-editor marks such a write as you type.
+pixels), `moveTarget` (the unit its movement was last aimed at, kept after the order ends
+until its next command, or `null`), `orderState` (how far it has got with its order, from
+0 as the order starts; what each number means is the order's own), `queuedOrders` (how
+many orders wait behind the one it is doing, such as those a shift-click adds),
+`acidSpores` (0 to 9), `opticalFlare` (whether it is blinded) and `inTransport`. The game
+keeps these to itself: writing a position ends the game with "EUD not supported", and a
+cloak write shows nothing. The editor marks such a write as you type.
 
 `a.distanceTo(b)` is how far apart two units are, in pixels, as the game measures a
 weapon's or a spell's range: from the edge of one to the edge of the other, 0 when they

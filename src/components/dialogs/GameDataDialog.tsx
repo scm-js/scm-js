@@ -73,9 +73,9 @@ function explain(source: AssetSource | null): string {
   if (!source) return t("Still looking.");
   switch (source.kind) {
     case "bundled": return source.desktop ? t("Extracted into the app's data folder from your StarCraft installation.") : t("The graphics ship with this build.");
-    case "stored": return t("Terrain and units draw from this copy, and it is here next time.");
-    case "reader": return t("These files are read from a folder, or handed over by a plugin, as they are asked for; nothing is kept for next time.");
-    case "none": return t("The editor is running without Blizzard’s assets — terrain is flat colours and units are markers.");
+    case "stored": return t("Terrain and units are drawn from this copy, and it is kept for next time.");
+    case "reader": return t("These files are read from a folder, or supplied by a plugin, when they are needed. Nothing is kept for next time.");
+    case "none": return t("The editor is running without Blizzard’s graphics, so terrain is drawn in flat colours and units as markers.");
   }
 }
 
@@ -112,7 +112,7 @@ export function GameDataDialog({ entry }: DialogProps) {
 
 /** Said of a data set whose mod lies over StarDat.mpq and BrooDat.mpq without the patch, or over a copy made so. */
 function unpatchedSetWords(): string {
-  return t("This data set lies over the game's archives without {patch}, so the tables its mod does not replace (unit costs, build times and more) are the game's from before its patches. Give the game's own copy the patch (Remove copy, then the StarCraft folder or all three archives), then add the data set again: it is laid over that copy.", { patch: PATCH_NAME });
+  return t("This data set is laid over game archives that lack {patch}, so the tables its mod does not replace (unit costs, build times and more) come from the unpatched game. To fix this, add the patch to the game's own copy (Remove copy, then choose the StarCraft folder or all three archives), then add the data set again so that it is laid over that copy.", { patch: PATCH_NAME });
 }
 
 /**
@@ -179,7 +179,7 @@ export function GameDataBody({ onReady }: { onReady?: (next: AssetSource) => voi
     }
   };
 
-  const kept = (where: "opfs" | "memory") => (where === "memory" ? " " + t("{Here} keeps no site data, so the copy lasts until the tab closes.", { Here: hostTerms().Here }) : "");
+  const kept = (where: "opfs" | "memory") => (where === "memory" ? " " + t("{Here} keeps no site data, so the copy is lost when the tab closes.", { Here: hostTerms().Here }) : "");
   // A copy replacing a copy is different files under the same ids, so that one is a switch.
   const installed = (copy: Awaited<ReturnType<typeof installFromFiles>>, from: string) =>
     adopted(adoptStoredCopy(copy), t("Installed {summary} from {from}.", { summary: summaryText(copy.summary), from }) + kept(copy.where), source?.kind === "stored" || !sameFiles(source, adoptStoredCopy(copy)));
@@ -194,7 +194,7 @@ export function GameDataBody({ onReady }: { onReady?: (next: AssetSource) => voi
   });
 
   /** What the result says after a copy from Remastered: the option was turned on, and where it is. */
-  const remasteredOn = () => " " + t("Remastered graphics are on; View ▸ Remastered Graphics goes back to the classic ones.");
+  const remasteredOn = () => " " + t("Remastered graphics are on. Turn off View ▸ Remastered Graphics to go back to the classic ones.");
 
   const fromRemastered = (folder: RemasteredFolder) => run(async () => {
     const copy = await installFromRemastered(folder, progress, undefined, { lighting });
@@ -243,7 +243,7 @@ export function GameDataBody({ onReady }: { onReady?: (next: AssetSource) => voi
   const choose = (id: string) => run(async () => {
     const next = await switchDataSet(store, id);
     const name = sets.find((p) => p.id === id)?.name ?? id;
-    setMessage({ text: next.profile.id === id ? t("Now drawing from {name}.", { name }) : t("{name} has no copy here any more; drawing from the game's own data.", { name }) });
+    setMessage({ text: next.profile.id === id ? t("Now drawing from {name}.", { name }) : t("{name} is no longer stored here, so the editor now draws from the game's own data.", { name }) });
   });
   const removeSet = (p: GameDataProfile) => run(async () => {
     await removeDataSet(store, p.id);
@@ -305,12 +305,12 @@ export function GameDataBody({ onReady }: { onReady?: (next: AssetSource) => voi
             {source?.stored && madeWithoutPatch(source.stored.from) && (
               <p className="hint" style={{ marginTop: 4, color: "var(--danger, #e66)" }}>
                 {isDefaultProfile(source.profile.id)
-                  ? t("This copy was made without {patch}, so its unit costs, build times and other tables are the game's from before its patches. The editor's defaults are not the game's, and replays do not play as they were played. Choose Remove copy, then choose the StarCraft folder, or all three archives.", { patch: PATCH_NAME })
+                  ? t("This copy was made without {patch}, so its unit costs, build times and other tables come from the unpatched game. The editor's defaults then differ from the game's, and replays do not play back as they were played. To fix this, choose Remove copy, then choose the StarCraft folder or all three archives.", { patch: PATCH_NAME })
                   : unpatchedSetWords()}
               </p>
             )}
             {source && !isDefaultProfile(source.profile.id) && <p className="hint" style={{ marginTop: 4 }}>{t("Data set:")}{" "}<strong>{source.profile.name}</strong>{t(". Units, weapons, upgrades and technologies it renamed show its names.")}</p>}
-            {revision > 0 && <p className="hint" style={{ marginTop: 4 }}>{t("Open maps pick the graphics up as they arrive.")}</p>}
+            {revision > 0 && <p className="hint" style={{ marginTop: 4 }}>{t("Open maps show the graphics as soon as they are installed.")}</p>}
           </Group>
         ) : (
           <div className="gd-alert">
@@ -318,7 +318,7 @@ export function GameDataBody({ onReady }: { onReady?: (next: AssetSource) => voi
             <div>
               <strong>{source === null ? t("Looking for StarCraft’s graphics…") : t("The editor has no StarCraft graphics")}</strong>
               <p>
-                {t("Terrain is drawn as flat colours and units as coloured markers, so a map cannot really be seen or edited by eye. The graphics come from StarCraft’s own files, which cannot ship with the editor — install them once, below, and everything draws properly.")}
+                {t("Terrain is drawn as flat colours and units as coloured markers, so a map cannot really be seen or edited by eye. The graphics come from StarCraft’s own files, which cannot ship with the editor. Install them once below, and everything is drawn properly.")}
               </p>
             </div>
           </div>
@@ -347,7 +347,7 @@ export function GameDataBody({ onReady }: { onReady?: (next: AssetSource) => voi
                 ))}
               </div>
             ) : (
-              <p className="hint">{t("The game's own files. A mod that replaces them in the same formats can be installed beside them and switched to here.")}</p>
+              <p className="hint">{t("The game's own files. A mod that replaces them with files in the same formats can be installed beside them, and you can switch between them here.")}</p>
             )}
             {adding ? (
               <div className="col" style={{ gap: 6, marginTop: 6 }}>
@@ -370,7 +370,7 @@ export function GameDataBody({ onReady }: { onReady?: (next: AssetSource) => voi
             <input ref={remasteredInput} type="file" hidden {...({ webkitdirectory: "" } as object)} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; if (f.length) void addRemastered(f); }} />
             {!haveRemastered && !adding && (
               <p className="hint" style={{ marginTop: 4 }}>
-                {t("StarCraft: Remastered added tiles to most tilesets, which a 1.16 copy cannot draw. Choose the folder the game is installed in: its files are read from there and kept beside the copy you have.")}
+                {t("StarCraft: Remastered added tiles to most tilesets, which a 1.16 copy cannot draw. Choose the folder the game is installed in. Its files are read from there and kept beside your current copy.")}
               </p>
             )}
             {!haveRemastered && !adding && !desktop && (
@@ -388,7 +388,7 @@ export function GameDataBody({ onReady }: { onReady?: (next: AssetSource) => voi
                 <span className="badge gold">{t("Recommended")}</span>
               </div>
               <p>
-                {t("The classic game (1.16) or StarCraft: Remastered. The graphics and the game's own files are read out of its folder and kept in {here}, so this happens once.", { here: hostTerms().here })}
+                {t("The classic game (1.16) or StarCraft: Remastered. The graphics and the game's own files are read from its folder and kept in {here}, so you only do this once.", { here: hostTerms().here })}
               </p>
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                 {desktop && <Button className="gd-cta" variant="primary" disabled={!!busy} onClick={desktopSearch}><Search size={14} /> {" "}{t("Search this computer")}</Button>}
@@ -416,7 +416,7 @@ export function GameDataBody({ onReady }: { onReady?: (next: AssetSource) => voi
             <section className="gd-alt">
               <div className="gd-alt-head"><Download size={13} /> {" "}{t("No StarCraft installed?")}</div>
               <p className="hint">
-                {t("Blizzard's free StarCraft map editor download carries the graphics. It is enough to edit maps and watch replays; testing a map or playing needs StarCraft installed.")}
+                {t("Blizzard's free StarCraft map editor download includes the graphics. That is enough to edit maps and watch replays. To test a map or play, you need StarCraft installed.")}
               </p>
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                 <Button size="sm" disabled={!!busy} onClick={fromBlizzard}><Download size={11} /> {" "}{t("Download from Blizzard — 83 MB")}</Button>

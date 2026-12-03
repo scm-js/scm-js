@@ -91,7 +91,7 @@ describe.skipIf(maps.length === 0)("Cosmonarchy's maps", () => {
       if (own.mod + own.remastered > 0) short.push(`${path.slice(mapsDir.length + 1)}: ${own.mod} past the mod's own table`);
       if (/BattleGuard 1\.3/.test(path)) {
         expect(overClassic.mod, path).toBeGreaterThan(0);
-        expect(validateScenario(scn).some((i) => i.text.includes("terrain StarCraft has not got")), path).toBe(true);
+        expect(validateScenario(scn).some((i) => i.text.includes("terrain that StarCraft does not have")), path).toBe(true);
       }
     }
     console.log(`Cosmonarchy maps: ${onMod} of ${maps.length} use terrain past Remastered's tables, ${lacking} lack terrain over 1.16's; ${short.length} lack any over the mod's own`, short.slice(0, 5));

@@ -147,21 +147,21 @@ function IsomTab() {
         {status.kind === "missing" && (
           <div className="hint" style={{ padding: "8px 10px", display: "grid", gap: 8 }}>
             <span>
-              {t("This map has no")}{" "}<strong>ISOM</strong> {" "}{t("section, so the isometric brush is off. StarCraft never reads ISOM — it is the editor's own record of the diamond lattice — but the brush cannot work without one.")}
+              {t("This map has no")}{" "}<strong>ISOM</strong> {" "}{t("section, so the isometric brush is off. StarCraft never reads ISOM, which is the editor's own record of the diamond lattice, but the brush cannot work without one.")}
             </span>
             <span>
-              {t("The Repair plugin rebuilds it from the tiles (Tools ▸ Repair Map…): exact for terrain that was laid down isometrically, a best guess under doodads and for hand-placed tiles.")}
+              {t("The Repair plugin can rebuild it from the tiles (Tools ▸ Repair Map…). The result is exact for terrain laid with the isometric brush, and a best guess under doodads and for hand-placed tiles.")}
             </span>
           </div>
         )}
         {report?.stale && (
           <div className="hint" style={{ padding: "8px 10px", display: "grid", gap: 8 }}>
             <span>
-              {t("The ISOM is behind the tiles on about {stalePct}% of the map — terrain edited with the Rect or Tile brush, or another tool. Isometric strokes near those areas will not join up until it is rebuilt (Tools ▸ Repair Map…, from the Repair plugin).", { stalePct })}
+              {t("The isometric data (ISOM) does not match the tiles on about {stalePct}% of the map, where terrain was edited with the Rect or Tile brush or with another tool. Isometric strokes near those areas will not join up until it is rebuilt (Tools ▸ Repair Map…, from the Repair plugin).", { stalePct })}
             </span>
             {inherentPct > 0 && (
               <span>
-                {t("A rebuild leaves about {inherentPct}% that no diamond lattice describes; that part cannot be brought back in step by any tool.", { inherentPct })}
+                {t("Even after a rebuild, about {inherentPct}% of the map is terrain that no diamond lattice describes. No tool can bring that part back in step.", { inherentPct })}
               </span>
             )}
           </div>
@@ -676,7 +676,7 @@ export default function TerrainPalette() {
       <div className="placement-options" title={t("What a terrain edit does to the units on it")}>
         <Check
           label={t("Remove stranded units")}
-          title={t("When the new terrain leaves a ground unit where it cannot walk, which the game removes at the start, delete it as part of the same edit. Buildings stay: the game makes them on any ground.")}
+          title={t("When the new terrain leaves a ground unit where it cannot walk, delete the unit as part of the same edit (the game would remove it at the start anyway). Buildings stay, because the game creates them on any ground.")}
           checked={placement.removeStranded}
           onChange={(e) => setPlacement({ ...placement, removeStranded: e.target.checked })}
         />

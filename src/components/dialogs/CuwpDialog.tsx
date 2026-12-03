@@ -76,7 +76,7 @@ export function CuwpDialog({ entry }: DialogProps) {
         <span className={on ? "" : "unused"}>{label}</span>
         <NumberInput value={slot[key]} onChange={(v) => setNumber(key, bit, v)} min={0} max={max} />
         <span className="dim">{unit}</span>
-        <Tick checked={on} onChange={(e) => setField(bit, e.target.checked)} aria-label={t("{label} applied", { label })} title={t("Applied to the created units; unticked, they keep the unit type's default")} />
+        <Tick checked={on} onChange={(e) => setField(bit, e.target.checked)} aria-label={t("{label} applied", { label })} title={t("Applied to the created units; when unticked, they keep the unit type's default")} />
       </Fragment>
     );
   };
@@ -123,7 +123,7 @@ export function CuwpDialog({ entry }: DialogProps) {
           <div className="row" style={{ justifyContent: "space-between" }}>
             <strong>{t("Slot {v}", { v: sel + 1 })}</strong>
             <span className="row" style={{ gap: 6 }}>
-              <Check label={t("In use")} checked={table.used[sel]} onChange={(e) => { const used = table.used.slice(); used[sel] = e.target.checked; setTable({ ...table, used }); }} title={t("StarEdit's tick (UPUS); the game reads the slot either way")} />
+              <Check label={t("In use")} checked={table.used[sel]} onChange={(e) => { const used = table.used.slice(); used[sel] = e.target.checked; setTable({ ...table, used }); }} title={t("StarEdit's tick (UPUS). The game reads the slot whether or not it is ticked")} />
               <Button size="sm" onClick={clear} disabled={!cuwpSlotActive(slot) && !table.used[sel]} title={t("Empty the slot and clear its tick")}><Eraser size={12} /> {" "}{t("Clear")}</Button>
             </span>
           </div>

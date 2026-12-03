@@ -150,7 +150,7 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
     add("error", t("Missing {join} — the game will not load this map.", { join: names(missingAll) }), msg("File"), { kind: "dialog", id: "mapRevision" });
   }
   if (missingUms.length > 0) {
-    add(scn.triggers.length > 0 ? "error" : "warn", t("Missing {join} — a Use Map Settings game of this map stops as it starts. Melee and the other game types do not need them.", { join: names(missingUms) }), msg("File"), { kind: "dialog", id: "mapRevision" });
+    add(scn.triggers.length > 0 ? "error" : "warn", t("Missing {join}. A Use Map Settings game of this map ends as soon as it starts. Melee and the other game types do not need them.", { join: names(missingUms) }), msg("File"), { kind: "dialog", id: "mapRevision" });
   }
   add("info", t("Map revision: {label} (VER {ver}, {type}, {table}).", { label: translate(MAP_VERSIONS[mapVersionOf(scn.fileVersion)].label), ver: scn.fileVersion, type: scn.type, table: scn.strings.extended ? "STRx" : "STR" }), msg("Header"));
   // What the parser noticed on the way in: a section cut short, a DIM that had to be guessed.
@@ -176,21 +176,21 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
         : t("{name} has a copy of {length} bytes where the game takes {rule}", { name: name.trim(), length: bad.data.length, rule: sizeRuleText(rule) });
       if (read === "list") add("error", t("{what}, so the map list shows the map as Invalid Scenario.", { what }), msg("File"));
       else if (read === "melee") add("error", t("{what}, so the game refuses to start the map (Error loading scenario file).", { what }), msg("File"));
-      else if (read === "ums") add(ums ? "error" : "warn", t("{what}, so a Use Map Settings game of this map stops as it starts.", { what }), msg("File"));
+      else if (read === "ums") add(ums ? "error" : "warn", t("{what}, so a Use Map Settings game of this map ends as soon as it starts.", { what }), msg("File"));
       else add("warn", t("{what}, so the mission briefing does not play.", { what }), msg("Briefing"));
     }
   }
   // A VCOD other than StarEdit's passes the game's check only for some players.
   if (scn.chk.sections.some((s) => s.name === "VCOD" && !vcodPasses(s.data, scn.playerTypes, scn.playerRaces))) {
-    add("warn", t("The map's VCOD fails the game's check for these player types and races, so as it stands the map shows as Invalid Scenario. Saving writes StarEdit's table in its place, which passes for any players."), msg("File"), { kind: "dialog", id: "playerSettings" });
+    add("warn", t("The map's VCOD section fails the game's check for these player types and races, so the map currently shows as Invalid Scenario. Saving replaces it with StarEdit's table, which passes the check for any players."), msg("File"), { kind: "dialog", id: "playerSettings" });
   }
   if (scn.width > 256 || scn.height > 256) {
-    add("error", t("The map is {width} × {height}. Remastered's map list refuses a side longer than 256, and StarCraft 1.16.1 runs past its terrain buffers.", { width: scn.width, height: scn.height }), msg("File"), { kind: "dialog", id: "mapProperties" });
+    add("error", t("The map is {width} × {height}. Remastered's map list refuses a map with a side longer than 256 tiles, and StarCraft 1.16.1 overruns its terrain buffers.", { width: scn.width, height: scn.height }), msg("File"), { kind: "dialog", id: "mapProperties" });
   }
   const era = tilesetIndex(scn);
   const tilesetName = translate(TILESETS[era]?.name ?? "") || String(era);
   if (era > 4 && scn.fileVersion < 205) {
-    add("warn", t("The map is on {tileset}, a Brood War tileset, at the revision {label}: StarCraft without Brood War refuses it, so it loads only in Brood War. Choose a Brood War revision, or a StarCraft tileset.", { tileset: tilesetName, label: translate(MAP_VERSIONS[mapVersionOf(scn.fileVersion)].label) }), msg("File"), { kind: "dialog", id: "mapRevision" });
+    add("warn", t("The map uses {tileset}, a Brood War tileset, but its revision is {label}. StarCraft without Brood War refuses the map, so it loads only in Brood War. Choose a Brood War revision or a StarCraft tileset.", { tileset: tilesetName, label: translate(MAP_VERSIONS[mapVersionOf(scn.fileVersion)].label) }), msg("File"), { kind: "dialog", id: "mapRevision" });
   }
   if (era === 2 && !ums) {
     add("warn", t("Installation maps play only as Use Map Settings: the game refuses them for melee and the other game types."), msg("File"));
@@ -198,7 +198,7 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
 
   // ── Players and start locations ──
   if (scn.editorPlayerTypes && scn.editorPlayerTypes.some((trig, i) => trig !== scn.playerTypes[i])) {
-    add("warn", t("The player types StarEdit shows (IOWN) differ from the ones the game reads (OWNR); another tool wrote one and not the other. Player Settings rewrites both."), msg("Players"), { kind: "dialog", id: "playerSettings" });
+    add("warn", t("The player types StarEdit shows (IOWN) differ from the ones the game reads (OWNR), usually because another tool wrote one and not the other. OK or Apply in Player Settings rewrites both."), msg("Players"), { kind: "dialog", id: "playerSettings" });
   }
   // COLR holds twelve colours: older versions show a wrong one past them, and Remastered skips
   // the value (docs/chk-format.md, COLR). A slot on a Remastered colour mode does not use it.
@@ -214,7 +214,7 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
   for (let p = 0; p < FORCE_SLOTS && scn.fileVersion >= 205; p++) {
     if (scn.playerTypes[p] !== PlayerType.Human && scn.playerTypes[p] !== PlayerType.Computer) continue;
     if (scn.playerColors[p] < CLASSIC_COLORS || (scn.playerRgb && !isPaletteMode(scn.playerRgb.mode[p]))) continue;
-    add("warn", t("Player {n}'s colour, {name}, is past the twelve the game takes as a palette colour: older versions show a wrong colour and Remastered the player's usual one.", { n: p + 1, name: colorName(scn.playerColors[p]) }), msg("Players"), { kind: "dialog", id: "playerColors" });
+    add("warn", t("Player {n}'s colour, {name}, is not one of the twelve palette colours the game accepts. Older versions show a wrong colour, and Remastered shows the player's usual one.", { n: p + 1, name: colorName(scn.playerColors[p]) }), msg("Players"), { kind: "dialog", id: "playerColors" });
   }
   const starts = scn.units.map((u, index) => ({ u, index })).filter(({ u }) => u.unitId === START_LOCATION);
   // Melee puts a player's start units at the start location, and without one the player is
@@ -243,7 +243,7 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
     const mine = starts.filter(({ u }) => u.owner === p);
     const playable = type === PlayerType.Human || type === PlayerType.Computer;
     // StarCraft 1.16.1 writes a start location of Players 9–12 past the end of its table.
-    if (p >= 8 && mine.length > 0) add("error", t("Player {v} has a start location. Only Players 1–8 can: StarCraft 1.16.1 writes it past the end of its table, and Remastered ignores it.", { v: p + 1 }), msg("Players"), { kind: "unit", index: mine[0].index });
+    if (p >= 8 && mine.length > 0) add("error", t("Player {v} has a start location, but only Players 1–8 can have one. StarCraft 1.16.1 writes it past the end of its table, and Remastered ignores it.", { v: p + 1 }), msg("Players"), { kind: "unit", index: mine[0].index });
     else if (!playable && type !== PlayerType.Rescuable && mine.length > 0) add("warn", t("Player {v} has a start location but its slot is not playable.", { v: p + 1 }), msg("Players"), { kind: "unit", index: mine[0].index });
     if (mine.length > 1) add("warn", t("Player {v} has {length} start locations; the game uses the last one in the unit list.", { v: p + 1, length: mine.length }), msg("Units"), { kind: "unit", index: mine[mine.length - 1].index });
   });
@@ -269,16 +269,16 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
   } else {
     const dropped = placed.filter(({ u }) => !(u.owner === 11 && MELEE_KEPT.has(u.unitId)));
     const resources = dropped.filter(({ u }) => isResource(u.unitId));
-    if (resources.length > 0) add("warn", t("{n, plural, one {# mineral field or geyser belongs} other {# mineral fields and geysers belong}} to a player other than Player 12; a melee game keeps only Player 12's.", { n: resources.length }), msg("Units"), { kind: "unit", index: resources[0].index });
+    if (resources.length > 0) add("warn", t("{n, plural, one {# mineral field or geyser belongs} other {# mineral fields and geysers belong}} to a player other than Player 12. A melee game keeps only Player 12's resources.", { n: resources.length }), msg("Units"), { kind: "unit", index: resources[0].index });
     if (dropped.length > resources.length) add("info", t("This map has no triggers, so it plays as melee, where the game keeps only start locations and Player 12's resources and critters: {n, plural, one {# other placed unit is} other {# other placed units are}} for Use Map Settings only.", { n: dropped.length - resources.length }), msg("Units"));
   }
 
   // ── Units ──
   if (scn.units.length === 0) add("info", t("The map has no units."), msg("Units"));
   // Start locations take no unit slot; past the limit the game makes no more and the map still loads.
-  if (placed.length > UNIT_LIMIT) add("warn", t("{length} units — the game holds at most {UNIT_LIMIT}, and creates none past that.", { length: placed.length, UNIT_LIMIT }), msg("Units"));
+  if (placed.length > UNIT_LIMIT) add("warn", t("{length} units. The game holds at most {UNIT_LIMIT} and does not create any beyond that.", { length: placed.length, UNIT_LIMIT }), msg("Units"));
   const overflowing = scn.units.map((u, index) => ({ u, index })).filter(({ u }) => u.resourceAmount > RESOURCE_LIMIT && isResource(u.unitId));
-  if (overflowing.length > 0) add("warn", t("{n, plural, one {# unit holds} other {# units hold}} more than {limit} resources; the game keeps 16 bits, so 70000 becomes 4464.", { n: overflowing.length, limit: RESOURCE_LIMIT }), msg("Units"), { kind: "unit", index: overflowing[0].index });
+  if (overflowing.length > 0) add("warn", t("{n, plural, one {# unit holds} other {# units hold}} more than {limit} resources. The game stores the amount in 16 bits, so 70000 becomes 4464.", { n: overflowing.length, limit: RESOURCE_LIMIT }), msg("Units"), { kind: "unit", index: overflowing[0].index });
   // Ground units touching ground they cannot walk on are removed at the start ("Unit unplaceable").
   if (ctx.tileset && ctx.units) {
     let stranded = 0;
@@ -303,7 +303,7 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
       add("error", t("Location {n} is past the {slots} slots a StarCraft 1.00 file holds, and is lost on save. Move it to a lower slot, or change the map's revision.", { n: index, slots }), msg("Locations"), { kind: "location", index });
     }
   });
-  if (!isAnywhereIntact(scn)) add("warn", t("Location 63 'Anywhere' is not the whole map; triggers that use Anywhere will not see everything."), msg("Locations"), { kind: "location", index: 63 });
+  if (!isAnywhereIntact(scn)) add("warn", t("Location 63, 'Anywhere', does not cover the whole map, so triggers that use Anywhere miss part of it."), msg("Locations"), { kind: "location", index: 63 });
   const seenNames = new Map<string, number>();
   scn.locations.forEach((l, index) => {
     if (!isLocationUsed(l)) return;
@@ -315,7 +315,7 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
 
   // ── Strings ──
   const count = scn.strings.strings.length - 1;
-  if (scn.strings.extended && count > STRX_CAPACITY) add("error", t("{count} strings — the {table} table holds {capacity}.", { count, table: "STRx", capacity: STRX_CAPACITY }), msg("Strings"), { kind: "dialog", id: "stringEditor" });
+  if (scn.strings.extended && count > STRX_CAPACITY) add("error", t("{count} strings, but the {table} table holds only {capacity}.", { count, table: "STRx", capacity: STRX_CAPACITY }), msg("Strings"), { kind: "dialog", id: "stringEditor" });
   // The game has no fixed number of STR strings (1024 is StarEdit's own table); what it cannot
   // do is reach a string that starts past the 16-bit offsets' 64 KB.
   const unreachable = unreachableStrings(scn);
@@ -356,7 +356,7 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
     if (named.length > 0) add("warn", t("{n, plural, one {# unit type has} other {# unit types have}} a custom name but uses the default settings ({first}); the game reads the name only together with the other custom settings, so it shows the usual name. Untick Use default unit settings in Unit Settings.", { n: named.length, first: unitLabel(named[0]) }), msg("Settings"), { kind: "dialog", id: "unitSettings" });
   }
   scn.cuwp?.forEach((slot, i) => {
-    if (cuwpSlotActive(slot) && slot.resources > RESOURCE_LIMIT) add("warn", t("Properties slot {v} gives {amount} resources; the game keeps 16 bits, so it becomes {wrapped}.", { v: i + 1, amount: slot.resources, wrapped: slot.resources & RESOURCE_LIMIT }), msg("Triggers"), { kind: "dialog", id: "cuwpEditor" });
+    if (cuwpSlotActive(slot) && slot.resources > RESOURCE_LIMIT) add("warn", t("Properties slot {v} gives {amount} resources. The game stores the amount in 16 bits, so it becomes {wrapped}.", { v: i + 1, amount: slot.resources, wrapped: slot.resources & RESOURCE_LIMIT }), msg("Triggers"), { kind: "dialog", id: "cuwpEditor" });
   });
 
   // ── Triggers ──
@@ -391,7 +391,7 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
       if (value >= unitTypeCount() && !klass) add("warn", t("{label}: {what} names unit type {value}, which the game does not have (types run to {v}, the classes {Any}–{Factories}).", { label, what, value, v: unitTypeCount() - 1, Any: UnitClass.Any, Factories: UnitClass.Factories }), where, target);
     };
     const checkPlayer = (value: number, what: string) => {
-      if (value > 26) add("info", t("{label}: {what} uses player value {value} — beyond the game's groups, so a memory address (EUD) or a mistake.", { label, what, value }), where, target);
+      if (value > 26) add("info", t("{label}: {what} uses player value {value}, which is beyond the game's player groups. It is either a memory address (EUD) or a mistake.", { label, what, value }), where, target);
     };
     // The game plays a briefing only when its first condition is Mission Briefing; in a trigger that condition is never true.
     if (briefing && trig.conditions[0]?.type !== ConditionType.Briefing) add("warn", t("{label} does not start with the Mission Briefing condition, so the game never plays it.", { label }), where, target);
@@ -424,7 +424,7 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
         add("warn", t("{label}: {name} does nothing for {player}; the game takes only Players 1–8 there.", { label, name: def.name, player: a.player === PlayerGroup.None ? t("None") : t("Player {v}", { v: a.player + 1 }) }), where, target);
       }
       if (!briefing && a.type === ActionType.ModifyResourceAmount && a.target > RESOURCE_LIMIT) {
-        add("warn", t("{label}: {name} sets {amount}; the game keeps 16 bits, so it becomes {wrapped}.", { label, name: def.name, amount: a.target, wrapped: a.target & RESOURCE_LIMIT }), where, target);
+        add("warn", t("{label}: {name} sets {amount}. The game stores the amount in 16 bits, so it becomes {wrapped}.", { label, name: def.name, amount: a.target, wrapped: a.target & RESOURCE_LIMIT }), where, target);
       }
       if (!briefing && (a.type === ActionType.RunAiScript || a.type === ActionType.RunAiScriptAt) && noOwnerRuns(aiScriptId(a.target))) {
         add("warn", t("{label}: {name} runs {script} for human, rescuable or neutral players only; for them the game runs just the few scripts that act on a player (EnBk, EnTr, ExTr, DWHe, PB3F, +Vi, -Vi, and Rscu for a neutral slot), so this one does nothing.", { label, name: def.name, script: aiScriptId(a.target) }), where, target);
@@ -475,7 +475,7 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
   if (scn.wavs && !remastered) {
     scn.wavs.forEach((i, slot) => {
       const path = i > 0 ? getString(scn.strings, i) : null;
-      if (path && /\.ogg$/i.test(path)) add("info", t("Sound {slot} is an Ogg ({path}): Remastered plays it, StarCraft 1.16.1 stays silent.", { slot, path }), msg("Sounds"), { kind: "dialog", id: "soundEditor" });
+      if (path && /\.ogg$/i.test(path)) add("info", t("Sound {slot} is an Ogg file ({path}). Remastered plays it, but StarCraft 1.16.1 stays silent.", { slot, path }), msg("Sounds"), { kind: "dialog", id: "soundEditor" });
     });
   }
   scn.briefing.forEach((trig, i) => checkTrigger(trig, i, msg("Briefing"), true));
@@ -485,13 +485,13 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
   for (const i of umsIssues(scn)) add(i.level, i.text, i.where, i.target);
 
   // ── Terrain ──
-  if (ctx.isom?.kind === "missing") add("warn", t("The map has no ISOM section: the isometric brush needs one (the Repair plugin rebuilds it: Tools ▸ Repair Map…)."), msg("Terrain"));
+  if (ctx.isom?.kind === "missing") add("warn", t("The map has no isometric terrain data (ISOM), which the isometric brush needs. The Repair plugin can rebuild it (Tools ▸ Repair Map…)."), msg("Terrain"));
   // Only what a rebuild would recover: the rest is terrain no lattice describes, and
   // warning about it recommends a repair that cannot move the number.
   if (ctx.isom?.kind === "ready" && ctx.isom.report.stale) {
     const { rects, mismatched, inherent } = ctx.isom.report;
     const pct = Math.round(((mismatched - inherent) / Math.max(1, rects)) * 100);
-    add("warn", t("ISOM is behind the tiles on {pct}% of the map (the Repair plugin rebuilds it: Tools ▸ Repair Map…).", { pct }), msg("Terrain"));
+    add("warn", t("The isometric terrain data (ISOM) does not match the tiles on {pct}% of the map. The Repair plugin can rebuild it (Tools ▸ Repair Map…).", { pct }), msg("Terrain"));
   }
 
   // Bit 15 of a tile is the game's creep flag; a group past the tileset's table is drawn as
@@ -526,7 +526,7 @@ export function validateScenario(scn: Scenario, ctx: ValidateContext = {}): Issu
   // past its table, Remastered takes bit 15 as the creep flag and draws another tile — so it
   // is a warning, with the data sets one jump away. Quiet when the data set in use has it.
   if (mod > 0) {
-    add("warn", t("{n, plural, one {# tile is} other {# tiles are}} terrain StarCraft has not got, in 1.16.1 or Remastered (the first at {x}, {y}). The map was made for a mod, and it draws and plays as made only with that mod's files.", { n: mod, x: firstMod % scn.width, y: Math.floor(firstMod / scn.width) }), msg("Terrain"), { kind: "dialog", id: "gameData" });
+    add("warn", t("{n, plural, one {# tile is} other {# tiles are}} terrain that StarCraft does not have, in either 1.16.1 or Remastered (the first at {x}, {y}). The map was made for a mod, and it draws and plays as intended only with that mod's files.", { n: mod, x: firstMod % scn.width, y: Math.floor(firstMod / scn.width) }), msg("Terrain"), { kind: "dialog", id: "gameData" });
   }
 
   // Tiles only Remastered has: doodads it added. Worth knowing rather than wrong — the map
@@ -591,9 +591,9 @@ export function umsIssues(scn: Scenario): Issue[] {
   const noDefeat = humans.filter((p) => !defeat.has(p) && ![...ending].some((q) => q !== p && inGame(q)));
   const noObjectives = humans.filter((p) => !objectives.has(p));
   const list = (ps: number[]) => ps.map((p) => t("Player {n}", { n: p + 1 })).join(", ");
-  if (noVictory.length > 0) issues.push({ level: "warn", text: t("No trigger gives {list} Victory; in a scenario a player wins only when a trigger says so.", { list: list(noVictory) }), where: msg("Triggers"), target: { kind: "dialog", id: "triggerEditor" } });
+  if (noVictory.length > 0) issues.push({ level: "warn", text: t("No trigger gives {list} Victory. In a scenario, a player wins only when a trigger says so.", { list: list(noVictory) }), where: msg("Triggers"), target: { kind: "dialog", id: "triggerEditor" } });
   if (noDefeat.length > 0) issues.push({ level: "warn", text: t("Nothing makes {list} lose: no Defeat, and no Victory or Draw for another player. A scenario does not end when a player's units are gone.", { list: list(noDefeat) }), where: msg("Triggers"), target: { kind: "dialog", id: "triggerEditor" } });
-  if (noObjectives.length > 0) issues.push({ level: "info", text: t("No Set Mission Objectives for {list}; the objectives box will show the melee text.", { list: list(noObjectives) }), where: msg("Triggers"), target: { kind: "dialog", id: "triggerEditor" } });
+  if (noObjectives.length > 0) issues.push({ level: "info", text: t("No Set Mission Objectives action for {list}, so the objectives box shows the melee text.", { list: list(noObjectives) }), where: msg("Triggers"), target: { kind: "dialog", id: "triggerEditor" } });
   const hypers = live.map((trig, i) => ({ trig, i })).filter(({ trig }) => isHyperTrigger(trig));
   if (hypers.length > 0) {
     issues.push({ level: "info", text: t("Hyper triggers present ({length, plural, one {# trigger} other {# triggers}}): the game goes through the triggers every 2 frames instead of every 31, about twelve times a second at Fastest.", { length: hypers.length }), where: msg("Triggers"), target: { kind: "trigger", index: scn.triggers.indexOf(hypers[0].trig) } });

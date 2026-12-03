@@ -525,7 +525,7 @@ function BrowseRow({ entry, icon, have, usedBy, state, busy, onInstall, onEnable
             <span className="badge gold" title={t("You have v{have}. Update it under Installed.", { have: have ?? "" })}>{t("v{available} available", { available: version.available })}</span>
           )}
           {entry.default &&<span className="badge dim" title={t("One of the plugins the editor lists out of the box")}>{t("default")}</span>}
-          {entry.unlisted && <span className="badge dim" title={t("You have this plugin, but no registry being searched lists it — it came from its own address")}>{t("not listed")}</span>}
+          {entry.unlisted && <span className="badge dim" title={t("You have this plugin, but none of the plugin lists being searched includes it. It was added from its own address")}>{t("not listed")}</span>}
           {tooNew && <span className="badge warn" title={t("Needs plugin API {api}; this editor has {PLUGIN_API_VERSION}", { api: entry.api ?? "?", PLUGIN_API_VERSION })}>{t("needs a newer editor")}</span>}
         </div>
         {entry.description && <span className="hint">{entry.description}</span>}
@@ -596,7 +596,7 @@ function RegistrySources() {
     <div className="stack" style={{ gap: 6 }}>
       <span className="pane-label">{t("Registries")}</span>
       <p className="hint">
-        {t("A registry is one file listing plugins. The project's own is fetched from its repository; add another to browse someone else's list. Being listed is not a promise about the plugin — installing one still shows you where it comes from first.")}
+        {t("A registry is a single file that lists plugins. The project's own registry is fetched from its repository; add another to browse someone else's list. Being listed is not an endorsement: installing a plugin still shows you where it comes from first.")}
       </p>
       <div className="listbox" role="list">
         {registryUrls(store).map((u) => {
@@ -1095,7 +1095,7 @@ function InstalledPane({ focus }: { focus?: string | null }) {
             )}
             <Button
               size="sm"
-              title={t("Look up every plugin's newest release in the plugin lists, and ask the repository of any plugin they don't list. Nothing is downloaded by the check.")}
+              title={t("Look up every plugin's newest release in the plugin lists, and ask the repository of any plugin they don't list. The check downloads nothing.")}
               disabled={checking !== null || bulk !== null}
               onClick={() => { void checkAll(); }}
             >
@@ -1166,7 +1166,7 @@ function InstalledPane({ focus }: { focus?: string | null }) {
                       </Button>
                     )
                     : (
-                      <Button size="sm" title={t("Ask {addressLabel} whether it has moved on, and show what it holds before switching to it. Nothing is downloaded until you press this.", { addressLabel: addressLabel(address) })} disabled={checking === p.spec || bulk !== null} onClick={() => { void update(p.spec, address, rt?.manifest?.version); }}>
+                      <Button size="sm" title={t("Ask {addressLabel} whether there is a newer version, and show what it contains before switching to it. Nothing is downloaded until you press this.", { addressLabel: addressLabel(address) })} disabled={checking === p.spec || bulk !== null} onClick={() => { void update(p.spec, address, rt?.manifest?.version); }}>
                         {checking === p.spec ? <LoaderCircle size={11} className="spin" /> : <ArrowUp size={11} />} {" "}{t("Check for update")}
                       </Button>
                     ))}
@@ -1175,7 +1175,7 @@ function InstalledPane({ focus }: { focus?: string | null }) {
                   {shipped !== undefined && shipped !== p.spec && (
                     <Button
                       size="sm"
-                      title={shipped.startsWith("builtin:") ? t("Go back to the copy compiled into this build, which is fetched from nowhere") : t("Go back to {replacedVersion}, the version this editor ships", { replacedVersion: replacedVersion(shipped) })}
+                      title={shipped.startsWith("builtin:") ? t("Go back to the copy built into this editor, which needs no download") : t("Go back to {replacedVersion}, the version this editor ships", { replacedVersion: replacedVersion(shipped) })}
                       onClick={() => remove(p.spec)}
                     >
                       <RotateCcw size={11} /> {" "}{t("Revert")}

@@ -106,7 +106,7 @@ export function MapPropertiesDialog({ entry }: DialogProps) {
       <div className="split" style={{ ["--split" as string]: "1fr" }}>
         <Group title={t("Terrain")}>
           <div className="form">
-            <Field label={t("Tileset")} hint={tilesetChanged ? t("Tile numbers mean something else in every tileset, so the terrain is laid again and the doodads go. Units, sprites, locations, fog and triggers stay.") + " " + (shared ? t("The map is shared, so this cannot be undone: everyone's undo history starts again.") : t("Undo takes the change back.")) : undefined}>
+            <Field label={t("Tileset")} hint={tilesetChanged ? t("Each tileset numbers its tiles differently, so the terrain is laid again and the doodads are removed. Units, sprites, locations, fog and triggers are kept.") + " " + (shared ? t("The map is shared, so this cannot be undone. Everyone's undo history starts again.") : t("Undo takes the change back.")) : undefined}>
               <div className="row">
                 <span className="swatch" style={{ background: TILESET_BY_ID[localTileset].color }} />
                 <Select value={localTileset} onChange={(e) => pickTileset(e.target.value as TilesetId)} options={TILESETS.map((t) => ({ value: t.id, label: t.name }))} />
@@ -119,7 +119,7 @@ export function MapPropertiesDialog({ entry }: DialogProps) {
             )}
             {tilesetChanged && (
               <Field label="">
-                <Check label={t("Keep the tile numbers")} title={t("Change only the tileset id and leave every tile number as it is — what SCMDraft's tileset switch does; the picture becomes whatever those numbers draw in the new tileset")} checked={keepTiles} onChange={(e) => setKeepTiles(e.target.checked)} />
+                <Check label={t("Keep the tile numbers")} title={t("Change only the tileset id and keep every tile number, as SCMDraft's tileset switch does. The terrain then shows whatever those numbers draw in the new tileset")} checked={keepTiles} onChange={(e) => setKeepTiles(e.target.checked)} />
               </Field>
             )}
             <Field label={t("Size")}>
@@ -231,15 +231,15 @@ export function ResizeMapDialog({ entry }: DialogProps) {
             <div className="col" style={{ gap: 2 }}>
               <Check label={t("Clamp locations to new bounds")} checked={clamp} onChange={(e) => setClamp(e.target.checked)} />
             </div>
-            <p className="hint" style={{ marginTop: 6 }}>{t("Locations are never dropped — triggers name them by slot. Anywhere becomes the new map.")}</p>
+            <p className="hint" style={{ marginTop: 6 }}>{t("Locations are never removed, because triggers refer to them by slot. Anywhere is resized to cover the new map.")}</p>
           </Group>
           <Group title={t("What will happen")}>
             <ul className="hint" style={{ margin: 0, paddingLeft: 16 }}>
               {same && <li>{t("The size is unchanged; nothing will move.")}</li>}
               {!same && <li>{crops.length > 0 ? t("Cropped: {join}.", { join: crops.join(", ") }) : t("No units, sprites or doodads fall outside.")}</li>}
               {!same && preview && preview.locationsClamped > 0 && <li>{clamp ? t("{n, plural, one {# location hangs} other {# locations hang}} past the edge and will be pulled inside.", { n: preview.locationsClamped }) : t("{n, plural, one {# location hangs} other {# locations hang}} past the edge and will stay there.", { n: preview.locationsClamped })}</li>}
-              {!same && (scenario.isom ? <li>{loaded ? t("ISOM will be rebuilt from the tiles.") : t("The tileset is not loaded, so ISOM will be the fill's lattice — run Rebuild ISOM afterwards.")}</li> : <li>{t("The map has no ISOM section; none is made.")}</li>)}
-              <li>{shared ? t("The map is shared, so this cannot be undone: everyone's undo history starts again.") : t("Undo takes the whole resize back.")}</li>
+              {!same && (scenario.isom ? <li>{loaded ? t("ISOM will be rebuilt from the tiles.") : t("The tileset is not loaded, so ISOM will be the fill's lattice — run Rebuild ISOM afterwards.")}</li> : <li>{t("The map has no isometric terrain data (ISOM), and none will be made.")}</li>)}
+              <li>{shared ? t("The map is shared, so this cannot be undone. Everyone's undo history starts again.") : t("Undo takes the whole resize back.")}</li>
             </ul>
           </Group>
         </div>
@@ -324,8 +324,8 @@ export function MapRevisionDialog({ entry }: DialogProps) {
         <Check label={t("Write the extended string table (STRx, 32-bit offsets)")} disabled={!remastered} checked={remastered && strx} onChange={(e) => setStrx(e.target.checked)} />
         <p className="hint" style={{ marginTop: 4 }}>
           {scenario.strings.extended && !remastered
-            ? t("This file has STRx; leaving Remastered converts it back to STR. Strings past 65535 or offsets past 64 KB would not fit.")
-            : t("Only Remastered reads STRx. The table's indices are unchanged either way; triggers and locations keep pointing where they did.")}
+            ? t("This file has an extended string table (STRx). Choosing a revision other than Remastered converts it back to STR, which cannot hold strings past 65535 or offsets past 64 KB.")
+            : t("Only Remastered reads STRx. String numbers are the same in both tables, so triggers and locations keep pointing to the same text.")}
         </p>
         <div className="row" style={{ marginTop: 8 }}>
           <span>{t("Text encoding")}</span>
@@ -334,7 +334,7 @@ export function MapRevisionDialog({ entry }: DialogProps) {
         <p className="hint" style={{ marginTop: 4 }}>
           {lost.length > 0
             ? t("{n, plural, one {# string uses} other {# strings use}} characters {encoding} cannot hold; they would be saved as '?'.", { n: lost.length, encoding: translate(textEncodingInfo(enc).label) })
-            : t("The file does not say how its text is encoded, so this was guessed from its bytes. {hint}. Remastered reads each string as UTF-8 when it is valid UTF-8, else as Korean, else as Windows-1252; 1.16.1 reads the code page of the machine it runs on.", { hint: translate(textEncodingInfo(enc).hint) })}
+            : t("The file does not say how its text is encoded, so this was guessed from its bytes. {hint}. Remastered reads each string as UTF-8 when it is valid UTF-8, otherwise as Korean, otherwise as Windows-1252. StarCraft 1.16.1 uses the code page of the computer it runs on.", { hint: translate(textEncodingInfo(enc).hint) })}
         </p>
       </Group>
       <Group title={t("In this file")}>
@@ -346,7 +346,7 @@ export function MapRevisionDialog({ entry }: DialogProps) {
             ))}
           </tbody>
         </table>
-        <p className="hint" style={{ marginTop: 6 }}>{t("Sections the editor does not model are written back byte for byte whatever the revision.")}</p>
+        <p className="hint" style={{ marginTop: 6 }}>{t("Sections the editor does not model are written back unchanged, whatever the revision.")}</p>
       </Group>
     </DialogFrame>
   );

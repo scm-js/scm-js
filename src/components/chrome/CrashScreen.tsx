@@ -50,9 +50,9 @@ export default function CrashScreen({ error, retry }: { error: unknown; retry: (
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text());
-      setSaid(t("The log was copied — it names the map file, the plugins and the build."));
+      setSaid(t("Log copied. It includes the map file's name, the plugins and the build."));
     } catch {
-      setSaid(t("The browser refused the clipboard. Save it to a file instead."));
+      setSaid(t("The browser did not allow copying. Save the log to a file instead."));
     }
   };
 
@@ -67,7 +67,7 @@ export default function CrashScreen({ error, retry }: { error: unknown; retry: (
       <div className="crash-card">
         <h1>{t("The editor hit an error and stopped drawing.")}</h1>
         <p className="crash-detail">{errorText(error)}</p>
-        <p>{t("Your maps are still open behind this. Try again brings the editor back as it was; if the error comes straight back, reload.")}</p>
+        <p>{t("Your maps are still open behind this message. Try again returns the editor to how it was. If the error appears again straight away, reload the page.")}</p>
         {copies > 0 && (
           <p>{t("{n, plural, one {A recovery copy of # map with unsaved changes was written} other {Recovery copies of # maps with unsaved changes were written}}, and the editor offers them back after a reload.", { n: copies })}</p>
         )}

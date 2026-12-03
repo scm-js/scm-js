@@ -124,7 +124,7 @@ describe("drawing from a mod's folder chosen in the terrain notice", () => {
     expect(now).toMatchObject({ kind: "reader", profile: { id: "release", name: "Release" } });
     expect(now.reader?.base?.profile.id).toBe("starcraft");
     expect(now.reader?.hash).toBeUndefined();
-    expect(toasts(store)).toEqual([{ kind: "ok", title: "Now drawing from Release.", detail: "Its files are read from the folder as they are needed; nothing is installed or kept. Help ▸ Game Data… switches back.", actions: undefined }]);
+    expect(toasts(store)).toEqual([{ kind: "ok", title: "Now drawing from Release.", detail: "Its files are read from the folder when they are needed, and nothing is installed or kept. Use Help ▸ Game Data… to switch back.", actions: undefined }]);
     // The editor's loaders now get the folder's files, and the game's for the rest.
     expect((await (await fetchAsset("tileset/jungle.cv5")).arrayBuffer()).byteLength).toBe(4095 * 52);
     expect([...new Uint8Array(await (await fetchAsset("arr/units.dat")).arrayBuffer())]).toEqual([7, 7, 7]);
@@ -140,7 +140,7 @@ describe("drawing from a mod's folder chosen in the terrain notice", () => {
     await updateMissingTerrain(store, scn, 1578);
     expect(await drawFromModFolder(store, scn, { pick: async () => release(3000), groups: 1578 })).toBe("drawn");
     await updateMissingTerrain(store, scn, 3000);
-    expect(toasts(store).map((t) => t.title)).toEqual(["Now drawing from Release.", "Release has not got some of this map's terrain"]);
+    expect(toasts(store).map((t) => t.title)).toEqual(["Now drawing from Release.", "Release does not have some of this map's terrain"]);
     expect(toasts(store)[1].detail).toMatch(/^1 tile of this Jungle World map is terrain/);
   });
 
@@ -150,16 +150,16 @@ describe("drawing from a mod's folder chosen in the terrain notice", () => {
     await updateMissingTerrain(store, scn, 2046);
     expect(await drawFromModFolder(store, scn, { pick: async () => release(2046), groups: 2046 })).toBe("no-terrain");
     expect(store.get(gameDataSourceAtom)).toBe(source);
-    expect(toasts(store).map((t) => t.title)).toEqual(["StarCraft: Brood War has not got some of this map's terrain", "Release has not got this map's terrain either"]);
+    expect(toasts(store).map((t) => t.title)).toEqual(["StarCraft: Brood War does not have some of this map's terrain", "Release does not have this map's terrain either"]);
     expect(toasts(store)[1]).toMatchObject({
       kind: "warn",
-      detail: "Its Jungle World tileset has 2,046 tile groups, and this map uses tiles past them, so the data set in use stays as it is. The folder also holds archives (Cosmonarchy BW.exe, temp.mpq), which are not read this way: Help ▸ Game Data… ▸ Add a data set… reads them.",
+      detail: "Its Jungle World tileset has 2,046 tile groups, and this map uses tiles past them, so the data set in use stays as it is. The folder also holds archives (Cosmonarchy BW.exe, temp.mpq), which are not read this way. To use them, choose Help ▸ Game Data… ▸ Add a data set…",
       actions: ["Game Data…"],
     });
     // A mod with no tileset of this kind at all.
     const other = await editor();
     expect(await drawFromModFolder(other.store, scn, { pick: async () => [piece("Small Mod/arr/units.dat", 3)], groups: 1578 })).toBe("no-terrain");
-    expect(toasts(other.store)).toEqual([{ kind: "warn", title: "Small Mod has not got this map's terrain either", detail: "It has no Jungle World tileset of its own (tileset\\jungle.cv5), so the data set in use stays as it is.", actions: undefined }]);
+    expect(toasts(other.store)).toEqual([{ kind: "warn", title: "Small Mod does not have this map's terrain either", detail: "It has no Jungle World tileset of its own (tileset\\jungle.cv5), so the data set in use stays as it is.", actions: undefined }]);
     expect(other.store.get(gameDataSourceAtom)).toBe(other.source);
   });
 
@@ -171,7 +171,7 @@ describe("drawing from a mod's folder chosen in the terrain notice", () => {
     expect(await drawFromModFolder(store, scn, { pick: async () => [piece("Stuff/readme.txt", 5)], groups: 1578 })).toBe("no-game-files");
     expect(await drawFromModFolder(store, scn, { pick: async () => [], groups: 1578 })).toBe("cancelled");
     expect(toasts(store)).toEqual([
-      { kind: "warn", title: "Mod has no loose game files", detail: "It holds archives (patch.mpq, Mod.exe, a.mpq…), which are not read from a folder this way. Help ▸ Game Data… ▸ Add a data set… reads archives.", actions: ["Game Data…"] },
+      { kind: "warn", title: "Mod has no loose game files", detail: "It holds archives (patch.mpq, Mod.exe, a.mpq…), which cannot be read from a folder this way. To use archives, choose Help ▸ Game Data… ▸ Add a data set… instead.", actions: ["Game Data…"] },
       { kind: "warn", title: "Stuff is not a mod's folder", detail: "None of the game's folders (arr, unit, tileset…) is in it or in a folder inside it.", actions: undefined },
     ]);
     expect(store.get(gameDataSourceAtom)).toBe(source);

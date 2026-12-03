@@ -79,9 +79,9 @@ export default function DebugConsole() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text());
-      setStatus(t("The log was copied — it names the map file, the plugins and the build."));
+      setStatus(t("Log copied. It includes the map file's name, the plugins and the build."));
     } catch {
-      pushToast({ kind: "warn", title: t("Could not copy the log"), detail: t("The browser refused the clipboard. Save it to a file instead.") });
+      pushToast({ kind: "warn", title: t("Could not copy the log"), detail: t("The browser did not allow copying. Save the log to a file instead.") });
     }
   };
 
@@ -126,7 +126,7 @@ export default function DebugConsole() {
           onChange={(e) => setNeedle(e.target.value)}
           aria-label={t("Filter the log")}
         />
-        <label className="console-check" title={t("Also record every plugin API call and every edit. Off between sessions.")}>
+        <label className="console-check" title={t("Also record every plugin API call and every edit. This turns itself off when the editor restarts.")}>
           <input type="checkbox" checked={verbose} onChange={(e) => setVerboseFlag(e.target.checked)} />
           {t("Verbose")}
         </label>
@@ -146,7 +146,7 @@ export default function DebugConsole() {
       >
         {entries.length === 0 ? (
           <p className="console-empty">
-            {needle || filter !== "all" ? t("Nothing in the log matches.") : t("Nothing logged yet. Opens, saves, plugin activity and any error land here.")}
+            {needle || filter !== "all" ? t("Nothing in the log matches.") : t("Nothing logged yet. Opening and saving maps, plugin activity and errors are recorded here.")}
           </p>
         ) : (
           entries.map((e) => (

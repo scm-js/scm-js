@@ -31,8 +31,8 @@ function Findings({ comparison, show }: { comparison: Comparison; show: (x: numb
   const nothing = !anyChange({ ...c, tiles: sameTileset ? c.tiles : 0, locations: locations.length });
   return (
     <div className="col" style={{ gap: 6 }}>
-      {!sameTileset && <p className="hint">{t("The two maps are of different tilesets, so their ground cannot be compared tile by tile. Units and locations are compared.")}</p>}
-      {c.resized > 0 && <p className="hint">{t("The two maps are of different sizes: {n, plural, one {# tile is} other {# tiles are}} in only one of them. They are compared from the top left corner.", { n: c.resized })}</p>}
+      {!sameTileset && <p className="hint">{t("The two maps use different tilesets, so their ground cannot be compared tile by tile. Units and locations are still compared.")}</p>}
+      {c.resized > 0 && <p className="hint">{t("The two maps are different sizes: {n, plural, one {# tile is} other {# tiles are}} in only one of them. They are compared from the top left corner.", { n: c.resized })}</p>}
       {nothing && <p className="hint">{sameTileset ? t("The ground, the units and the locations are the same in both maps.") : t("The units and the locations are the same in both maps.")}</p>}
       {sameTileset && c.tiles > 0 && (
         <>
@@ -47,7 +47,7 @@ function Findings({ comparison, show }: { comparison: Comparison; show: (x: numb
       )}
       {units.length > 0 && (
         <>
-          <p className="hint">{t("Units: {added} added, {removed} removed, {moved} moved, {changed} changed where they stand.", { added: c.unitsAdded, removed: c.unitsRemoved, moved: c.unitsMoved, changed: c.unitsChanged })}</p>
+          <p className="hint">{t("Units: {added} added, {removed} removed, {moved} moved, {changed} changed in place.", { added: c.unitsAdded, removed: c.unitsRemoved, moved: c.unitsMoved, changed: c.unitsChanged })}</p>
           {units.slice(0, LISTED).map((u, i) => {
             const at = { unit: unitLabel(u.unitId), x: u.x >> 5, y: u.y >> 5 };
             return (
@@ -152,8 +152,8 @@ export function CompareDialog({ entry }: DialogProps) {
           <Button size="sm" style={{ alignSelf: "flex-start" }} disabled={!scenario} onClick={keepNow}>{t("Compare with this map as it is now")}</Button>
           <p className="hint">
             {others.length === 0
-              ? t("No other map is open. Open another version of this map (File ▸ Open…, or File ▸ Previous Versions… for what a save replaced) and choose it here. Or keep the map as it is now, and see from here on what you change.")
-              : t("The other map is the older one: what this map has and it has not is said as added. Keeping the map as it is now shows what you change from here on.")}
+              ? t("No other map is open. Open another version of this map (File ▸ Open…, or File ▸ Previous Versions… for a file a save replaced) and choose it here. Or keep the map as it is now, and see what you change from here on.")
+              : t("The other map is treated as the older one, so anything this map has that it lacks is shown as added. Keeping the map as it is now shows what you change from here on.")}
           </p>
         </div>
       </Group>
@@ -162,7 +162,7 @@ export function CompareDialog({ entry }: DialogProps) {
           <Findings comparison={comparison} show={show} />
           <Check label={t("Show on the map (View ▸ Differences)")} checked={flags.changes} onChange={(e) => setShown(e.target.checked, "dialog")} />
           <p className="hint" style={{ marginTop: 6 }}>
-            {t("On the map, ground that differs is magenta; what this map has more is green, what it has no longer is red where it was, and what moved or changed is yellow. Triggers, strings and settings are not compared here.")}
+            {t("On the map, ground that differs is magenta. What this map adds is green, what it no longer has is red where it used to be, and what moved or changed is yellow. Triggers, strings and settings are not compared here.")}
           </p>
         </Group>
       )}

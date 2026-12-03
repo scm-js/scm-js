@@ -179,7 +179,7 @@ export function httpRangeReader(url: string, options: HttpRangeOptions = {}): Ra
     },
     async read(from, to) {
       const res = await fetchImpl(url, { headers: { Range: `bytes=${from}-${to}` } });
-      if (res.status !== 206) throw new ZipError(t("{url} answered {status} to a range request; the server has to support ranges.", { url, status: res.status }));
+      if (res.status !== 206) throw new ZipError(t("{url} answered {status} to a range request. The server must support range requests.", { url, status: res.status }));
       const expected = to - from + 1;
       if (!options.onProgress || !res.body) return new Uint8Array(await res.arrayBuffer());
 

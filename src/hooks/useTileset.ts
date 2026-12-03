@@ -50,7 +50,7 @@ function tellHdMissing(store: ReturnType<typeof useStore>, revision: number, nam
     store.set(pushToastAtom, {
       kind: "info",
       title: t("Classic terrain with {name}", { name: set }),
-      detail: t("{name} has its own terrain tiles, and Remastered's pictures are of the game's. The terrain is drawn with the classic pictures while this data set is in use.", { name: set }),
+      detail: t("{name} has its own terrain tiles, but Remastered's pictures are of the game's original tiles. The terrain is drawn with the classic pictures while this data set is in use.", { name: set }),
     });
     return;
   }

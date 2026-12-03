@@ -21,7 +21,7 @@ import { msg, t, translate } from "../../i18n";
 
 /* ── Unit Properties ────────────────────────────────────── */
 
-const PERCENT_HINT = msg("The game reads a percentage; the file stores a byte, so up to 255 is representable.");
+const PERCENT_HINT = msg("The game reads a percentage. The file stores it in one byte, so values up to 255 can be stored.");
 
 /** The UNIT record's flag fields, each with its bits and labels. */
 const STATE_ROWS: { bit: number; valid: number; label: string }[] = [
@@ -95,7 +95,7 @@ export function UnitPropertiesDialog({ entry }: DialogProps) {
           checked={on}
           onChange={(e) => setBit("validStates", used, e.target.checked)}
           aria-label={t("{label} used", { label })}
-          title={t("Set the matching bit in the 'properties used' mask; unset, the game ignores the value")}
+          title={t("Set the matching bit in the 'properties used' mask; when it is unset, the game ignores the value")}
         />
       </Fragment>
     );
@@ -288,7 +288,7 @@ export function LocationPropertiesDialog({ entry }: DialogProps) {
       </Group>
       {anywhere && (
         <p className="hint">
-          {t("This is the 64th location — the “Anywhere” every trigger can pick. StarEdit keeps it exactly the map and refuses to edit it, and so does this editor.")}{" "}
+          {t("This is the 64th location, the “Anywhere” every trigger can pick. StarEdit keeps it the size of the map and does not let you edit it, and neither does this editor.")}{" "}
           {intact ? t("It is intact.") : <>{t("It does not cover the map right now:")} <Button size="sm" onClick={() => tools.fixAnywhere()}>{t("Reset to map bounds")}</Button></>}
         </p>
       )}

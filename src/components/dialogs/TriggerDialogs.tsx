@@ -225,7 +225,7 @@ function ItemEditor<R extends ConditionRecord | ActionRecord>({ record, def, onC
   scenario: Scenario;
   creates?: boolean;
 }) {
-  if (!def) return <p className="hint">{t("Unknown type {type}; edit it through the text editor.", { type: record.type })}</p>;
+  if (!def) return <p className="hint">{t("Unknown type {type}. Edit it in the text editor.", { type: record.type })}</p>;
   const r = record as unknown as Record<string, number>;
   const set = (arg: ArgDef<string>, v: number) => {
     const next = { ...record } as unknown as Record<string, number>;
@@ -593,7 +593,7 @@ function TriggerListEditor({ list, setList, briefing, names, scenario, claims, i
                           ))}
                         </div>
                         {PLAYER_GROUP_CHOICES.some((p) => !TRIGGER_OWNERS.has(p.value) && !!cur.players[p.value]) && (
-                          <p className="hint" style={{ marginTop: 8 }}>{t("The game hands a trigger only to Players 1–8, All Players and the forces; the other ticks give it to no one.")}</p>
+                          <p className="hint" style={{ marginTop: 8 }}>{t("The game gives a trigger only to Players 1–8, All Players and the forces. Ticking any other entry gives it to no one.")}</p>
                         )}
                       </div>
                     ),

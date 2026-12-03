@@ -32,7 +32,7 @@ export function MapDataSetDialog({ entry }: DialogProps) {
       close(entry.key);
       toast(next.profile.id === id
         ? { kind: "ok", title: t("Now drawing from {name}.", { name }) }
-        : { kind: "warn", title: t("{name} has no copy here any more; drawing from the game's own data.", { name }) });
+        : { kind: "warn", title: t("{name} is no longer stored here, so the editor now draws from the game's own data.", { name }) });
     } catch (err) {
       setBusy(false);
       toast({ kind: "error", title: t("Could not switch data sets"), detail: err instanceof Error ? err.message : String(err) });

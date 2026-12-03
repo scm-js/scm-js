@@ -233,7 +233,7 @@ export function PlayerColorsDialog({ entry }: DialogProps) {
               <span className="swatch" style={{ background: current, width: 18, height: 18 }} />
               <strong>{mode === ColorMode.Custom ? current : translate(PLAYER_COLORS[colors[sel]]?.name ?? "") || t("Colour {v}", { v: colors[sel] })}</strong>
             </div>
-            {isPaletteMode(mode) && colors[sel] >= CLASSIC_COLORS && <p className="hint" style={{ marginTop: 6 }}>{t("The game takes only the first twelve colours as a palette colour: older versions show a wrong colour for this one, and Remastered the player's usual colour. For Remastered, Custom RGB gives the player this colour.")}</p>}
+            {isPaletteMode(mode) && colors[sel] >= CLASSIC_COLORS && <p className="hint" style={{ marginTop: 6 }}>{t("The game accepts only the first twelve colours as palette colours. Older versions show a wrong colour for this one, and Remastered shows the player's usual colour. To give the player this colour in Remastered, use Custom RGB.")}</p>}
           </Group>
           <Group title={t("Remastered (CRGB)")}>
             <div className="col" style={{ gap: 2 }}>

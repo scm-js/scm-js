@@ -144,7 +144,7 @@ export function StringEditorDialog({ entry }: DialogProps) {
             <p className="hint" style={{ margin: 0 }}>{t("Bytes below 0x20 are shown as <XX> and may be typed that way; tab and line breaks stay literal.")}</p>
             <Check
               label={t("1.16.1 colours")}
-              title={t("Reset the colour at every line break, the way 1.16.1 drew it. Remastered carries a colour onto the next line instead — if the string changes when you tick this, it renders differently now than when it was written. The setting is the editor's, so every preview in it follows.")}
+              title={t("Reset the colour at every line break, as 1.16.1 did. Remastered carries a colour onto the next line instead, so if the preview changes when you tick this, the string looks different in Remastered from when it was written. This is an editor setting, so every preview in the editor follows it.")}
               checked={prefs.classicText}
               onChange={(e) => setPrefs({ ...prefs, classicText: e.target.checked })}
             />
@@ -389,7 +389,7 @@ export function SoundEditorDialog({ entry }: DialogProps) {
   const format = (r: SoundRow) => {
     const f = formatOf(r.member ? form.extras.get(r.member) : undefined, r.path);
     const odd = f.wav && !isPlainPcm(f.wav);
-    return <span className={odd ? "warn" : "dim"} title={odd ? (f.wav && canDecodeWav(f.wav) ? t("Not plain PCM: the game plays its own ADPCM, other encodings it may not — Convert re-encodes it as PCM") : t("Not plain PCM: the game may not play it, and this editor cannot convert it")) : undefined}>{f.label}</span>;
+    return <span className={odd ? "warn" : "dim"} title={odd ? (f.wav && canDecodeWav(f.wav) ? t("Not plain PCM. The game plays its own ADPCM but may not play other encodings. Convert re-encodes the file as PCM") : t("Not plain PCM: the game may not play it, and this editor cannot convert it")) : undefined}>{f.label}</span>;
   };
 
   return (
@@ -450,7 +450,7 @@ export function SoundEditorDialog({ entry }: DialogProps) {
           </div>
         </div>
       )}
-      <p className="hint">{t("Import takes MP3, FLAC, AAC, Ogg and WAV (anything the {noun} decodes) and writes PCM WAV in the chosen format, which every StarCraft build plays; keep an Ogg only for Remastered. Remove clears the slot; the file is dropped from the archive too unless another slot or a trigger still refers to it. Triggers play a sound by its string, so a removed slot leaves the string in the table until String Editor's Delete unused.", { noun: hostTerms().noun })}</p>
+      <p className="hint">{t("Import accepts MP3, FLAC, AAC, Ogg and WAV (anything the {noun} decodes) and writes PCM WAV in the chosen format, which every StarCraft build plays. Keep an Ogg only for Remastered. Remove clears the slot, and also removes the file from the archive unless another slot or a trigger still uses it. Triggers play a sound by its string, so the string stays in the table after its slot is removed, until you use Delete unused in the String Editor.", { noun: hostTerms().noun })}</p>
     </DialogFrame>
   );
 }

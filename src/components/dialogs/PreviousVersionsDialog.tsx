@@ -82,8 +82,8 @@ export function PreviousVersionsDialog({ entry }: DialogProps) {
     >
       <p>
         {entries === null ? t("Looking for previous versions…")
-          : entries.length === 0 ? (isDesktop() ? t("None kept here. The desktop app keeps the file a save replaces as a .bak beside it.") : t("None kept yet. Each time a save writes over a file, the version it replaced is kept here."))
-          : t("The files your saves wrote over, as they were just before. The last {n} of each file name are kept.", { n: KEEP_PER_FILE })}
+          : entries.length === 0 ? (isDesktop() ? t("No versions are kept here. The desktop app keeps the file a save replaces as a .bak beside it.") : t("No versions kept yet. Each time a save writes over a file, the old version is kept here."))
+          : t("These are the files your saves wrote over, as they were just before each save. The last {n} versions of each file are kept.", { n: KEEP_PER_FILE })}
       </p>
       {entries !== null && entries.length > 0 && (
         <div className="listbox recovery-list">
@@ -103,7 +103,7 @@ export function PreviousVersionsDialog({ entry }: DialogProps) {
         </div>
       )}
       {entries !== null && entries.length > 0 && (
-        <p className="hint">{t("Open puts the version in its own tab, with “(previous)” added to its name; Save then asks where to write it. Save As writes the version out unchanged.")}</p>
+        <p className="hint">{t("Open puts the version in its own tab, with “(previous)” added to its name. Saving it then asks where to write it. Save As writes the version out unchanged.")}</p>
       )}
     </DialogFrame>
   );

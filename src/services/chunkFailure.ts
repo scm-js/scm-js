@@ -19,7 +19,7 @@ export function noticeChunkFailure(store: Store): void {
   showing = store.set(pushToastAtom, {
     kind: "error",
     title: t("Part of the editor could not be downloaded"),
-    detail: t("This page may be older than the editor on the site now, or the connection dropped. Reload to bring it up to date."),
+    detail: t("This page may be older than the editor now on the site, or the connection may have dropped. Reload the page to update it."),
     ttl: 0,
     action: {
       label: t("Reload"),

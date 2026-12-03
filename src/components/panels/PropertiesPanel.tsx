@@ -243,7 +243,7 @@ function DoodadProps() {
           <Button size="sm" onClick={() => tools.convertSelected()} title={t("Keep the tiles as plain terrain and drop the doodad record; an overlay stays as a sprite")}>{t("To terrain")}</Button>
           {firstDef && <Button size="sm" onClick={() => tools.startPlacing(firstDef.id)} title={t("Place more of this doodad")}>{t("Place more")}</Button>}
         </div>
-        <div className="span hint" style={{ marginTop: 4 }}>{t("Drag to move; a red ghost means the ground there does not fit. Delete puts the terrain the doodad sat on back; To terrain keeps the tiles and forgets the doodad, so they can be painted over piece by piece.")}</div>
+        <div className="span hint" style={{ marginTop: 4 }}>{t("Drag to move; a red ghost means the ground there does not fit. Delete restores the terrain under the doodad. To terrain keeps the tiles but removes the doodad, so they can be painted over piece by piece.")}</div>
       </div>
     );
   }
@@ -506,7 +506,7 @@ function FogProps() {
         <Row k={t("Viewing")}>{t("Player {v} ·", { v: fogViewPlayer + 1 })}{" "}{scenario ? t("{toLocaleString} fogged", { toLocaleString: fogCount(scenario, fogViewPlayer).toLocaleString() }) : "—"}</Row>
         <div className="props-section">{t("Under cursor · {x}, {y}", { x: cursor.x, y: cursor.y })}</div>
         <Row k={t("Fogged for")}>{!scenario ? <span className="faint">—</span> : under === 0 ? <span className="faint">{t("nobody (explored for all)")}</span> : <>{swatches(under)}<span className="mono" style={{ marginLeft: 6 }}>{fogPlayersLabel(under)}</span></>}</Row>
-        {scenario && !scenario.mask && <div className="span hint">{t("No MASK section: the game treats every tile as fogged for everyone.")}</div>}
+        {scenario && !scenario.mask && <div className="span hint">{t("The map has no fog data (MASK), so the game treats every tile as fogged for every player.")}</div>}
       </div>
     );
 }
@@ -534,7 +534,7 @@ function ClipProps() {
       <Row k={t("Holds")}>{clip ? <span className="mono">{clipSummary(clip)}</span> : <span className="faint">{t("empty")}</span>}</Row>
       <Row k={t("Copies")}>{parted.length > 0 ? parted.join(", ") : <span className="faint">{t("nothing ticked")}</span>}</Row>
       <Row k={t("Paste")}>{mode === "replace" ? t("replace — clears units, sprites and doodads under the paste") : t("merge — over what is there")}{pasting ? t(" · click the map to paste") : ""}</Row>
-      {clip && clip.era !== tilesetIndex(scenario) && <div className="span hint">{t("The clip is from another tileset: its terrain and doodads will not paste, the rest will.")}</div>}
+      {clip && clip.era !== tilesetIndex(scenario) && <div className="span hint">{t("The clip is from another tileset, so its terrain and doodads will not paste. Everything else will.")}</div>}
     </div>
   );
 }

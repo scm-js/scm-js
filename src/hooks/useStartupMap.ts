@@ -51,7 +51,7 @@ async function reopenLast(store: Store, last: RecentEntry | undefined) {
     kind: "info",
     ttl: 0,
     title: t("Reopen {name}?", { name: last.name }),
-    detail: t("The browser asks before a file is read again, so it takes a click."),
+    detail: t("The browser asks for permission before reading a file again, so this takes a click."),
     action: { label: t("Reopen"), run: () => { void openRecentInto(store, last); } },
   });
 }

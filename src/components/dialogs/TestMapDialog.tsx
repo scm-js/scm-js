@@ -50,7 +50,7 @@ export function TestMapDialog({ entry }: DialogProps) {
     setProblem(null);
     try {
       const r = await runTestMap(store, { launch: prefs.testMap.launch, download });
-      if (!r) { setProblem(bridge ? t("No StarCraft folder is known — choose one.") : t("Choose a folder first.")); return; }
+      if (!r) { setProblem(bridge ? t("The editor does not know where StarCraft is installed. Choose its folder.") : t("Choose a folder first.")); return; }
       count("map.test", { route: r.route, launched: r.launched });
       const where = r.route === "download" ? t("{path} downloaded — move it into the game's Maps folder", { path: r.path }) : t("Wrote {path}", { path: r.path });
       const launched = r.launched ? t(" and started StarCraft") : r.message ? ` — ${r.message}` : "";
@@ -90,7 +90,7 @@ export function TestMapDialog({ entry }: DialogProps) {
               <GameFolderRow dir={prefs.testMap.dir} info={info} onDir={setDir} onRefresh={refresh} />
             </Field>
             <Field label={t("Maps folder")}><span className="mono" style={{ wordBreak: "break-all" }}>{info?.mapsDir ? `${info.mapsDir}\\scmJS` : "—"}</span></Field>
-            <Field label={t("Executable")}><span className="mono" style={{ wordBreak: "break-all" }}>{info?.exe ?? (info ? t("not found — the map is written, the game is not started") : "—")}</span></Field>
+            <Field label={t("Executable")}><span className="mono" style={{ wordBreak: "break-all" }}>{info?.exe ?? (info ? t("not found: the map is saved, but the game is not started") : "—")}</span></Field>
             {info && !info.mapsDir && <p className="hint span">{t("Searched: {join}", { join: info.searched.join(" · ") })}</p>}
           </div>
         ) : canPickTestFolder() ? (
@@ -101,7 +101,7 @@ export function TestMapDialog({ entry }: DialogProps) {
             <p className="hint span">
               {t("Pick the game's")}{" "}<span className="mono">{t("Maps")}</span> {" "}{t("folder (the map lands in it directly; the browser asks once per session before writing there).")}
               {handleStorePersists() ? t(" The choice is remembered in this browser.") : t(" This browser cannot remember the choice between sessions.")}
-              {" "}{t("A browser tab cannot start the game — switch to it and open the map under Single Player ▸ Custom Game. The desktop app does both.")}
+              {" "}{t("A browser tab cannot start the game. Switch to the game and open the map under Single Player ▸ Custom Game. The desktop app does both for you.")}
             </p>
             <div className="row span"><Button size="sm" onClick={() => { void run(true); }} disabled={!scenario || busy}>{t("Download instead")}</Button></div>
           </div>
@@ -112,7 +112,7 @@ export function TestMapDialog({ entry }: DialogProps) {
       {bridge && (
         <Group title={t("After writing")}>
           <Check label={t("Start StarCraft")} checked={prefs.testMap.launch} onChange={(e) => setPrefs({ ...prefs, testMap: { ...prefs.testMap, launch: e.target.checked } })} />
-          <p className="hint" style={{ marginTop: 6 }}>{t("The game has no way to open a map from the outside, so it starts on its menu; the map is under Single Player ▸ Custom Game ▸ scmJS. A running game is not restarted.")}</p>
+          <p className="hint" style={{ marginTop: 6 }}>{t("The game cannot be told to open a map, so it starts on its menu. The map is under Single Player ▸ Custom Game ▸ scmJS. A running game is not restarted.")}</p>
         </Group>
       )}
       {dropped && <p className="hint">{dropped}</p>}

@@ -67,17 +67,17 @@ export function missingTerrainNotice(scn: Scenario, groups: number, source: Asse
   const mod = missing.mod > 0;
   // Over a 1.16 copy a mod's map lacks Remastered's additions as well, and those are hatched with the rest.
   const what = mod && missing.remastered > 0
-    ? t("{n, plural, one {# tile} other {# tiles}} of this {tileset} map {n, plural, one {is} other {are}} terrain neither StarCraft 1.16.1 nor Remastered has, and {m, plural, one {# more is} other {# more are}} from what Remastered added: the map was made for a mod, and here those tiles are drawn hatched.", { n: missing.mod, m: missing.remastered, tileset })
+    ? t("{n, plural, one {# tile} other {# tiles}} of this {tileset} map {n, plural, one {is} other {are}} terrain that neither StarCraft 1.16.1 nor Remastered has, and {m, plural, one {# more is} other {# more are}} from Remastered's additions to the tileset. The map was made for a mod, and those tiles are drawn hatched.", { n: missing.mod, m: missing.remastered, tileset })
     : mod
-    ? t("{n, plural, one {# tile} other {# tiles}} of this {tileset} map {n, plural, one {is} other {are}} terrain neither StarCraft 1.16.1 nor Remastered has: the map was made for a mod, and here those tiles are drawn hatched.", { n: missing.mod, tileset })
-    : t("{n, plural, one {# tile} other {# tiles}} of this {tileset} map {n, plural, one {is} other {are}} from what StarCraft: Remastered added, which the files in use have not got, so here they are drawn hatched.", { n: missing.remastered, tileset });
+    ? t("{n, plural, one {# tile} other {# tiles}} of this {tileset} map {n, plural, one {is} other {are}} terrain that neither StarCraft 1.16.1 nor Remastered has. The map was made for a mod, and those tiles are drawn hatched.", { n: missing.mod, tileset })
+    : t("{n, plural, one {# tile} other {# tiles}} of this {tileset} map {n, plural, one {is} other {are}} from StarCraft: Remastered's additions to the tileset. The game files in use do not have them, so they are drawn hatched.", { n: missing.remastered, tileset });
   const way = offer
     ? t("{name}, a data set installed here, has this terrain.", { name: offer.name })
     : mod
       ? t("Choose the mod's folder to draw from its files now, with nothing installed, or add the mod as a data set (Help ▸ Game Data…).")
       : t("Help ▸ Game Data… adds StarCraft: Remastered from your installation.");
   return {
-    title: t("{set} has not got some of this map's terrain", { set: source.profile.name }),
+    title: t("{set} does not have some of this map's terrain", { set: source.profile.name }),
     detail: `${what} ${way}`,
     tiles: missing.mod + missing.remastered,
     mod,
@@ -145,7 +145,7 @@ async function switchTo(store: Store, set: GameDataProfile): Promise<void> {
     const next = await switchDataSet(store, set.id);
     store.set(pushToastAtom, next.profile.id === set.id
       ? { kind: "ok", title: t("Now drawing from {name}.", { name: set.name }) }
-      : { kind: "warn", title: t("{name} has no copy here any more; drawing from the game's own data.", { name: set.name }) });
+      : { kind: "warn", title: t("{name} is no longer stored here, so the editor now draws from the game's own data.", { name: set.name }) });
   } catch (err) {
     store.set(pushToastAtom, { kind: "error", title: t("Could not switch data sets"), detail: err instanceof Error ? err.message : String(err) });
   }
@@ -213,7 +213,7 @@ export async function drawFromModFolder(store: Store, scn: Scenario, options: Fo
       store.set(pushToastAtom, {
         kind: "warn", ttl: 0,
         title: t("{name} has no loose game files", { name }),
-        detail: t("It holds archives ({archives}), which are not read from a folder this way. Help ▸ Game Data… ▸ Add a data set… reads archives.", { archives }),
+        detail: t("It holds archives ({archives}), which cannot be read from a folder this way. To use archives, choose Help ▸ Game Data… ▸ Add a data set… instead.", { archives }),
         actions: [gameData],
       });
       return "archives-only";
@@ -238,10 +238,10 @@ export async function drawFromModFolder(store: Store, scn: Scenario, options: Fo
     const why = size === null
       ? t("It has no {tileset} tileset of its own (tileset\\{file}.cv5), so the data set in use stays as it is.", { tileset, file })
       : t("Its {tileset} tileset has {n, plural, one {# tile group} other {# tile groups}}, and this map uses tiles past them, so the data set in use stays as it is.", { tileset, n: Math.floor(size / CV5_ENTRY_BYTES) });
-    const more = set.archives.length > 0 ? " " + t("The folder also holds archives ({archives}), which are not read this way: Help ▸ Game Data… ▸ Add a data set… reads them.", { archives }) : "";
+    const more = set.archives.length > 0 ? " " + t("The folder also holds archives ({archives}), which are not read this way. To use them, choose Help ▸ Game Data… ▸ Add a data set…", { archives }) : "";
     store.set(pushToastAtom, {
       kind: "warn", ttl: 0,
-      title: t("{name} has not got this map's terrain either", { name }),
+      title: t("{name} does not have this map's terrain either", { name }),
       detail: why + more,
       ...(set.archives.length > 0 ? { actions: [gameData] } : {}),
     });
@@ -256,7 +256,7 @@ export async function drawFromModFolder(store: Store, scn: Scenario, options: Fo
   store.set(pushToastAtom, {
     kind: "ok", ttl: 12000,
     title: t("Now drawing from {name}.", { name: profile.name }),
-    detail: t("Its files are read from the folder as they are needed; nothing is installed or kept. Help ▸ Game Data… switches back."),
+    detail: t("Its files are read from the folder when they are needed, and nothing is installed or kept. Use Help ▸ Game Data… to switch back."),
   });
   return "drawn";
 }

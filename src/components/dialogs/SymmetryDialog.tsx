@@ -46,10 +46,10 @@ function FairnessLines({ fairness, chosen, closeKey, apply }: { fairness: Fairne
   // Flat ground is its own image whichever way it is turned: nothing to read a symmetry from.
   const flat = Object.values(fairness.shares).every((share) => share === 1);
   const about = chosen !== "none" ? null
-    : flat ? t("The ground is the same on every side under every mode: there is nothing on it yet to tell them apart.")
+    : flat ? t("The ground looks the same under every mode, because there is nothing on it yet to tell them apart.")
     : likely
       ? t("The ground is most alike under {mode}, so the map was probably made with it.", { mode: symmetryLabel(likely) })
-      : t("The ground is not alike under any mode: the map was not made with a mirror or a turn.");
+      : t("The ground does not match under any mode, so the map was not made with a mirror or a rotation.");
   return (
     <div className="col" style={{ gap: 6 }}>
       {about && <p className="hint">{about}</p>}
@@ -57,7 +57,7 @@ function FairnessLines({ fairness, chosen, closeKey, apply }: { fairness: Fairne
         <>
           <p className="hint">
             {report.unlike === 0
-              ? t("Under {mode} every small square of ground walks, stands and builds as its image does.", { mode: symmetryLabel(mode) })
+              ? t("Under {mode}, every small square of ground plays exactly like its mirror image: walking, height and building.", { mode: symmetryLabel(mode) })
               : t("Under {mode}, {share} of the ground plays alike on every side. {n, plural, one {# small square differs} other {# small squares differ}} in {places, plural, one {# place} other {# places}}: {walk} in walking, {height} in height, {build} in building.", { mode: symmetryLabel(mode), share: percent(report.alike), n: report.unlike, places: report.places.length, walk: report.walk, height: report.height, build: report.build })}
           </p>
           {report.places.slice(0, LISTED).map((p, i) => (
@@ -73,7 +73,7 @@ function FairnessLines({ fairness, chosen, closeKey, apply }: { fairness: Fairne
                 <Button key={r.index} size="sm" className="wrap" style={{ alignSelf: "flex-start" }} onClick={() => show(r.x / 32, r.y / 32)}>
                   {r.why === "amount"
                     ? t("{unit} at tile {x}, {y}: its counterpart holds another amount", { unit: unitLabel(r.unitId), x: r.x >> 5, y: r.y >> 5 })
-                    : t("{unit} at tile {x}, {y}: nothing of its kind at its image", { unit: unitLabel(r.unitId), x: r.x >> 5, y: r.y >> 5 })}
+                    : t("{unit} at tile {x}, {y}: nothing of the same kind at its mirror image", { unit: unitLabel(r.unitId), x: r.x >> 5, y: r.y >> 5 })}
                 </Button>
               ))}
             </>
@@ -149,7 +149,7 @@ export function SymmetryDialog({ entry }: DialogProps) {
       </Group>
       <Group title={t("What is mirrored")}>
         <p className="hint">
-          {t("The terrain brushes (all but Blend), the fills and the fog brush also paint on the mirror images. A unit, sprite, doodad or location you place lands on each image of the spot as well, checked against the placement rules one by one; a doodad that would have to turn is skipped. Selecting a unit, sprite, doodad or location also selects whatever stands at its images, so moving, resizing a location and Delete act on them all, and moved copies stay mirror images. Each change is one undo step.")}
+          {t("The terrain brushes (all but Blend), the fills and the fog brush also paint on the mirror images. A unit, sprite, doodad or location you place is also placed at each mirror image of the spot, and each copy is checked against the placement rules. A doodad that would have to be rotated is skipped. Selecting a unit, sprite, doodad or location also selects whatever stands at its mirror images, so moving, resizing a location and Delete act on all of them, and moved copies stay mirror images. Each change is one undo step.")}
         </p>
         <p className="hint" style={{ marginTop: 6 }}>
           {toggleKey ? t("{key} or the toolbar button turns symmetry off and on again.", { key: toggleKey }) : t("The toolbar button turns symmetry off and on again.")}

@@ -118,7 +118,7 @@ export async function openMapBytes(bytes: Uint8Array, fileName: string | null): 
     // A built map gives back the map it was built from; one changed since opens as it is.
     const restored = await restoreBuiltMap(archive.chk, members.extras);
     if (restored.kind === "restored") { scenario = parseScenario(restored.chk); members.extras = restored.extras; builtBy = restored.builtBy; }
-    else if (restored.kind === "changed") problems.push(t("This file was built by {labels}, and its scenario has been changed since by something else, so it is open as the file has it — generated triggers and all. The map from before the build is still inside, as {member}.", { labels: restored.builtBy.map((b) => b.label).join(", "), member: BUILD_SOURCE_MEMBER }));
+    else if (restored.kind === "changed") problems.push(t("This file was built by {labels}, and something else has changed its scenario since, so it is opened as the file stands, generated triggers included. The map from before the build is still inside the file, as {member}.", { labels: restored.builtBy.map((b) => b.label).join(", "), member: BUILD_SOURCE_MEMBER }));
   }
   scenario.warnings.push(...problems);
   const { extras, stored } = members;

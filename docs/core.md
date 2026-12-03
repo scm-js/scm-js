@@ -41,9 +41,9 @@ await writeFile("out.scx", await writeMapBytes(scn, { format: "scx", extras: map
 `openMapBytes` does what File ▸ Open does: reads the archive, parses the scenario, keeps
 the other members (sounds, scripts, anything else) in `extras`, restores a built map to
 the map it was built from, and puts the warnings the editor would show in
-`scenario.warnings`. `writeMapBytes` does what Save does, with the same options —
-compression, which sections to strip, and the rest — and everything kept and uncompressed
-when none are given. Pass `extras` and `stored` back in, or the sounds are lost.
+`scenario.warnings`. `writeMapBytes` does what Save does and takes the same options:
+compression, which sections to leave out, and so on. With no options, it keeps everything
+and compresses nothing. Pass `extras` and `stored` back in, or the sounds are lost.
 
 ## What is in it
 
@@ -79,7 +79,8 @@ editor's own, so `TriggerRecord`, `UnitRecord`, `LocationRecord` and `Issue` are
 
 ## How an edit works
 
-Reading is a plain call. Changing has two shapes, both the editor's.
+Reading is a plain function call. A change is made in one of the two ways the editor
+itself uses, or by hand.
 
 **Read, change, apply.** The settings and the trigger list come out as a value and go back
 with an `apply`. The apply marks the sections it touched so the next write includes them;
@@ -92,8 +93,8 @@ applyTriggers(scn, triggers);
 ```
 
 **Change lists.** Units and locations produce a list of changes, which `applyUnitChanges`
-or `applyLocationChanges` carries out — or undoes, with `"undo"`. That is the editor's
-undo history, and it is what makes a script's edit cheap to reverse.
+or `applyLocationChanges` carries out. Passing `"undo"` reverses them. These lists are
+what the editor's undo history holds, and they make a script's edit cheap to reverse.
 
 ```js
 const serial = nextSerial(scn);
@@ -108,9 +109,9 @@ what a start location needs anyway.
 **By hand.** A field of the scenario can also be set directly, as long as the section it
 is written to is marked with `markDirty(scn, "SIDE")`; an unmarked change is not saved.
 The unit, upgrade and technology tables are each written to one or both of a pair (`UNIS`
-and `UNIx`, …) depending on the map's revision and what the file has already, and
+and `UNIx`, …), depending on the map's revision and what the file already has.
 `unitSettingsSections(scn)`, `upgradeSettingsSections`, `upgradeRestrictionSections`,
-`techSettingsSections` and `techRestrictionSections` name the ones to mark.
+`techSettingsSections` and `techRestrictionSections` return the sections to mark.
 
 ```js
 scn.playerRaces[0] = PlayerRace.Protoss;
@@ -145,7 +146,8 @@ Strings have the same pair, `formatStringTable` and `parseStringTable`.
   draws with it.
 - **No plugin API.** The functions are the editor's, not `api.*`; a plugin's code does not
   run here. A plugin can share logic with a script by putting it in a module both import.
-- **One language.** The library's own text — a warning, an issue — is English.
+- **English only.** The library's own text, such as a warning or a Check Map issue, is in
+  English.
 - **Map text is bytes.** Strings come and go in the map's encoding (`changeTextEncoding`
   switches it) and keep their colour codes; `plainText` strips them for display.
 
@@ -155,8 +157,8 @@ The library's version is the editor's: `@scm-js/core` 0.9.0 reads and writes wha
 0.9.0 does, and the two are published together. A map written by the library opens in the
 editor of the same version without a warning, and the other way round.
 
-The surface is what this page lists. A function stays once published; one that has to go
-is noted here first.
+The public surface is what this page lists. A published function stays; if one ever has to
+go, this page says so first.
 
 ## In the browser
 

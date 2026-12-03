@@ -2,9 +2,9 @@
 
 A Brood War *mod* is the game with other data: other unit tables, animation scripts,
 pictures, sounds, strings and AI, and in the larger mods other code as well, through
-plugins or edits to the game's program. scmJS reads mods as their makers ship them and
-keeps a mod as a folder of text and pictures that you can edit with any editor, keep in
-git and pack back into the files the scene's launchers load.
+plugins or edits to the game's program. scmJS reads mods in the form their makers ship
+them. It can also turn a mod into a folder of text and pictures that you can edit in any
+editor, keep in git, and pack back into the files the community's launchers load.
 
 Everything here works on your own copy of the game and your own copy of the mod. Nothing
 is uploaded, and nothing a mod carries as a program is run on your computer: its plugins
@@ -53,10 +53,10 @@ with the other tileset's own brush, cliffs and edges included ([Terrain from oth
 tilesets](guide.md#terrain-from-other-tilesets)); a plugin can hand the editor the exact
 pairs of tiles the mod meant ([`provideBorrowTable`](plugins.md#api-terrain)).
 
-To only look at a map made for a mod, nothing needs installing. Opened without the mod,
-the map has the terrain the data set in use lacks drawn hatched, and a notice that offers
-to switch to the mod's data set when it is installed here, or to draw from the mod's
-folder of loose files there and then ([Terrain the data set has not
+You do not need to install anything just to look at a map made for a mod. Opened without
+the mod, the map shows the terrain the data set in use lacks as hatched tiles. A notice
+offers to switch to the mod's data set if it is installed here, or to draw from the mod's
+folder of loose files straight away ([Terrain the data set has not
 got](game-data.md#terrain-the-data-set-has-not-got)).
 
 **The Mod Editor.** To change the mod itself, install the [Mod
@@ -65,14 +65,13 @@ Editor](https://github.com/scm-js/plugin-mods) plugin from Plugins ▸ Browse Pl
 in a panel under the map, where its tables, strings, pictures, sounds, animation scripts
 and AI scripts can be edited. Dropping the mod's folder on the editor opens it too; the
 status bar counts the folder's files while the editor reads them. A dropped folder is read
-whole. A folder chosen in the browser's folder picker is not: the browser keeps
-`desktop.ini`, shortcuts and, on Windows, whole file types (`.ini`, `.cfg`, `.dll`) back
-from it without saying so ([what a folder pick leaves
-out](plugins.md#what-a-folder-pick-leaves-out)), so a mod with such files of its own, a
-plugin's `config.ini` for one, is better dropped. While the mod is open the editor draws
-from its files as they are now: change a unit's hit points and Unit Settings shows the new
-default. It saves the mod as an MPQ or as the folder of text `scmjs mod unpack` writes,
-and plays it on the play page.
+whole. A folder chosen in the browser's folder picker is not: the browser silently holds
+back `desktop.ini`, shortcuts and, on Windows, whole file types (`.ini`, `.cfg`, `.dll`)
+([what a folder pick leaves out](plugins.md#what-a-folder-pick-leaves-out)). If a mod has
+such files of its own, such as a plugin's `config.ini`, drop its folder instead of picking
+it. While the mod is open, the editor draws from its files as they are now: change a
+unit's hit points and Unit Settings shows the new default. The Mod Editor saves the mod as
+an MPQ or as the folder of text `scmjs mod unpack` writes, and plays it on the play page.
 
 ## A mod as a folder
 
@@ -97,38 +96,38 @@ mymod/
 ```
 
 The texts are PyMS's own dialects, so a table exported here reads in PyDAT and the other
-way round, and the same for PyTBL, PyICE, PyAI and PyLO. A few lines start `# scmjs:`;
-PyMS reads them as comments, and they keep what the text form cannot say (where the game's
-own iscript keeps its headers, the order of its table), so the file comes back as it was.
-Each table entry's header line names it (`Unit(0):  # Terran Marine`), and the AI script
-names units, upgrades and technologies, with the names from the mod's own string tables,
-or the game's when the mod has none.
+way round, and the same for PyTBL, PyICE, PyAI and PyLO. A few lines start with
+`# scmjs:`. PyMS reads them as comments; they record what the text form cannot express
+(where the game's own iscript keeps its headers, the order of its table), so the file
+packs back exactly as it was. Each table entry's header line names it
+(`Unit(0):  # Terran Marine`), and the AI script names units, upgrades and technologies,
+with the names from the mod's own string tables, or the game's when the mod has none.
 
 **Pictures.** Each GRP is one PNG: every frame in a cell of the GRP's size, 17 cells to a
 row for a unit's facings. The PNG is an indexed picture in a named palette (the jungle
 tileset's by default, or the one `mod.json` names; the mod's own `tileset\<name>.wpe` when
 it has one, else your game's), with the frame boxes and the palette's name written inside
-it, so the GRP that comes back is the same bytes. Draw over a sheet in a program that
-keeps its palette and only the pixels you changed change. A picture saved in full colour
-is brought to the nearest of the palette's colours when it is packed, and `mod pack` says
-how many pixels moved.
+it, so the GRP that comes back is the same bytes. If you draw over a sheet in a program
+that keeps its palette, only the pixels you changed are different. A picture saved in full
+colour is brought to the nearest of the palette's colours when it is packed, and
+`mod pack` says how many pixels moved.
 
-**What comes back the same.** Each file is written as text or a picture only when that
-text or picture packs back into exactly the same bytes; that check is the packer itself. A
-file that would not — a GRP another tool encoded, which reads as the same pictures but in
-other bytes, or a file that is not what its name says — is kept as it is under `files/`,
-and `mod.json` lists it under `kept` with why. So an unpacked folder packs back into the
-mod it came from, file for file, and an edit to one text changes that one file. The mod's
-code goes under `plugins/` as it is: its plugin files, the plugins a patcher `.exe`
-carries in itself and the libraries its plugins load, so the folder has [the mod's
-hash](#the-mods-hash) too.
+**What comes back the same.** A file is written as text or a picture only when that text
+or picture packs back into exactly the same bytes; the unpacker checks this by running the
+packer. A file that would not is kept as it is under `files/`, and `mod.json` lists it
+under `kept` with the reason. Examples are a GRP another tool encoded, which reads as the
+same pictures but in other bytes, and a file that is not what its name says. So an
+unpacked folder packs back into the mod it came from, file for file, and an edit to one
+text changes that one file. The mod's code goes under `plugins/` as it is: its plugin
+files, the plugins a patcher `.exe` carries in itself and the libraries its plugins load,
+so the folder has [the mod's hash](#the-mods-hash) too.
 
 **mod.json** holds what a person fills in (`name`, `version`, `authors`, `licence`,
 `base`, the game the mod is for) and what packing needs: each table's file and layout,
 each string table's text encoding, the palette, where the names came from, the files kept
 as bytes, the plugins and FireGraft files and whether they were inside the mod's archive,
 and the sources the folder was made from in their load order (`layers`). An unpacked mod's
-names stay as they were (`Units.graft`, `arr\units.datex`).
+file names stay as they were (`Units.graft`, `arr\units.datex`).
 
 **Tables in other layouts.** A table may be the game's own size, DatExtend's expanded
 `.dat` (PyMS's reading, more entries and a wider flingy column), or GPTP's `.datex` (more
@@ -160,16 +159,16 @@ number: `Race 69` in `replay info`'s player list, in Player Settings and in Stat
 
 A row with one of the game's numbers, a number an earlier row has, or no name is left out.
 `mod.json` is not one of the mod's files, so naming races leaves [the mod's
-hash](#the-mods-hash) as it was. It is read in the folder you name or one folder down (a
-release that keeps the mod in a folder of its own), never in one of the game's folders, as
-well as in a folder `mod unpack` wrote, and `mod unpack` keeps the races when it unpacks a
-new release over a folder that has them. Beside `races`, the same file can give the mod's
-`name` (up to 80 characters) and its makers' address (`link`, `url` or `homepage`, an
-`http` or `https` address).
+hash](#the-mods-hash) as it was. `mod.json` is read from the folder you name or one folder
+down (for a release that keeps the mod in a folder of its own), never from one of the
+game's folders, and also from a folder `mod unpack` wrote. When `mod unpack` unpacks a new
+release over a folder that names races, it keeps them. Beside `races`, the same file can
+give the mod's `name` (up to 80 characters) and its makers' address (`link`, `url` or
+`homepage`, an `http` or `https` address).
 
 `mod info` lists them, `replay info --mod` names a player's race by them when the replay
 does not name it itself, and `mod play --race` takes one by its name or its number.
-`mod check` mentions it when a mod's files suggest races of its own and `mod.json` names
+`mod check` points it out when a mod's files suggest races of its own but `mod.json` names
 none: strings past the game's own in `rez\network.tbl`, or a console picture
 `game\<letter>console.pcx` or `rez\statbtn<letter>.bin` under a letter other than z, t, p
 and n. That is a hint, not a finding: the check fills in no name and fails nothing for it.
@@ -185,8 +184,8 @@ A mod's tilesets often hold ground the game's tables do not describe: flat groun
 terrain type, buildings and walls drawn across many tiles, another tileset's ground copied
 in. The editor can find some of it by itself (the Tile palette learns pieces from a folder
 of maps, the Isometric tab looks for another tileset's terrain), but every mapper has to
-do that again, and it takes a while. A `terrain.json` beside `mod.json` says it once, for
-everyone who adds the mod:
+repeat that work, and it takes a while. A `terrain.json` beside `mod.json` says it once,
+for everyone who adds the mod:
 
 ```json
 {
@@ -204,9 +203,9 @@ everyone who adds the mod:
 }
 ```
 
-- `table` says which version of the tileset's tile table the numbers are for. A tileset
-  whose table is another (a new release of the mod renumbered it) does not use its
-  section, and the editor says so once.
+- `table` says which version of the tileset's tile table the numbers are for. If the
+  tileset's table has changed (a new release of the mod renumbered it), the section is not
+  used, and the editor says so once.
 - `terrains` names flat ground for the Rect brush and the fills: each `group` is the even
   group of a left and right pair.
 - `pieces` lists blocks of tiles under a name and a category, for the Tile palette's
@@ -229,27 +228,27 @@ everyone who adds the mod:
   piece of the terrain's edge (`pieces`, pairs of tile numbers). A tileset with such a row
   uses it in place of what the editor would find by itself for that terrain and height.
 
-It is found by `mod.json`'s rule: in the folder you name or one folder down, never in one
-of the game's folders, and it does not need a `mod.json` beside it. It is not one of the
-mod's files, so it leaves [the mod's hash](#the-mods-hash) as it was. A row the editor
-cannot use (a name too long, a tile number past the table, a gap where a block's size says
-a tile) is left out; keys the editor does not know are kept, so a later version of the
-file can add to it.
+`terrain.json` is found the same way as `mod.json`: in the folder you name or one folder
+down, never in one of the game's folders. It does not need a `mod.json` beside it. It is
+not one of the mod's files, so it leaves [the mod's hash](#the-mods-hash) as it was. A row
+the editor cannot use (a name too long, a tile number past the table, a gap where a
+block's size says a tile) is left out; keys the editor does not know are kept, so a later
+version of the file can add to it.
 
 The easiest way to make one is the editor's: open a map of the mod with the mod's data in
 use, learn its pieces and look for its borrowed terrain, then **Save as a terrain file…**
-in the Tile palette's pieces view. It writes the tileset in front's section from what the
-editor lists: the pieces (with the names a plugin or an earlier file gave), the terrains
-named for the Rect brush, the borrowed-terrain tables and the drawn borders learned from
-the mod's maps (look for the borrowed terrain before learning: the borders are read only
-for tilesets whose copies are known), and the copied terrain the Isometric tab lists.
-Choose an existing `terrain.json` and its other tilesets' sections are kept. In the
-editor, the file comes with the mod: a data set added from a folder (Help ▸ Game Data… ▸
-Add a data set…) or a mod's folder chosen for a map reads it, and while that data set is
-in use its pieces are listed under the data set's name, its terrains are in the Rect tab,
-its borrowed terrain is offered with no search, and its borders are drawn with nothing
-learned. A plugin that declares the same thing is listed first, and a border the file
-gives stands ahead of one learned from maps.
+in the Tile palette's pieces view. It writes the section for the open map's tileset from
+what the editor lists: the pieces (with the names a plugin or an earlier file gave), the
+terrains named for the Rect brush, the borrowed-terrain tables and the drawn borders
+learned from the mod's maps (look for the borrowed terrain before learning: the borders
+are read only for tilesets whose copies are known), and the copied terrain the Isometric
+tab lists. If you save over an existing `terrain.json`, its sections for other tilesets
+are kept. The editor reads the file along with the mod: a data set added from a folder
+(Help ▸ Game Data… ▸ Add a data set…) or a mod's folder chosen for a map reads it, and
+while that data set is in use its pieces are listed under the data set's name, its
+terrains are in the Rect tab, its borrowed terrain is offered with no search, and its
+borders are drawn with nothing learned. A plugin that declares the same thing is listed
+first, and a border the file gives stands ahead of one learned from maps.
 
 `mod info` says whether a mod has one and what it holds per tileset (the drawn borders and
 their shapes, and the blocks of copied terrain, counted), `mod check` lists the rows that
@@ -298,19 +297,19 @@ A mod for StarCraft 1.16.1, from a folder of the game's files
 It takes a folder (the game's paths at its root or in a folder under it, as a release
 keeps them under `mpq/`), an `.mpq`, a mod's `.exe` or a `.zip`. A folder's own archives,
 exes and zips are read too, and every source is laid where the mod's loader would lay it,
-the later winning: archives as MPQDraft's patcher takes them first, then the archive of a
-FireGraft patcher, and loose files over all of them. A plugin that loads a folder of
-plugins (Cosmonarchy's hot loader) lays its folder of files below FireGraft's archive, and
-an archive it packs that folder into is read as that folder. `Layers` lists them in that
-order. A self-executing exe is read for the archive appended to it, never run: MPQDraft's
-self-executing MPQ, FireGraft's patcher, or a program with an archive after it in neither
-form. FireGraft's patcher can carry plugins of its own after the program, and `mod info`
-lists them in the order the patcher loads them, each by the name it gives itself and its
-id (`GPTP.qdp, id 1b4d69b6`; some ids are four letters, `EUDE`). Some patchers keep the
-archive's tables in front of its header and write nonsense in its size fields; the archive
-is read the way the game reads it all the same. An exe that holds no archive, or a patcher
-laid out in a way not known here, is refused with the reason rather than shown as a mod of
-no files.
+with later sources winning: archives as MPQDraft's patcher takes them first, then the
+archive of a FireGraft patcher, and loose files over all of them. A plugin that loads a
+folder of plugins (Cosmonarchy's hot loader) lays its folder of files below FireGraft's
+archive, and an archive it packs that folder into is read as that folder. `Layers` lists
+them in that order. A self-executing exe is read for the archive appended to it, never
+run: MPQDraft's self-executing MPQ, FireGraft's patcher, or any other program with an
+archive appended. FireGraft's patcher can carry plugins of its own after the program, and
+`mod info` lists them in the order the patcher loads them, each by the name it gives
+itself and its id (`GPTP.qdp, id 1b4d69b6`; some ids are four letters, `EUDE`). Some
+patchers keep the archive's tables in front of its header and write nonsense in its size
+fields; the archive is still read the way the game reads it. An exe that holds no archive,
+or a patcher laid out in a way not known here, is refused with the reason rather than
+shown as a mod of no files.
 
 A library (`.dll`) in the mod's `plugins` folder, or beside the exe that holds the mod, is
 named in a ▲ line: a plugin of the mod may load it, or need it to load at all (Burning
@@ -319,33 +318,35 @@ part of the mod's code and has a line in its hash. A `.dll` anywhere else is lef
 
 A mod is named by the `name` in its `mod.json`, else after the one program at the top of
 the folder you name that holds the mod (a release's launcher), else after the folder or
-file itself. Two plugins with the same file name are one too many: the first in the
-folder's order is the mod's, and the other is left out. A folder whose name starts with a
-dot (`.git`) is a tool's and is never read.
+file itself. If two plugins have the same file name, the first in the folder's order is
+the mod's and the other is left out. A folder whose name starts with a dot (`.git`)
+belongs to a tool and is never read.
 
 A zip's stored and deflated members are read; a zip64 or encrypted zip is not. An
 archive's list of its files is taken as its files; an archive with no list is searched for
 the names the game reads, the names its own image, sound and portrait tables give, and the
 names the game's own three tables give. A name the list holds and the archive does not
-(Cosmonarchy's loader lists six tileset files it never packed) is left out and said.
+(Cosmonarchy's loader lists six tileset files it never packed) is left out, and the
+command says so.
 
 A copy of the game in the folder is not the mod. Some downloads carry the whole game the
 mod runs on beside the mod itself; a folder that holds a `StarDat.mpq` is taken for such a
 copy, and its own archives (`StarDat.mpq`, `BrooDat.mpq`, `patch_rt.mpq`, `StarCraft.mpq`,
 `BroodWar.mpq`) and everything under its `Maps` folder are left out; a ▲ line names the
-archives among them. Anything else in it, a mod's own archive or exe put there for one, is
-read as before. A folder that holds only a copy of the game is refused. An archive named
-as one of the game's own outside such a copy, such as a `patch_rt.mpq`, the form some
-older mods ship in, is the mod's, and stands in for the game's archive of that name.
+archives among them. Anything else in it, such as a mod's own archive or exe, is read as
+usual. A folder that holds only a copy of the game is refused. Outside such a copy, an
+archive with one of the game's own names, such as a `patch_rt.mpq` (the form some older
+mods ship in), is the mod's, and stands in for the game's archive of that name.
 
 `Hash` and `Without plugins` are [the mod's hash](#the-mods-hash). An `Earlier hash` line
-follows them when the mod's hash by the rule before 11 November 2026 was another (a mod
+follows them when the mod's hash by the rule before 11 November 2026 was different (a mod
 with a patcher's own plugins, a library, or a FireGraft project found only through
 FireGraft's own list), and an `Older hash` line when the mod holds files an operating
 system left in its folders (`desktop.ini`, `Thumbs.db`, `.DS_Store`): the hash it had
-while those counted. A replay or a kept mod from before those dates names the mod by them.
-A mod's `mod.json` adds a line for the races it [names](#races-a-mod-adds), and its
-`terrain.json` one for what it [declares](#terrain-a-mod-declares).
+while those counted. A replay or a kept mod from before those dates names the mod by one
+of these older hashes. A mod's `mod.json` adds a line for the races it
+[names](#races-a-mod-adds), and its `terrain.json` one for what it
+[declares](#terrain-a-mod-declares).
 
 The command takes several mods at once. `--json` prints the same as data; each mod has
 `file` and `path`, the path as you typed it. Reading a large mod, an `.exe` or a `.zip` of
@@ -369,11 +370,11 @@ scmjs mod unpack MyMod.mpq mymod
   Names          from the mod's string tables
 ```
 
-`--palette badlands` draws the sheets in another tileset's palette. The folder is the
-mod's source from then on, so unpacking into a folder an earlier unpack wrote stops rather
-than write over your edits. `--force` replaces that folder whole: nothing of it is kept
-but its dot files and folders, such as `.git`, so no file of the old release lingers in
-the new. The races the old folder's `mod.json` named are kept. A folder that holds
+`--palette badlands` draws the sheets in another tileset's palette. From then on the
+folder is the mod's source, so unpacking into a folder an earlier unpack wrote stops
+rather than overwrite your edits. `--force` replaces that folder whole: nothing of it is
+kept but its dot files and folders, such as `.git`, so no file of the old release lingers
+in the new. The races the old folder's `mod.json` named are kept. A folder that holds
 something other than a mod folder is refused either way; an empty one is fine.
 
 An edit is a change to a line of text. This is the Marine's rifle in
@@ -424,10 +425,10 @@ table, an image with no GRP or overlay file, an image whose animation script is 
 button set or requirement for something the tables do not have. Warnings are what is
 probably a mistake: a weapon or animation script the mod added that nothing uses, a sound
 row the mod changed whose file is nowhere, units with the same name, tables in both
-DatExtend's and GPTP's layouts. What the mod leaves as the game had it is not judged; the
-game has leftovers of its own. The check runs over your copy of the game when it finds
-one; without one, references to the game's own files are not looked at, and it says so. It
-exits 1 when there is an error.
+DatExtend's and GPTP's layouts. Anything the mod leaves as the game had it is not checked,
+since the game has leftovers of its own. The check runs over your copy of the game when it
+finds one; without one, references to the game's own files are not looked at, and it says
+so. It exits 1 when there is an error.
 
 Two more things are checked when the mod has them. A `terrain.json` gets a warning for
 each row the editor would leave out, for a section made for another version of the
@@ -458,10 +459,11 @@ Pictures
   3 pictures changed, 1 added
 ```
 
-A weapon's change is told through the units that carry it, a sound row's by the file it
-plays, an animation script's by the unit drawn with it and the animation that changed.
-With one mod, the other side is your copy of the game, and the command exits with 0. With
-two, it exits with 1 when they differ and 0 when they are the same, as `map diff` does.
+A weapon's change is reported through the units that carry it, a sound row's through the
+file it plays, and an animation script's through the unit drawn with it and the animation
+that changed. With one mod, the other side is your copy of the game, and the command exits
+with 0. With two, it exits with 1 when they differ and 0 when they are the same, as
+`map diff` does.
 
 ### Starting a mod
 
@@ -471,7 +473,7 @@ scmjs mod new mymod --name "My Mod"
 
 writes `mod.json` and a README of one paragraph. Put the game's files you change under
 `files/` at their paths (`files/arr/units.dat`), or the texts in their folders, and pack.
-Starting from an existing mod is `mod unpack`.
+To start from an existing mod, use `mod unpack` instead.
 
 ```sh
 scmjs mod new mymod --tables units,weapons
@@ -479,7 +481,7 @@ scmjs mod new mymod --tables units,weapons
 
 starts it with the game's own tables, read from your copy of StarCraft and written as text
 as `mod unpack` writes a mod's (`tables/units.txt`, with the game's names beside each
-entry); `--tables all` writes all eleven. As they are they pack back into the game's own
+entry); `--tables all` writes all eleven. Unedited, they pack back into the game's own
 bytes, so the mod changes nothing until you edit them.
 
 ### Check, then pack
@@ -540,26 +542,30 @@ prints the address and waits for you or a script to open it.
 
 ### The mod's hash
 
-A mod goes by a hash of sixteen hex digits, worked out the same way by the play page,
-`scmjs mod info`, the editor's data sets and the tools that read a replay of the mod, so
-one mod has one hash everywhere: all of them read mods with the same library,
-[`@scm-js/mod`](https://github.com/scm-js/mod). It covers every file the mod provides:
-each file it lays over the game, loose under its game folders or inside its archives (an
-`.mpq`, or the archive inside a FireGraft or MPQDraft loader `.exe`), and the file that
-wins where two layers give one; its FireGraft project (`.fgp`), whether a folder holds it,
-an archive lists it, or only FireGraft's own list in an archive with no list of its files
-names it; and every module of its code: each plugin it carries as a file, each plugin a
-patcher `.exe` carries in itself, and each library its plugins load (a `.dll` in its
-`plugins` folder, or beside the program that holds the mod). Two people whose code differs
-never hold the "same" mod. It is never compared with anyone's copy of the game, so two
-people with different copies give the same mod the same hash, and a release unpacked into
-a folder and packed again keeps it. A release folder and its `.exe` named alone have the
-same hash: what sits beside the exe is a read-me or a library, never a file of the game.
-Left out are what is not the mod's files: a file an archive lists and does not hold, a
-folder's read-mes and programs with no archive, a plugin inside an archive (no loader
-loads one from there), and FireGraft's database (`.fgd`). A page that does not run the
-code plays something else, so beside the hash there is one without the lines of the code;
-`mod info` prints both, and a page that runs none of it presents that one.
+A mod is identified by a hash of sixteen hex digits. The play page, `scmjs mod info`, the
+editor's data sets and the tools that read a replay of the mod all work it out with the
+same library, [`@scm-js/mod`](https://github.com/scm-js/mod), so one mod has one hash
+everywhere. It covers every file the mod provides:
+
+- each file it lays over the game, loose under its game folders or inside its archives (an
+  `.mpq`, or the archive inside a FireGraft or MPQDraft loader `.exe`), and the file that
+  wins where two layers give the same one;
+- its FireGraft project (`.fgp`), whether a folder holds it, an archive lists it, or only
+  FireGraft's own list names it in an archive with no list of its files;
+- every module of its code: each plugin it carries as a file, each plugin a patcher `.exe`
+  carries in itself, and each library its plugins load (a `.dll` in its `plugins` folder,
+  or beside the program that holds the mod).
+
+Two people whose code differs never hold the "same" mod. It is never compared with
+anyone's copy of the game, so two people with different copies give the same mod the same
+hash, and a release unpacked into a folder and packed again keeps it. A release folder and
+its `.exe` named alone have the same hash: what sits beside the exe is a readme or a
+library, never a file of the game. Anything that is not one of the mod's files is left
+out: a file an archive lists but does not hold, a folder's readmes and programs with no
+archive, a plugin inside an archive (no loader loads one from there), and FireGraft's
+database (`.fgd`). A page that does not run the mod's code plays a different game, so
+there is a second hash without the code's lines. `mod info` prints both, and a page that
+runs none of the code uses the second one.
 
 **How it is worked out.** Each file is one line, `name<TAB>sha256 of the file's bytes`.
 The lines are sorted by name and joined with newlines, and the hash is the first sixteen
@@ -574,7 +580,7 @@ a mod's loader that packs its folder into an archive packs them in too. The game
 asks for them, and not every way of reading a folder hands them over: a browser's folder
 picker never shows `desktop.ini` or `Thumbs.db`, while a dropped folder and the command
 line do. So they have no line in the hash, wherever they lie, and the same mod has the
-same hash however it was read. They are, by name in any case:
+same hash however it was read. These are the names, matched in any letter case:
 
 | Name | What leaves it |
 | --- | --- |
@@ -590,23 +596,23 @@ Chrome hides more than the two names above: shortcuts (`.lnk`, `.url`, `.scf`), 
 Windows keeps for devices (`aux.wav`, `con.grp`), and names that begin or end with a space
 or `~` or end with a dot; on Windows its list of file types it does not hand to a page
 adds `.ini`, `.cfg`, `.dll` and `.manifest`. Those may be a mod's own (a plugin's
-`config.ini`), so they keep their lines: a mod read through the folder picker is short of
-them, and its hash says so by being another. Read such a mod with `scmjs`, or drop its
-folder on the editor or the play page: a dropped folder is read whole.
+`config.ini`), so they keep their lines: a mod read through the folder picker is missing
+them, and its hash differs as a result. Read such a mod with `scmjs`, or drop its folder
+on the editor or the play page: a dropped folder is read whole.
 
 **Replays that name a mod by an older hash.** The rule has changed twice. Until 9 November
 2026 the files an operating system leaves in folders had lines; until 11 November 2026, of
 a mod's code only the plugins it carries as files had lines (not a patcher's own plugins,
 not a library, not a FireGraft project found only through FireGraft's own list). A mod
 those changes touch had another hash before them, and a replay saved then, or a mod a
-browser kept, names it by that hash. Wherever hashes are compared they are still taken,
-where they can be worked out: `mod info` prints them as `Older hash` and `Earlier hash`,
-the replay commands accept both (and the hash the play page gave for one day in between,
-with lines for every module of the code but not a project found only through FireGraft's
-list), and the play page finds a mod it kept under an older hash by the new one and plays
-an older replay with it. A route that never saw the files cannot work one out: a folder
-chosen with the browser's folder picker has no older hash, so an older replay is not
-matched to it. Drop the folder on the play page instead.
+browser kept, names it by that hash. Wherever hashes are compared, the older ones are
+still accepted where they can be worked out: `mod info` prints them as `Older hash` and
+`Earlier hash`, the replay commands accept both (and the hash the play page gave for one
+day in between, with lines for every module of the code but not a project found only
+through FireGraft's list), and the play page finds a mod it kept under an older hash by
+the new one and plays an older replay with it. A route that never saw the files cannot
+work one out: a folder chosen with the browser's folder picker has no older hash, so an
+older replay is not matched to it. Drop the folder on the play page instead.
 
 ### Testing with it
 
@@ -622,9 +628,9 @@ play page once like any [command that plays the
 game](cli.md#commands-that-need-starcraft); with an engine older than the one a command
 needs, the command names the version it needs and stops. These commands lay the mod's
 files only and run none of its plugins; its plugins and FireGraft project run beside a bot
-in `scmjs bot run` and `bot ladder` ([a bot on a mod](cli.md#a-bot-on-a-mod)). A scenario
-with a bot on the other side is not there yet: `map test` plays the person's seat and the
-map's own computers.
+in `scmjs bot run` and `bot ladder` ([a bot on a mod](cli.md#a-bot-on-a-mod)). A test
+scenario with a bot on the other side is not supported yet: `map test` plays the person's
+seat and the map's own computers.
 
 The first line under the run counts the mod's files the game read; `--json` has the same
 under `mod`. A mod that changes animation scripts, pictures, overlays or the sound table
@@ -637,13 +643,14 @@ classic pictures, the same in both.
 
 A replay holds the players' commands, not the files the game read. Played back with other
 files, the same commands make another game: a unit costs something else, a building is
-somewhere else, and the replay goes its own way. So a replay of a mod says which mod it
-was. scmJS adds a short section at the end of the file, after what the game wrote, that
-holds the mod's name, [its hash](#the-mods-hash) (with its plugins, or without them when
-the page ran none), its makers' link, the plugins that ran and the FireGraft patch
-applied. StarCraft itself does not read it: 1.16.1 plays the file as it would the same
-file without it, and Remastered steps over it as over any section it does not know. The
-[replay package's](https://github.com/scm-js/replay#mod-identity) read-me has the bytes.
+somewhere else, and the replay drifts away from the game that was played. So a replay of a
+mod says which mod it was. scmJS adds a short section at the end of the file, after what
+the game wrote, that holds the mod's name, [its hash](#the-mods-hash) (with its plugins,
+or without them when the page ran none), its makers' link, the plugins that ran and the
+FireGraft patch applied. StarCraft itself does not read it: 1.16.1 plays the file as it
+would the same file without it, and Remastered skips it like any section it does not know.
+The [replay package's README](https://github.com/scm-js/replay#mod-identity) describes the
+bytes.
 
 What reads it:
 
@@ -747,9 +754,9 @@ Stockades and attacks with Mavericks.
 
 **A bot written in JavaScript** needs no header: in the mod's game it is told the mod's
 name and hash, and its tables call every unit by the mod's name, the same ones the header
-uses (`Terran_Mason`). `--js` writes them as a JavaScript module all the same, for an
-editor's completion and for ids pinned to one version of the mod: `MOD_NAME`, `MOD_HASH`,
-and `UnitTypes`, `WeaponTypes`, `UpgradeTypes` and `TechTypes` by name
+uses (`Terran_Mason`). `--js` still writes them as a JavaScript module, for code
+completion in your editor and for ids pinned to one version of the mod: `MOD_NAME`,
+`MOD_HASH`, and `UnitTypes`, `WeaponTypes`, `UpgradeTypes` and `TechTypes` by name
 (`UnitTypes.Terran_Mason` is 7), with the JSON beside it. Its names follow the same rules
 with one difference: a C++ keyword stays as it is (`max`, not `_max`), since any word may
 name a member of a JavaScript object. [Bots for mods](bots.md#bots-for-mods) in the bot
@@ -759,10 +766,10 @@ guide has an example made for Cosmonarchy.
 
 `scmjs mcp` has the mod commands as tools: `mod_info`, `mod_check`, `mod_diff`,
 `mod_unpack`, `mod_pack`, `mod_new`, `mod_header` and `mod_play`. An AI tool can unpack a
-mod, change a table's text and pack it again, as you would, write the header for a bot,
-and hand the mod with a map and a bot to the play page in your browser, which it says the
-link to and what the page answered. `map_trace` and `map_cost` take a `mod`. See [AI
-tools](ai-tools.md).
+mod, change a table's text and pack it again, as you would, and write the header for a
+bot. It can also hand the mod, with a map and a bot, to the play page in your browser, and
+then report the page's link and what the page answered. `map_trace` and `map_cost` take a
+`mod`. See [AI tools](ai-tools.md).
 
 ## On the play page
 
@@ -781,16 +788,16 @@ then on. Nothing is uploaded. A mod of Cosmonarchy's size takes a few minutes th
 time.
 
 The Mods list shows every mod the page keeps, with what each changes. **Use** plays one,
-**None** goes back to the game's own data, and **Remove** forgets one. Choosing loads the
-page again, since every table and picture is read again through the mod. A mod the page
-kept is found again by [its hash](#the-mods-hash) on later visits.
+**None** goes back to the game's own data, and **Remove** forgets one. Choosing a mod
+reloads the page, since every table and picture is read again through the mod. A mod the
+page kept is found again by [its hash](#the-mods-hash) on later visits.
 
 ### Its plugins and FireGraft project
 
 A mod's plugins, and the changes its FireGraft project makes to the game's program, run
-inside the game on the live engine. The page loads itself again there when you choose or
-add a mod with code under Mods, when `scmjs mod play` hands one over, and when a replay or
-an invitation to a game needs it, so you never type its address. A game with a mod's
+inside the game on the live engine. The page reloads onto the live engine when you choose
+or add a mod with code under Mods, when `scmjs mod play` hands one over, and when a replay
+or an invitation to a game needs it, so you never type its address. A game with a mod's
 plugins needs 2 GB of the browser's memory; close other tabs if the page says it was given
 less.
 
@@ -823,7 +830,8 @@ A replay saved on the page [names its mod](#replays-of-modded-games). Opening it
 from Watch a Replay, a drop, a link or the editor, plays it with that mod: the page
 switches to the mod when your browser keeps it, and otherwise says which mod it needs and
 where its makers publish it, with an **Add a Mod…** button; once you add it, the replay
-plays. A browser that keeps another version of the mod is refused with both hashes.
+plays. If your browser keeps a different version of the mod, the page refuses the replay
+and shows both hashes.
 
 A replay of a mod whose plugins run plays at about the game's own pace. Going ahead to a
 part it has not played yet plays forward to the moment, and the page says how far it has
@@ -860,8 +868,8 @@ opens the play page with `?handoff=1`. Each time the play page says `scmjs.ready
 | `setup` | With a bot, the message also names the kind of game: the map's own settings for a mod with plugins or a FireGraft project, otherwise the page's own guess |
 
 A game file the page would not take as a loose file goes in a small MPQ,
-`scmjs-members.mpq`, which the page opens as it opens a mod's own. That is a file beside
-the game's folders, or one under `plugins\` or `firegraft\`, such as the members
+`scmjs-members.mpq`, which the page opens as it opens a mod's own. Such files are those
+beside the game's folders, or under `plugins\` or `firegraft\`, such as the members
 `plugins\apply` and `firegraft\reqlist.txt` of Cosmonarchy's loader archive.
 
 A mod with plugins or a FireGraft project is handed to the page at `?lift=live`, the

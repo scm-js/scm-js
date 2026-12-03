@@ -149,8 +149,8 @@ or winget on Windows:
 winget install scm-js.scmjs
 ```
 
-winget does not list scmjs yet: its first version is waiting for review. Until it does,
-use Scoop or the download.
+winget does not list scmjs yet, because its first version is still waiting for review.
+Until it appears there, use Scoop or the download.
 
 Scoop works too (`scoop bucket add scm-js https://github.com/scm-js/scoop-bucket`, then
 `scoop install scmjs`), and so does npm on Node.js 22.12 or newer
@@ -222,8 +222,8 @@ Reading a Remastered installation takes under a minute.
 The lower part of the dialog has two ways in without an installation:
 
 - **Download from Blizzard — 83 MB.** Blizzard offers its standalone StarCraft map editor
-  as a free download, and the package carries the files the graphics come from. No
-  account, nothing to find on your own disk. The editor fetches only the parts it needs.
+  as a free download, and the package carries the files the graphics come from. You need
+  no account and nothing on your own disk. The editor fetches only the parts it needs.
 - **Choose StarDat.mpq, BrooDat.mpq and patch_rt.mpq…** (browser only). Pick the three
   archives yourself, from the map editor download or from a classic installation's folder.
   All three are needed: `patch_rt.mpq` holds the game's patches, and without it unit costs
@@ -236,8 +236,8 @@ Remastered, **Add StarCraft: Remastered…** also works, as below.
 
 ### Remastered graphics
 
-Choosing a Remastered folder in the first place is all it takes: the editor reads the
-Remastered graphics with the rest and turns them on.
+If you chose a Remastered folder in the first place, there is nothing more to do: the
+editor reads the Remastered graphics with the rest and turns them on.
 
 If you installed from a classic copy or the map editor download first and get Remastered
 later, open **Help ▸ Game Data…** and choose **Add StarCraft: Remastered…** under *Data
@@ -246,8 +246,9 @@ the two.
 
 ![The Game Data dialog after adding a Remastered installation, with both data sets listed](images/game-data-remastered.webp)
 
-Remastered added tiles, and so doodads, to most tilesets. A map that uses them needs the
-Remastered files to be drawn; from a classic copy those tiles have no picture.
+Remastered added tiles, and doodads built from them, to most tilesets. The editor needs
+the Remastered files to draw a map that uses them. With only a classic copy, those tiles
+have no picture.
 
 ### Changing it later
 

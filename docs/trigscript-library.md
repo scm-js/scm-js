@@ -52,8 +52,8 @@ mod](trigscript-language.md#with-a-mod)). The modules name the units they make b
 game's own ids: `fog`'s eleven heroes, and `screen`'s Overlords, Pylons and Map Revealers.
 So they build the same with any data set, and in a mod each of those ids is whatever unit
 the mod keeps there. `workers` and `spells` look for the game's own SCV, Probe, Drone and
-Medic in the same way, so a worker or a healer a mod adds under another id is not theirs.
-Like any program, they are made for the game's own data.
+Medic in the same way, so they ignore a worker or a healer that a mod adds under another
+id. Like any program, they are written for the game's own data.
 
 Every example on these pages compiles as it is written, against a map with the locations
 `Beacon`, `Spawn` and `Base`. A line that ends with a comment such as `// 50` prints that
@@ -100,8 +100,8 @@ program(async () => {
 Fractions are the language's `fixed` numbers, about four decimal places from about −32 768
 to 32 767 ([Numbers with a fraction](trigscript-language.md#numbers-with-a-fraction)).
 Angles are radians, 0 to the right and π / 2 down, since y grows down the map. The
-functions that can stay whole (`approach`, `wrap`, `sign`, `distanceSq`, `manhattan`) do,
-and cost less.
+functions that can work in whole numbers (`approach`, `wrap`, `sign`, `distanceSq`,
+`manhattan`) do so, and cost less.
 
 | Name | What it gives |
 | --- | --- |
@@ -146,8 +146,8 @@ program(async () => {
 
 The functions draw on the game's own random numbers, which every player's game draws
 alike, so a game of several players never goes out of step. `Random` is a generator of
-your own, seeded: the same seed gives the same numbers in every game. That is what a level
-made from a seed, or a code a player types to get the same map again, needs.
+your own, seeded: the same seed gives the same numbers in every game. Use it for a level
+made from a seed, or for a code a player types to get the same map again.
 
 ```ts
 import { Random } from "trigscript/random";
@@ -165,15 +165,15 @@ program(() => {
 | `chance(percent)` | True `percent` times in a hundred. |
 | `range(min, max)` | A whole number from `min` to `max`, both included. |
 | `dice(count, sides)` | The total of `count` dice of `sides` sides: `dice(3, 6)` is 3 to 18. |
-| `pick(items)` | One of a list, any one alike. |
-| `weighted(weights)` | The place of one of the weights, each as likely as its share: `[70, 25, 5]` gives 0 most of the time. |
-| `shuffle(items)` | An array of the program in a random order, in place. |
+| `pick(items)` | One item of a list, each equally likely. |
+| `weighted(weights)` | The index of one of the weights, each as likely as its share: `[70, 25, 5]` gives 0 most of the time. |
+| `shuffle(items)` | Puts an array of the program in a random order, in place. |
 | `new Random(seed)` | A seeded generator with `next()`, `int(n)`, `range(min, max)`, `chance(percent)`, `pick(items)` and `shuffle(items)`. |
 
 ## Timers
 
-`trigscript/timers` is time without a loop of your own: something every ten seconds, once
-in three, a cooldown, a round's clock.
+`trigscript/timers` handles time without a loop of your own: something every ten seconds,
+something once after three, a cooldown, a round's clock.
 
 ```ts
 import { every, after, Cooldown, Countdown, SECOND } from "trigscript/timers";
@@ -324,7 +324,7 @@ ignored, so put grey last.
 | `<Panel title color?>` | A title, `-- Wave 3 --`, over the lines inside it. |
 | `<Meter label value max width?>` | A labelled bar, green above half, yellow above a quarter, red below. |
 | `<MenuList items selected color?>` | A menu's lines, the selected one marked. |
-| `choose(player, count, menu)` | Open the menu, let the player choose, and give the place chosen. |
+| `choose(player, count, menu)` | Open the menu, let the player choose, and give the index chosen. |
 | `<DialogBox box>` | A dialog's lines while it is open: the speaker, the words, and (Space). |
 | `say(player, box, speaker, text)` | Open the dialog, type the words in, and close it when the player presses Space. |
 | `typewriter(into, text, every?)` | Put `text` into `into.text` a character every `every` frames. |
@@ -364,8 +364,8 @@ look. A walk is a Move order to another location. A line is the speaker's portra
 and the words in the middle of the screen. Places are pixels (32 a tile) from the map's
 top left, and times are frames. The camera is that of the player the program runs as.
 
-When a scene is skipped it stops where it was, so put things where it would have left them
-when `play` gives true.
+A skipped scene stops where it was. When `play` gives true, move things to where the scene
+would have left them.
 
 | Name | What it does |
 | --- | --- |
@@ -408,8 +408,9 @@ frame; the tiles its sight revealed stay lit through that frame. Its size is the
 sight range, so there are eleven brushes, sizes 1 (3 tiles across) to 11 (23 across), each
 a flying hero that ordinary maps do not place: Kukulza's Mutalisk and Guardian,
 Yggdrasill, the Magellan, Gantrithor, the Hyperion, the Norad II, Tom Kazansky, Danimoth,
-Mojo and Artanis. A map that places one of them will see odd sight from it. The game makes
-about 800 brushes a frame at most. Tiles count from the map's top left, (0, 0).
+Mojo and Artanis. If a map places one of these units itself, its sight will look wrong.
+The game makes about 800 brushes a frame at most. Tiles count from the map's top left, (0,
+0).
 
 There is no dark brush, since the game's sight only ever reveals. To draw dark shapes,
 light around them: a picture with `{ ink: "dark" }`. Dark ink is also the sharper one: a
@@ -427,7 +428,7 @@ Ice tileset is the brightest board.
 | `fog.light(player, x, y, picture)` | A picture, its top left on tile (x, y). |
 | `fog.light(player, x, y, video, frame)` | Frame `frame` of a video the script imports. |
 | `fog.picture(rows, { ink? })` | A picture from rows of text, `#` the ink, made when the script is built. Takes an image's `halftone()` too. |
-| `fog.rect(player, x, y, width, height)` | A lit rectangle, all five of which may change every frame: a wall, a bar of a chart. |
+| `fog.rect(player, x, y, width, height)` | A lit rectangle whose five arguments may all change every frame: a wall, a bar of a chart. |
 | `fog.columns(player, x, y, layout, heights, faces?)` | Columns side by side, each as tall as the program says: the walls of a raycaster, a bar chart. |
 | `fog.play(player, video, x?, y?)` | Play a video, a frame of it every frame; resolves at its end. |
 | `fog.show(n)` | Keep this frame's picture for `n` frames and wait them out: a picture drawn every other frame at half the cost. |
@@ -469,8 +470,8 @@ program(async () => {
 A pixel is 0 (empty) or a colour from 1 to 7. Drawing changes the grid, and `present()`
 shows it: each pixel is a unit on the map, two tiles across, owned by the player whose
 colour it is. Only the pixels that changed since the last `present()` are made or taken
-away, so a still picture costs nothing to show. Draw through the methods; a pixel written
-into the grid directly is not seen.
+away, so a still picture costs nothing to show. Draw only through the methods: a pixel
+written into the grid directly is never shown.
 
 **What the map needs.**
 
@@ -480,10 +481,11 @@ into the grid directly is not seen.
 - StarCraft: Remastered will not start a game without a computer, so make Player 2 a
   computer. It owns no pixel.
 - A pixel is an Overlord unless the screen is made with `"solid"`. An Overlord flies, so
-  the screen can be over any ground, Space included; the minimap draws each as a dot with
-  a gap round it. A `"solid"` pixel is a Pylon, which the minimap draws as its whole
-  two-tile footprint, so pixels side by side join into one block; a Pylon needs buildable
-  ground and none of the map's own units in the way.
+  the screen can be over any ground, Space included. The minimap draws each Overlord as a
+  dot with a gap round it.
+- A `"solid"` pixel is a Pylon, which the minimap draws as its whole two-tile footprint,
+  so pixels side by side join into one block. A Pylon needs buildable ground with none of
+  the map's own units in the way.
 - A player sees the pixels only where they have vision, so call `screen.reveal(player)`
   once, before the first `present()`.
 
@@ -533,9 +535,9 @@ letters: `kh` is the kick and the hat together.
 `music.strings` plucks them; `music.sampler` plays a recording of one note at every pitch,
 from a sound file the script imports. `music.presets` has instruments to start from:
 `supersaw`, `pad`, `bass`, `acid`, `lead`, `chip`, `keys`, `bell` and `pluck`.
-`music.drums()` is a kit made from nothing, a letter a drum: k kick, s snare, c clap, h
-closed hat, o open hat, t tom, r rim and x crash. `music.kit` makes one from clips of your
-own.
+`music.drums()` is a kit the script synthesises itself, a letter a drum: k kick, s snare,
+c clap, h closed hat, o open hat, t tom, r rim and x crash. `music.kit` makes one from
+clips of your own.
 
 **Longer songs** are written in sections. Parts are named once, and each section says what
 they play in it; a pattern shorter than its section plays again until the section is full.
@@ -599,12 +601,12 @@ program plays to its own player; a per-player program plays to each.
 **Played music.** `music.perform` plays music as a person plays it rather than on a grid:
 each part written as a score has it, with its own note lengths, dynamics and the sustain
 pedal, at a tempo that can move. A note is its name and octave, then its length after `/`
-(`E5/16` a sixteenth, `A4/8.` a dotted eighth, `16t` a triplet's), the last length when
-left out. `pp` to `ff` set how hard what follows is struck and `<` and `>` move there
-evenly; `r` is a rest; `ped` puts the pedal down and `*` lifts it; `|` is a bar line, and
-a bar too long or too short is refused. A list of texts is a text a bar. `tempo` is
-`[bar, bpm]` points the tempo moves between, and `humanize` adds a player's unevenness,
-the same on every build.
+(`E5/16` a sixteenth, `A4/8.` a dotted eighth, `16t` a triplet's). A note with no length
+takes the last one given. `pp` to `ff` set how hard the notes that follow are struck, and
+`<` and `>` move evenly to the next marking. `r` is a rest. `ped` puts the pedal down and
+`*` lifts it. `|` is a bar line, and a bar that is too long or too short is refused. A
+list of texts is one bar per text. `tempo` is a list of `[bar, bpm]` points the tempo
+moves between, and `humanize` adds a player's unevenness, the same on every build.
 
 ```ts
 import { music } from "trigscript/music";
@@ -621,22 +623,23 @@ program(async () => {
 ```
 
 What `perform` gives back also says when each note is struck, how hard, by which part and
-on which frame (`take.notes`), and where each bar begins (`take.bars`): what a picture
-that follows the music needs. `music.excerpt(take, from, to)` is a span of bars as a
-performance of its own, to render a long piece a section at a time.
-`music.render(take, { parts: [...] })` mixes only some parts, so a melody can be mixed
-apart from what is under it and the rest ducked under it with `Clip.duck`.
+on which frame (`take.notes`), and where each bar begins (`take.bars`): everything a
+picture that follows the music needs. `music.excerpt(take, from, to)` is a span of bars as
+a performance of its own, to render a long piece a section at a time.
+`music.render(take, { parts: [...] })` mixes only some parts, so the melody can be mixed
+on its own and the rest ducked under it with `Clip.duck`.
 
-**Recordings as instruments.** `music.sampled` plays an instrument made of recordings:
-each note from the recording made nearest its key, and of those, the one made at the
-note's strength, so a soft note is a soft recording and not a loud one turned down. A note
-let go dies away and the instrument's release sound plays; in a performance the sustain
-pedal holds notes and makes its own sound, and with `resonance` the strings ring with the
-pedal down. In a pattern, `@` picks the strength. The recordings come from a `.samples`
-file the script imports (`import piano from "./piano.samples"`), made from an SFZ
-instrument by `scripts/make-samples.mts` in the [TrigScript
+**Recordings as instruments.** `music.sampled` plays an instrument made of recordings.
+Each note is played from the recording made nearest its key, and of those, from the one
+made at the note's strength, so a soft note is a soft recording and not a loud one turned
+down. A note that is let go dies away, and the instrument's release sound plays. In a
+performance the sustain pedal holds notes and makes its own sound, and with `resonance`
+the strings ring while the pedal is down. In a pattern, `@` picks the strength. The
+recordings come from a `.samples` file the script imports
+(`import piano from "./piano.samples"`), made from an SFZ instrument by
+`scripts/make-samples.mts` in the [TrigScript
 repository](https://github.com/scm-js/plugin-trigscript), or from clips the script already
-has with `samples()`, one zone a clip at the key it was recorded at:
+has with `samples()`, one zone per clip, at the key it was recorded at:
 
 ```ts
 import { music } from "trigscript/music";
@@ -665,7 +668,7 @@ script plays reach the map, mixed into the sounds it makes.
 | `sampled(samples, options?)`, `samples(zones)` | An instrument of recordings, from a `.samples` file or from clips. Options: `volume`, `release`, `releases`, `resonance`, `ring`, `transpose`, `velocity`. |
 | `hits(clips)` | An instrument of one-shots, a clip a key, for percussion and effects in a performance. |
 | `presets.supersaw()` … `presets.pluck()` | Instruments to start from, each taking the options of what it is made with: also `trance`, `arp`, `stab`, `pulse`, `sub` and `braam`. |
-| `drums(options?)`, `kit(hits)` | Drum kits: one made from nothing, or one from a clip per letter. |
+| `drums(options?)`, `kit(hits)` | Drum kits: one synthesised by the script, or one from a clip per letter. |
 | `track(instrument, pattern, options?)`, `song(options, ...tracks)` | A pattern for an instrument, and tracks played together. Options: `pan`, `volume`, `fx`, `reverb`; `bpm`, `steps`, `beats`, `swing`. |
 | `part(instrument, options?)`, `section(bars, parts, options?)`, `arrange(options, parts, ...sections)` | A song in sections. `section.with({ … })` is a section with some parts changed, `null` resting one. |
 | `chord(symbol, octave?)`, `chords(progression, template, options?)`, `over(notes, template)` | Chords by name, and a template that plays them. |
@@ -711,13 +714,13 @@ beside the building too, such as the Probe that has just placed an Assimilator. 
 worker that is given another order, or stopped before it gets near the building, is left
 alone. An Assimilator is finished once it has warped in, not when its build time runs out.
 
-Computer players' workers and units made by Create Unit are left alone. A field or a gas
-building that is already busy is the game's to sort out, as it is when the player
+Computer players' workers and units made by Create Unit are left alone. When a field or a
+gas building is already busy, the game sorts it out, as it does when the player
 right-clicks it.
 
 **Where the call goes.** `autoMining()` makes a program, so the call goes at the top of a
-script, outside `program()`. Inside `program()` or a listener it is an error at the call.
-Once is enough: a second call, in the same file or another, adds nothing.
+script, outside `program()`. Called inside `program()` or a listener, it is an error. Once
+is enough: a second call, in the same file or another, adds nothing.
 
 The order it gives is `u.gather(target)`, which a program of your own can give too ([What
 a unit can be told](trigscript-language.md#what-a-unit-can-be-told)). `gather` itself does
@@ -741,8 +744,8 @@ autoRestore();   // at the top of the script: on for the whole game
 
 A human player's Medic that stands idle, or is healing on its own after standing idle,
 casts Restoration on a unit within the spell's range that has Lockdown, Irradiate, Plague,
-Ensnare, Maelstrom, Acid Spores or Optical Flare. The unit is its owner's, or a player's
-its owner has set as an ally. Buildings are not restored.
+Ensnare, Maelstrom, Acid Spores or Optical Flare. The unit must belong to the Medic's
+owner, or to a player the owner has set as an ally. Buildings are not restored.
 
 - **It is a real cast.** The owner must have researched Restoration, and the Medic must
   have the spell's energy, plus `keepEnergy` more when that is given. The cast looks like
@@ -773,9 +776,9 @@ autoRestore({ switch: "Switch 1", keepEnergy: 25 });
 ```
 
 **Where the call goes.** `autoRestore()` makes a program, so the call goes at the top of a
-script, outside `program()`. Inside `program()` or a listener it is an error at the call.
-Once is enough: a second call, in the same file or another, adds nothing, and its options
-are not used.
+script, outside `program()`. Called inside `program()` or a listener, it is an error. Once
+is enough: a second call, in the same file or another, adds nothing, and its options are
+not used.
 
 | Name | What it does |
 | --- | --- |

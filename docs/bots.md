@@ -6,8 +6,8 @@ your browser, a bot takes a computer's seat against you. From a terminal,
 [`scmjs bot`](cli.md#bots) plays bots on the same engine with no page open, against the
 game's own computer players and against each other.
 
-Two kinds of bot play here. One is written in JavaScript: a single file, with nothing to
-build. The other is a [BWAPI](https://github.com/bwapi/bwapi) bot in C++, the kind the
+Two kinds of bot can play here. One is written in JavaScript: a single file, with nothing
+to build. The other is a [BWAPI](https://github.com/bwapi/bwapi) bot in C++, the kind the
 StarCraft bot tournaments play, built from its source into one file.
 
 | You want to | Start at |
@@ -40,15 +40,15 @@ computer row has a list of who plays it, and a race beside it:
 | *name* **(your file)** | A bot you added from a file: a JavaScript bot or a built BWAPI bot ([running a bot](#on-the-play-page)) |
 | **Closed** | Nobody |
 
-Press **Start Game**. One bot plays in a game; the other computer rows are StarCraft's
-own.
+Press **Start Game**. Only one bot can play in a game; the other computer rows are
+StarCraft's own.
 
 A BWAPI bot may write files at the end of a game, such as which openings won against you.
 The page keeps them in this browser and hands them back at the start of the bot's next
 game, as the tournaments do. **Options ▸ Community bots** says how much is kept, and
 **Forget** clears it.
 
-A bot can play in other games than one you set up alone:
+A bot can also play in games other than one you set up alone:
 
 - **A game between people.** The host chooses the bot in a computer row of the lobby. The
   host's page runs it, and the other pages see one more player.
@@ -68,9 +68,9 @@ There are two ways to write one. The short way is an `onFrame(game)` function: u
 objects with their orders on them, counts include what is on its way, and a building you
 ask for finds its own money, builder and site. Start there. The interface underneath is
 `create(init)` and `onFrame(view, api)`: a plain view of the game and a list of orders,
-for a bot that wants to keep its own books. The short way is written on it. In the types
-your editor shows, a bot written the short way is an `EasyBot`, and one written on the
-interface underneath is a `BotModule`.
+for a bot that wants to keep its own books. The short way is built on top of it. In the
+types your editor shows, a bot written the short way is an `EasyBot`, and one written on
+the interface underneath is a `BotModule`.
 
 [Download
 `starter.mjs`](https://github.com/scm-js/scmbot/blob/main/examples/starter/starter.mjs)
@@ -195,9 +195,9 @@ for the academy to stand before the upgrade and the medics are asked for: `upgra
 nothing until a free academy is there, and `want` trains a medic only once the tech tree
 allows it. `{ save: true }` keeps the upgrade's price aside for the rest of the frame when
 the academy is free and only the money is missing, so the marines trained after it do not
-spend every mineral as it comes in. Whether a change helps is found out by playing: change
-a line, play a ladder against the game's computer, and keep what wins ([how good the
-sample bots are](#how-good-the-sample-bots-are)).
+spend every mineral as it comes in. The way to find out whether a change helps is to play:
+change a line, play a ladder against the game's computer, and keep what wins ([how good
+the sample bots are](#how-good-the-sample-bots-are)).
 
 ## Running a bot
 
@@ -210,8 +210,8 @@ Under **Options**, **Community bots**, **Add a bot from a file…** takes a Java
 (a `.js` or `.mjs` file) or a built BWAPI bot (a `.scmbot` file); dropping the file on the
 page does the same. The bot is kept in this browser, needs no account, and is offered in
 every computer row of the setup screen as "*name* (your file)", where *name* is the file's
-name, beside [the bots the page has already](#playing-against-a-bot). One bot plays in a
-game.
+name, beside [the bots the page has already](#playing-against-a-bot). Only one bot can
+play in a game.
 
 Options lists the bots you have added, each with **Remove**. Adding a file of the same
 name again replaces the one kept, which is how you play a changed bot. In a game between
@@ -307,8 +307,8 @@ A bot is built from its source into one `.scmbot` file, which the play page and
 
 Most bots were only ever compiled by Visual Studio, which takes some C++ that other
 compilers refuse. The toolchain reads the bot's Visual Studio project and compiles the
-code as Visual Studio would. What still does not compile it rewrites in a copy, and says
-which lines it changed; your files stay as they are.
+code as Visual Studio would. Code that still does not compile is rewritten in a copy, and
+the toolchain says which lines it changed; your files stay as they are.
 
 ### Building it
 
@@ -321,10 +321,10 @@ scmjs bot build     # out/<key>.scmbot
 ```
 
 `bot init` finds the bot's Visual Studio project and writes `scmbot.json` from it: the
-sources, the include folders, the defines, and the libraries the bot links. Read it over,
-since it is a starting point. `bot build` writes `out/<key>.scmbot`. The first build
-downloads the toolchain, a Docker image of a few GB; after that a build takes seconds and
-compiles only the files that changed.
+sources, the include folders, the defines, and the libraries the bot links. Read it over:
+it is a starting point, not a finished file. `bot build` writes `out/<key>.scmbot`. The
+first build downloads the toolchain, a Docker image of a few GB; after that a build takes
+seconds and compiles only the files that changed.
 
 A build needs a licence file in the bot's folder (`LICENSE`, with any licence you choose).
 Its text goes into the `.scmbot` file and is shown with the bot, beside BWAPI's own.
@@ -359,9 +359,10 @@ header ([a bot for your mod](mods.md#a-bot-for-your-mod)).
 
 ### What is different from Windows
 
-- **One BWAPI bot a game.** Every build keeps its memory at the same place. Two BWAPI bots
-  play each other in [a ladder](cli.md#a-ladder-for-bots), which runs a copy of the game
-  for each and keeps the two in step.
+- **One BWAPI bot a game.** Every build places its memory at the same addresses, so two
+  cannot share one game. Two BWAPI bots play each other in [a
+  ladder](cli.md#a-ladder-for-bots), which runs a copy of the game for each and keeps the
+  two in step.
 - **No threads and no network.** A bot cannot start a thread or open a connection.
 - **The clock is the real one.** A bot that stops searching after so many milliseconds
   plays a little differently from game to game, as it does on Windows. A bot that does not
@@ -378,13 +379,13 @@ On the play page and under `scmjs bot run --mod`, a bot plays a mod as it plays 
 Its view and its tables are the mod's, read from the game when the match starts: the mod's
 prices, its tech tree, its types past the game's 228. It is told which mod it is in
 `game.init.mod` (`{ name, hash }`), and every unit type is called by the mod's own name,
-made an identifier. In Cosmonarchy BW the terran worker is `Terran_Mason`, so
+turned into an identifier. In Cosmonarchy BW the terran worker is `Terran_Mason`, so
 `game.want("Terran_Mason", 14)`, or `game.want("Mason", 14)`, trains Masons. BWAPI's names
 for the game's types stay as second names for the same types (`Terran_SCV` is the Mason
 there too), so a bot written for the game's own units still runs. The names are the ones
 `scmjs mod header` writes, by the rules [the mods guide](mods.md#a-bot-for-your-mod)
-gives; `scmjs mod header "<mod>" --js` writes them as a module, for your editor's
-completion. Weapons, upgrades and techs keep BWAPI's names while the game runs.
+gives; `scmjs mod header "<mod>" --js` writes them as a module, for code completion in
+your editor. Weapons, upgrades and techs keep BWAPI's names while the game runs.
 
 This bot is made for Cosmonarchy BW. Its Masons mine, the Ministry trains more of them, a
 Mason puts up a Stockade (and more of them, up to four, while minerals pile up), the
@@ -466,7 +467,8 @@ building and sends every four fighters to the enemy's start.
 
 ## What is not there yet
 
-These are the things a bot cannot do here yet, listed so that nobody plans around one.
+These are the things a bot cannot do here yet, listed so that you know before you plan a
+bot around one.
 
 - **Teams.** Every other player is an enemy. There are no allies and no shared vision.
 - **Two bots in a game on the page.** The page plays one bot a game. Bots play each other
@@ -518,8 +520,8 @@ A unit type can be named the way [BWAPI](https://github.com/bwapi/bwapi) names i
 loosely: `"Terran_Marine"`, `"Marine"`, `"marine"` and `"Siege Tank"` all work, the bot's
 own race first. Techs and upgrades go by BWAPI's names too, as loosely: `"Stim_Packs"`,
 `"Protoss_Ground_Weapons"`. A name the game does not know throws, so a typo stops the bot
-with an error that names it. A type of another race (`"Barracks"` for a protoss) is said
-once in the log, and nothing is ordered. Anywhere a type is taken, its number works too.
+with an error that names it. A type of another race (`"Barracks"` for a protoss) gets one
+line in the log, and nothing is ordered. Anywhere a type is taken, its number works too.
 
 `game.type(name)` turns a name into its number, and `game.info(type)` is the type's entry
 in the game's tables: `mineralPrice`, `gasPrice`, `supplyRequired`, `maxHitPoints`,
@@ -809,7 +811,7 @@ inside, or -1), `isPowered`, `spiderMineCount`, `killCount`, `isStimmed`, `isMor
 there is no rally point). A unit in training, a building under construction and an egg are
 in the list with `isCompleted` false.
 
-Counting what is on its way takes care, and the short way's `count` does it for you:
+Counting what is on its way needs care (the short way's `count` does it for you):
 
 - The unit a building is training is in `units`, unfinished, and is also the first entry
   of that building's `trainingQueue`. Count one of the two, or the same marine is counted
@@ -920,7 +922,7 @@ BWAPI's: a site the rules take within `radius` tiles (64 unless given) of the ti
 nearest free geyser for a gas building, and for a town hall the best spot BWAPI knows,
 which may be at another base than the one asked about. It does not check the price or the
 tech tree, whether a worker can walk there, or whether the bot has just sent another
-worker to the same tiles. The game does not wait for a bot waiting for an answer.
+worker to the same tiles. The game does not pause while a bot waits for an answer.
 
 ### Timing
 

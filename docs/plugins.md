@@ -106,7 +106,7 @@ it installed. To move forward, use the buttons in Plugins ▸ Manage Plugins…:
   reads the plugin lists first and asks a repository only for a plugin no list carries.
 - **Update all** appears when two or more rows offer an update. It installs them one after
   another without the confirmation screen, and each plugin keeps its settings. A version
-  that needs a newer editor is left, and the line under the button says so.
+  that needs a newer editor is skipped, and the line under the button says so.
 
 Only releases (version tags) count; commits pushed after the newest release are not
 offered. Browse Plugins also marks *v… available* on a row when its list carries a newer

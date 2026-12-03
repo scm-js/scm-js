@@ -103,8 +103,8 @@ An editor served this way counts as being on the site, by the same rule the plug
 the play page with: the address is scmjs.dev, or it is this machine and the path starts
 with `/editor/`. There the menu bar carries the site's items (the mark as a link to `/`,
 Play, Replays, the game data box and Library) and the start screen offers the library.
-This origin has no home page, replay page or library, so those links lead nowhere here;
-`npm run dev` on its own, at `/`, shows the bar as the desktop app has it.
+This origin has no home page, replay page or library, so those links lead nowhere here.
+`npm run dev` on its own, at `/`, shows the bar as the desktop app does.
 
 ## Commands
 
@@ -328,8 +328,8 @@ is shared, every one of those commits also reaches the session. `plugins-host.md
 Pressing **Add** in Manage Plugins installs nothing. The editor canonicalises the address,
 asks GitHub which commit the ref points at, and reads the `plugin.json` at that commit. No
 code is fetched, transpiled or imported before the user agrees. The confirmation opens
-only once a manifest came back; an address with nothing behind it is reported under the
-Add field instead.
+only once a manifest has come back; an address with nothing behind it is reported under
+the Add field instead.
 
 The install has three ticks: *Enable it now*, *Pin to this version* (the stored spec
 becomes `github:owner/repo@<sha>`) and *Load from a copy saved here* (below). The
@@ -529,9 +529,9 @@ npm run build:desktop           # web build + main bundle + electron-builder for
 `npm run dev:desktop` starts the dev server, waits until it answers, then opens the app on
 it. Closing the window or Ctrl+C stops both. Anything after `--` goes to Electron
 (`npm run dev:desktop -- --remote-debugging-port=9222`), and `DEV_DESKTOP_PORT` moves it
-off
-5173. The page reloads on edits as it does in a browser, but the main process and the
-preload are bundled once at launch, so a change under `desktop/` needs the app restarted.
+off port 5173. The page reloads on edits as it does in a browser, but the main process and
+the preload are bundled once at launch, so a change under `desktop/` needs the app
+restarted.
 
 `npm run build:desktop` takes the platform, architectures and targets on the command line;
 with none it builds this OS with the targets `electron-builder.yml` lists, which is what

@@ -115,8 +115,8 @@ offers a list, the argument is a short word:
 The full list is in the [Reference](#argument-words). StarEdit's own labels, such as
 `"At least"`, work too. Hover over any function in the editor to see its arguments.
 
-`not(condition)` is the opposite of a condition, where one condition can say it:
-`not(bring(…, ">=", 1))` is "at most 0".
+`not(condition)` gives the opposite of a condition, when a single condition can express
+it: `not(bring(…, ">=", 1))` is "at most 0".
 
 ### Names from the map
 
@@ -129,11 +129,12 @@ Units, locations and switches are named the way the map names them:
   any name the map gives them.
 - `P1` … `P12`, `CurrentPlayer` and `AllPlayers` are constants. The other player groups
   are under `players`: `players.Force1`, `players.Foes`, `players.Allies`.
-- A plain number works wherever a name does. That is how an EUD player or an unusual unit
-  id gets in.
+- A plain number works wherever a name does. Use one for an EUD player or for a unit id
+  that has no name.
 - With a mod's data set in use (Help ▸ Game Data…), units, weapons, upgrades and
-  technologies go by the mod's names instead, made identifiers as `scmjs mod header` makes
-  them: `units.Terran_Mason`. See [With a mod](trigscript-language.md#with-a-mod).
+  technologies go by the mod's names instead, turned into identifiers the same way
+  `scmjs mod header` does it: `units.Terran_Mason`. See [With a
+  mod](trigscript-language.md#with-a-mod).
 
 The editor checks the names as you type. A location passed where a unit belongs is an
 error, and so is a name the map no longer has.
@@ -167,7 +168,7 @@ The test belongs in a trigger's conditions, or in an `if` inside a [program](#pr
 ### Several files
 
 A script can have several files. `import { x } from "./name"` brings in another file of
-the map's script; nothing else can be imported. The library is available everywhere
+the map's script. Nothing else can be imported. The library is available everywhere
 without an import, and also as the module `"trigscript"` for anyone who prefers
 `import { trigger, bring } from "trigscript"`.
 
@@ -176,7 +177,7 @@ without an import, and also as the module `"trigscript"` for anyone who prefers
 `hyperTriggers(P8)` anywhere in the script adds the usual three preserved triggers of
 sixty-two waits, so that the game goes through the trigger list every 2 frames instead of
 every 31 ([Hyper triggers](triggers.md#hyper-triggers)). Give them to a player whose other
-triggers never wait, usually a computer slot: each player has one wait slot, and the hyper
+triggers never wait, usually a computer slot. Each player has one wait slot, and the hyper
 triggers keep it busy ([Waits](triggers.md#waits)). A map with a program does not need
 them, because its build already makes the list run every frame. The build leaves hyper
 triggers out, both the script's and the map's own, and says so in a notice. It does the
@@ -275,7 +276,7 @@ it is saved or tested (see [Saving and building](#saving-and-building)).
 
 > **Note.** Building a program also changes how the rest of the map runs: the game goes
 > through the trigger list every frame instead of every 31 frames. A preserved trigger that
-> adds a mineral then adds twenty-four a second at Fastest.
+> adds one mineral each time it runs will then add twenty-four a second at Fastest.
 
 ### What is worked out when the script is applied
 
@@ -305,7 +306,8 @@ These parts of an action can follow a variable:
 - a text: `displayText` and `print`, the objectives, a leaderboard's label, a transmission
   and a unit type's name take any text the program made.
 
-A sound's path or the next scenario's name is a text written in the script.
+A sound's path and the next scenario's name cannot: they must be text written in the
+script.
 
 ### How a program runs
 
@@ -322,8 +324,9 @@ while one that sleeps a frame at a time runs on every frame.
 
 **Time is `sleep`.** `sleep(seconds(15))` gives the frame back and carries on that much
 later, while other programs and the map's triggers go on. `frames(n)` and `minutes(n)`
-make a duration too. Something that keeps its own time is a task beside the program, or
-another program ([Waiting and tasks](trigscript-language.md#waiting-and-tasks)).
+make a duration too. For something that keeps its own time, start a task beside the
+program, or write another program ([Waiting and
+tasks](trigscript-language.md#waiting-and-tasks)).
 
 The game's own `wait()` is allowed in a program, but it is a different thing: it holds the
 rest of its trigger for the time, and it uses the player's one wait slot, so any other
@@ -357,7 +360,7 @@ value that all of them share.
 
 ### What a program can use
 
-A program is written in nearly all of TypeScript. The [TrigScript
+A program can use nearly all of TypeScript. The [TrigScript
 language](trigscript-language.md) guide covers each part in full. In short:
 
 - **Values**: numbers, booleans, texts, units, players and records. `u8`, `u16` and `u32`
@@ -417,8 +420,8 @@ Each of these is a complete `main.ts` for a map that needs StarCraft: Remastered
 **Waves from a table.** The table is ordinary data, and the program walks it: one wave
 every forty-five seconds, then it waits for the last attacker to die. A `for … of` over a
 list known when the script is applied is written out once per entry, so `w.unit` and `w.n`
-are plain values in each copy. The program runs as Player 1, so `victory()` is Player 1's;
-a team needs a `trigger()` for the others.
+are plain values in each copy. The program runs as Player 1, so `victory()` is Player 1's.
+For a team, add a `trigger()` that gives the other players their victory.
 
 ```ts
 const waves = [
@@ -447,7 +450,7 @@ program(() => {
 **Lives, per player.** One program runs for every player, and `lives` is a separate
 counter for each. When the hero dies, the game's death count for it goes to 1. The program
 resets that count, takes a life, and either brings the hero back or ends the game for that
-player. The `sleep(frames(1))` at the end of the loop makes it look once a frame.
+player. The `sleep(frames(1))` at the end of the loop makes it check once a frame.
 
 ```ts
 program(() => {
@@ -541,7 +544,7 @@ program(() => {
 
 **A heal that each Marine gets once every ten seconds.** A `Map` keyed by units keeps a
 number for each of them. A unit that has died reads as no unit in the loop over the map,
-which is where its entry is deleted.
+and that loop deletes its entry.
 
 ```ts
 program(() => {
@@ -636,16 +639,16 @@ program(async () => {
 The `for … of` loops are written out once per picture when the script is built, so each
 step of the curtain is a fixed set of units; the `while` loops run in the game.
 
-**The map.** 128 × 128 Badlands. The top 96 rows, the picture, are all one tile, 23778,
-laid with the Tile brush: of the tiles measured, its lit and fogged colours lie furthest
-apart on the Classic minimap. The 32 rows below have never been seen, so they stay black,
-and the camera waits there. There are no units, so nothing lights the fog but the script.
-Player 1 is the human and Player 2 a computer: Remastered will not start a Use Map
-Settings map without a computer slot.
+**The map.** 128 × 128 Badlands. The top 96 rows hold the picture and are all one tile,
+number 23778, laid with the Tile brush. Of the tiles measured, it is the one whose lit and
+fogged colours differ most on the Classic minimap. The 32 rows below have never been seen,
+so they stay black, and the camera waits there. There are no units, so nothing lights the
+fog but the script. Player 1 is the human and Player 2 a computer: Remastered will not
+start a Use Map Settings map without a computer slot.
 
 **The song** is in the map's archive as a stereo Ogg file, `staredit\wav\badapple.ogg`,
-which Remastered plays. Import Video… also takes a sound file, as a `.sound` file of the
-script that `playWav` plays (mixed to mono).
+which Remastered plays. Import Video… also takes a sound file and turns it into a `.sound`
+file of the script, which `playWav` plays (mixed to mono).
 
 **Playing it.** Host a multiplayer game alone, which runs at Fastest, the speed the video
 was imported for. Switch to Classic graphics (Options ▸ Graphics, or F5): Classic draws
@@ -667,11 +670,12 @@ map](images/showcase-korobeiniki.scx) (7.9 MB) · [The whole
 script](https://github.com/scm-js/plugin-trigscript/blob/main/probes/blocks.tsx)
 
 A falling-block game on the minimap, played with the keyboard, and a band that follows it.
-The song is Korobeiniki, and its form is decided by the game as it is played: verse and
-break take turns, a new level brings the build and then the drop, four lines at once bring
-the drop straight away, a stack grown past two thirds of the well keeps the build going
-until it is dug down, and from level 4 the last verse, a tone up, takes the verse's place.
-The pieces fall on the beat, so a piece lands, and its lines go, on the music.
+The song is Korobeiniki, and the game decides its form as it is played. Verse and break
+take turns. A new level brings the build and then the drop, and four lines at once bring
+the drop straight away. A stack grown past two thirds of the well keeps the build going
+until it is dug down. From level 4, the last verse, a tone up, takes the verse's place.
+The pieces fall on the beat, so a piece lands, and its lines clear, in time with the
+music.
 
 **The screen** is units. Each cell of the well is an Overlord, and the minimap draws it in
 its owner's colour, so each piece belongs to a player of its own, given a colour in the
@@ -730,7 +734,7 @@ keys through the game itself, so it plays the same alone or hosted.
 
 **Playing it.** Host a multiplayer game alone and turn the game's music off. A D move, W
 and Q turn, S drops a row, Space drops all the way, E holds the piece for later. Both
-graphics modes work; the video is in Remastered.
+graphics modes work; the video was recorded in Remastered graphics.
 
 Korobeiniki is a Russian folk song from the 19th century; the arrangement was made for
 this map.
@@ -786,12 +790,12 @@ which also holds the tool that turns the piano and orchestra recordings into the
 `.samples` files the script imports.
 
 **The picture** is worked out when the script is built: for every frame, the notes
-sounding at that moment and where each falls. The program only plays the changes back, a
-unit made, taken away or handed to the player of its new colour with Give Units, which
-recolours a unit where it stands. Remastered shows the picture about 95 ms ahead of a
-sound started in the same frame, so the music starts two frames early. One long sound
-keeps time with the game: in the recording it matches the file to the sample at every ten
-seconds, from start to end.
+sounding at that moment and where each falls. The program only plays back the changes: a
+unit is made, taken away, or handed with Give Units to the player of its new colour, which
+recolours it where it stands. Remastered shows the picture about 95 ms ahead of a sound
+started in the same frame, so the music starts two frames early. One long sound keeps time
+with the game: in the recording, it matches the file to the sample at every ten-second
+mark from start to end.
 
 **The map.** 128 × 128 Space Platform: Space at the top, black on the minimap, for the
 falling notes, and Platform at the bottom for the stage the camera watches. Player 1 owns
@@ -944,7 +948,7 @@ calls alone, with no program, plays on every version.
   a unit's position, for one, ends a Remastered game with "EUD not supported", so it is
   not offered.
 - **The community.** eudplib has years of maps, guides and libraries behind it, many of
-  them in Korean. TrigScript's own build is new, from October 2026.
+  them in Korean. TrigScript's own build is new; it dates from October 2026.
 
 ## Testing and Simulate
 
@@ -1051,7 +1055,7 @@ test is the game's: nothing runs on frame 1, the first pass is on frame 2, and
 - `place` gives the new units back, and `kill` stands in for a fight.
 - `until` fails the test if its condition is still not true after 2400 frames, so no test
   hangs.
-- What a player does is found by the program on the next frame.
+- The program sees what a player does on the next frame.
 - `sim.program(…)` gives a program's variables by their names in the code: numbers, texts,
   arrays, and a record as an object. Name the program in its options
   (`{ name: "waves" }`), or give its place in the script, counting from 0:
@@ -1168,7 +1172,7 @@ as the picture shows and [Saving and building](#saving-and-building) explains.
 The Trigger Editor shows the script's triggers with a `script` badge and does not let you
 edit them. *Open TrigScript* there jumps to the file and line that made a trigger. The
 Text Trigger Editor fences them in comments. Hand-made triggers around the block are left
-alone, and a hand-made trigger inserted before the block just moves the block along.
+alone, and a hand-made trigger inserted before the block moves the block down the list.
 
 If the script has an error when the map is saved, the map is saved anyway, with the
 triggers from the last script that worked, and a notice names the file and the line.
@@ -1199,9 +1203,9 @@ terrain tile becomes tile 1, and a placed unit's flags are made to agree with it
 The Output panel of the TrigScript window lists what it changed. A notice shows while the
 build runs, and its **Save without it** button saves at once, without the programs.
 
-A script with something TrigScript does not take yet is not built: Problems says which
-line and why, as a warning, and the save's notice says so again, with a button to save
-without the programs. The rest of the map is saved as it is. A map with triggers from
+A script that uses something TrigScript does not support yet is not built. Problems shows
+the line and the reason as a warning, and the save's notice repeats it, with a button to
+save without the programs. The rest of the map is saved as it is. A map with triggers from
 Magenta (the plugin that writes triggers as sentences) is built in the same pass: Magenta
 turns its rows into TrigScript and hands them to this build, so the two share one layout.
 
@@ -1213,7 +1217,7 @@ The same build runs from a terminal: `scmjs map build map.scx` applies the scrip
 builds the programs the way Save does, `--test` runs the tests first, and `--check`
 compiles without writing, so a map kept in git can be built and checked where its pull
 requests are. The [command line guide](cli.md#building-a-trigscript-map) has the details,
-and what it needs installed.
+including what must be installed.
 
 To write a script in VS Code, Neovim or another text editor, unpack the map with
 `scmjs map unpack` and run `scmjs lsp` as the editor's language server. The script's
@@ -1224,7 +1228,8 @@ for each editor.
 The script's files and a record of the last apply live in the map archive under
 `trigscript\` (`main.ts`, any other files, and `build.json`), so they travel with the
 `.scx`. The [Save dialog](guide.md#saving) lists them with the archive's other files, each
-with a tick, so a copy for release can leave the source out. The triggers stay either way.
+with a tick, so a copy for release can leave the source out. The map's triggers stay
+whether or not the source is kept.
 
 ## Reference
 

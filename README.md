@@ -30,29 +30,29 @@ Plugins ▸ Browse Plugins….
   graphics](docs/guide.md#classic-or-remastered-graphics).
 - **Replays.** File ▸ Open Replay… opens a `.rep` on the map it was played on, with the
   players' orders on a timeline, build orders and the chat. At scmjs.dev the game also
-  plays back and is analysed: fights, economy and tech. See
+  plays back, with an analysis of fights, economy and tech. See
   [Replays](docs/guide.md#replays).
 - **Test in the game or the browser.** Tools ▸ Test Map puts the map in the game's Maps
   folder; at scmjs.dev, Tools ▸ Test in Browser plays it in a browser tab from your own
   StarCraft files. See [Test Map](docs/guide.md#test-map).
 - **Mods.** A mod such as Cosmonarchy BW plays in the browser at
-  [scmjs.dev/play](https://scmjs.dev/play/) with its own plugins, against a bot made for
-  it if you like, and its replays play back and are analysed in the editor. The editor
-  makes maps for a mod with its units by their own names and the terrain its tilesets add,
-  and `scmjs mod` keeps a mod as a folder of text you can edit and keep in git. See
+  [scmjs.dev/play](https://scmjs.dev/play/) with its own plugins, optionally against a bot
+  made for it, and the editor plays back and analyses its replays. The editor also makes
+  maps for a mod, showing its units under their own names and the terrain its tilesets
+  add, and `scmjs mod` keeps a mod as a folder of text you can edit and keep in git. See
   [Mods](docs/mods.md).
 - **A command line.** `scmjs` looks inside maps and replays, checks maps on every push
   with a GitHub Action, plays a map's triggers in the game, and builds and plays bots. See
   [the command line guide](docs/cli.md).
 - **Your own AI app on your maps.** Claude Desktop, Claude Code, Cursor and other apps
-  read, check and change a map as you ask. Claude Desktop installs it from one file, with
-  no terminal. Open the map in the editor and each change arrives there as one undo step.
-  See [AI tools](docs/ai-tools.md).
+  read, check and change a map as you ask. Claude Desktop sets it up from one file, with
+  no terminal needed. If the map is open in the editor, each change arrives there as one
+  undo step. See [AI tools](docs/ai-tools.md).
 - **Several people on one map.** Share the open map and anyone with the link edits it with
   you, live. See [Editing a map together](docs/guide.md#editing-a-map-together).
 - **Bots.** Play against a computer player somebody wrote on the play page, or write one:
-  a JavaScript bot is one file, and a BWAPI bot in C++ is built into one. `scmjs bot`
-  plays them against each other from a terminal. See [Bots](docs/bots.md).
+  a JavaScript bot is one file, and a BWAPI bot written in C++ can be built into one.
+  `scmjs bot` plays them against each other from a terminal. See [Bots](docs/bots.md).
 - **A library for your own tools.** `@scm-js/core` is the editor's map code as an npm
   package, for scripts that read and change maps. See [The library](docs/core.md).
 - **Triggers as code.** [TrigScript](docs/trigscript.md) writes triggers in TypeScript,
@@ -80,8 +80,8 @@ Plugins ▸ Browse Plugins….
   you can edit. See [Doodads](docs/guide.md#doodads).
 - **Wider ramps, longer bridges.** Drag a ramp or a bridge as you place it and it
   stretches along its cliff or its deck. View ▸ Seam Overlay marks the joins that show,
-  the Heal brush swaps them for tiles that play the same, and Pin keeps hand-laid ground
-  from the isometric brush. See [Stretching a ramp or a
+  the Heal brush swaps them for tiles that play the same, and Pin protects hand-laid
+  ground from the isometric brush. See [Stretching a ramp or a
   bridge](docs/guide.md#stretching-a-ramp-or-a-bridge) and [Heal](docs/guide.md#heal).
 - **A symmetry report.** Tools ▸ Symmetry… says how alike the sides of a map play under
   each mirror and turn, and lists the places that differ. See
@@ -90,9 +90,9 @@ Plugins ▸ Browse Plugins….
   a GIF or WebM video. See [Plugins](docs/guide.md#plugins).
 - **Maps from scmscx.com.** File ▸ Find on scmscx.com… searches the community map archive
   and opens the map you pick. See [Opening a map](docs/guide.md#opening-a-map).
-- **Recovery and backups.** Maps open in tabs, unsaved work has recovery copies, and the
-  version a save replaced is kept as a `.bak` or under File ▸ Previous Versions. See
-  [Saving](docs/guide.md#saving) and [Recovery copies](docs/guide.md#recovery-copies).
+- **Recovery and backups.** Maps open in tabs, unsaved work is kept in recovery copies,
+  and the version a save replaced is kept as a `.bak` or under File ▸ Previous Versions.
+  See [Saving](docs/guide.md#saving) and [Recovery copies](docs/guide.md#recovery-copies).
 - **English or Korean.** Preferences ▸ General switches the language. See [Keyboard and
   preferences](docs/guide.md#keyboard-and-preferences).
 
@@ -108,9 +108,9 @@ Plugins ▸ Browse Plugins….
    - In a container, for a server on your own network.
 2. **Point it at your StarCraft folder.** The game's graphics do not ship with the editor.
    On first use it asks for your StarCraft installation, classic (1.16) or Remastered, and
-   reads them from there once. Without StarCraft installed, Blizzard's free map editor
-   download is enough to edit maps and watch replays; testing a map or playing needs
-   StarCraft installed.
+   reads the graphics from there once. Without StarCraft installed, Blizzard's free map
+   editor download is enough to edit maps and watch replays; testing a map or playing
+   needs StarCraft installed.
 
 [Installing](docs/installing.md) has each step in full. Then start with the guide's [first
 map](docs/guide.md#your-first-map).

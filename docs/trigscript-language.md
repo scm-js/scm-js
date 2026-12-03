@@ -909,9 +909,14 @@ true the first time only.
 
 ## Owners and per-player programs
 
-**A program runs for its owner**, Player 1 unless `{ owner: … }` says otherwise, as a
-trigger would: as that player, and only while that player is in the game. `CurrentPlayer`
-means that player.
+**A program runs for its owner**, as a trigger would: as that player, and only while that
+player is in the game. `CurrentPlayer` means that player.
+
+**A program with no `{ owner: … }` is the map's own.** It runs as Player 1 for as long as
+anyone is in the game, whether or not Player 1 is, so a map played from another slot still
+runs it. Text it shows goes to Player 1 unless `to` says otherwise: on a map where Player
+1 may be absent, name who sees it, as `print("Go", { to: AllPlayers })`. `{ owner: P1 }`
+is not the same thing: that program stops when Player 1 is not in the game.
 
 An owner of `AllPlayers`, a force (`players.Force1`) or a list of players (`[P1, P2, P3]`)
 makes a **per-player program**. It runs every frame for each human or computer player
@@ -1016,12 +1021,13 @@ game raised its under-attack alert for the unit within the last second or so, wh
 does for a hit out of the player's view), `hasTarget` (its order is aimed at a unit),
 `orderTarget` (the unit its order is aimed at, such as the one it follows, attacks or
 mines, or `null`), `orderTargetX` and `orderTargetY` (where its order is aimed, in
-pixels), `orderState` (how far it has got with its order, from 0 as the order starts; what
-each number means is the order's own), `queuedOrders` (how many orders wait behind the one
-it is doing, such as those a shift-click adds), `acidSpores` (0 to 9), `opticalFlare`
-(whether it is blinded) and `inTransport`. The game keeps these to itself: writing a
-position ends the game with "EUD not supported", and a cloak write shows nothing. The
-editor marks such a write as you type.
+pixels), `moveTarget` (the unit its movement was last aimed at, kept after the order ends
+until its next command, or `null`), `orderState` (how far it has got with its order, from
+0 as the order starts; what each number means is the order's own), `queuedOrders` (how
+many orders wait behind the one it is doing, such as those a shift-click adds),
+`acidSpores` (0 to 9), `opticalFlare` (whether it is blinded) and `inTransport`. The game
+keeps these to itself: writing a position ends the game with "EUD not supported", and a
+cloak write shows nothing. The editor marks such a write as you type.
 
 `a.distanceTo(b)` is how far apart two units are, in pixels, as the game measures a
 weapon's or a spell's range: from the edge of one to the edge of the other, 0 when they

@@ -259,7 +259,7 @@ It sends the corrected file, the script compiles, and `map_build` puts its trigg
 the map beside the ones made by hand:
 
 ```
-✔ village.scx: 3 triggers → #18–#20 · written to village.scx · 29 KB  TrigScript 4.5.0, TypeScript 6.0.3
+✔ village.scx: 3 triggers → #18–#20 · written to village.scx · 29 KB  TrigScript 4.6.0, TypeScript 6.0.3
 ```
 
 The script stays in the map: Triggers ▸ TrigScript… in the editor opens the same files,

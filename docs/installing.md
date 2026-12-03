@@ -38,12 +38,12 @@ links always point at the newest numbered release:
 
 | System | Download |
 | --- | --- |
-| Windows, installer | [scmJS-windows-x64-setup.exe](https://github.com/scm-js/scm-js/releases/latest/download/scmJS-windows-x64-setup.exe) |
-| Windows, zip to unpack and run | [scmJS-windows-x64.zip](https://github.com/scm-js/scm-js/releases/latest/download/scmJS-windows-x64.zip) |
-| macOS, Apple silicon | [scmJS-macos-arm64.dmg](https://github.com/scm-js/scm-js/releases/latest/download/scmJS-macos-arm64.dmg) |
-| macOS, Intel | [scmJS-macos-x64.dmg](https://github.com/scm-js/scm-js/releases/latest/download/scmJS-macos-x64.dmg) |
-| Linux, AppImage | [scmJS-linux-x86_64.AppImage](https://github.com/scm-js/scm-js/releases/latest/download/scmJS-linux-x86_64.AppImage) |
-| Linux, Debian and Ubuntu | [scmJS-linux-amd64.deb](https://github.com/scm-js/scm-js/releases/latest/download/scmJS-linux-amd64.deb) |
+| Windows, installer | [scmJS-windows-x64-setup.exe](https://scmjs.dev/download/scmJS-windows-x64-setup.exe) |
+| Windows, zip to unpack and run | [scmJS-windows-x64.zip](https://scmjs.dev/download/scmJS-windows-x64.zip) |
+| macOS, Apple silicon | [scmJS-macos-arm64.dmg](https://scmjs.dev/download/scmJS-macos-arm64.dmg) |
+| macOS, Intel | [scmJS-macos-x64.dmg](https://scmjs.dev/download/scmJS-macos-x64.dmg) |
+| Linux, AppImage | [scmJS-linux-x86_64.AppImage](https://scmjs.dev/download/scmJS-linux-x86_64.AppImage) |
+| Linux, Debian and Ubuntu | [scmJS-linux-amd64.deb](https://scmjs.dev/download/scmJS-linux-amd64.deb) |
 
 The app looks for a StarCraft installation on its own, registers `.scm`, `.scx` and `.chk`
 so a double-click opens a map, and starts the game for Test Map.
@@ -92,6 +92,14 @@ maps first, as closing the window does.
 A preference lets the app follow the nightly builds instead of the numbered releases.
 After an update, a notice offers the list of what changed; Help ▸ What's New… shows it at
 any time. The browser editor does the same.
+
+### What the app tells scmjs.dev
+
+Each time it starts, the app tells scmjs.dev that it opened: its version, and whether this
+is its first start today, this week, this month or ever. That is how the project knows how
+many people use the app, not only how many downloaded it. Nothing identifies you or this
+computer, and nothing about your maps or files is sent. Preferences ▸ General ▸ Privacy
+turns it off. The [privacy page](https://scmjs.dev/privacy.html) has the details.
 
 ### Where it keeps its files
 

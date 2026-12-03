@@ -93,7 +93,7 @@ import { formatBytes } from "../../editor/save";
 import { DEFAULT_PROFILE } from "../../gamedata/profiles";
 import { LOCALES, msg, pluginText, t, tc, translate } from "../../i18n";
 import { STORED_LABELS } from "./storedLabels";
-import { count, countingHere } from "../../services/usage";
+import { count, countingHere, countingOpensOnly } from "../../services/usage";
 import { Button, Check, Field, IconSelect, NumberInput, Select } from "../ui";
 import DialogFrame from "../ui/DialogFrame";
 import FlagIcon from "../ui/FlagIcon";
@@ -610,11 +610,23 @@ function GeneralPage({ w, patch }: { w: Working; patch: (p: Partial<Preferences>
       </Section>
       {countingHere() && (
         <Section title={t("Privacy")}>
-          <Check label={t("Count which parts of the editor are used")} checked={p.counting} onChange={(e) => patch({ counting: e.target.checked })} />
-          <Hint>
-            {t("Sends the name of what was used, such as a dialog, a tool, a save or the type of a unit placed, the tileset and size of a map opened or made, the name of a mod in use, and where in the editor's code an error happened, with no identifier. The map itself is never sent: not its name, its text or anything typed. Off also stops the visit count for this browser on scmjs.dev.")}{" "}
-            <a href="https://scmjs.dev/privacy.html" target="_blank" rel="noopener noreferrer">{t("What is counted")}</a>
-          </Hint>
+          {countingOpensOnly() ? (
+            <>
+              <Check label={t("Count this app as in use")} checked={p.counting} onChange={(e) => patch({ counting: e.target.checked })} />
+              <Hint>
+                {t("Each time scmJS starts it tells scmjs.dev its version and whether this is the first start today, this week, this month or ever, with no identifier. Nothing about your maps or files is sent.")}{" "}
+                <a href="https://scmjs.dev/privacy.html" target="_blank" rel="noopener noreferrer">{t("What is counted")}</a>
+              </Hint>
+            </>
+          ) : (
+            <>
+              <Check label={t("Count which parts of the editor are used")} checked={p.counting} onChange={(e) => patch({ counting: e.target.checked })} />
+              <Hint>
+                {t("Sends the name of what was used, such as a dialog, a tool, a save or the type of a unit placed, the tileset and size of a map opened or made, the name of a mod in use, and where in the editor's code an error happened, with no identifier. The map itself is never sent: not its name, its text or anything typed. Off also stops the visit count for this browser on scmjs.dev.")}{" "}
+                <a href="https://scmjs.dev/privacy.html" target="_blank" rel="noopener noreferrer">{t("What is counted")}</a>
+              </Hint>
+            </>
+          )}
         </Section>
       )}
     </div>

@@ -257,11 +257,11 @@ describe("scmjs mcp: map_check with a baseline, map_coverage", () => {
       expect(stdout).not.toHaveBeenCalled();
       expect(stderr.mock.calls.map((c) => String(c[0]))).toEqual(expect.arrayContaining([expect.stringMatching(/^ums\.scx · 3 triggers · 2 replays to play/)]));
       expect(text(r).split("\n")[0]).toMatch(/^▲ (.*\/)?ums\.scx: 2 of 3 triggers fired in 2 games; 1 never fired$/);
-      expect(text(r)).toMatch(/1 game parted from the map: parted\.rep at 0:21/);
+      expect(text(r)).toMatch(/1 game went out of step with the map: parted\.rep at 0:21/);
       const data = r.structuredContent as { games: { name: string }[]; rows: { number: number; fired: number; why?: string }[] };
       expect(data.games).toHaveLength(2);
       expect(data.rows.map((x) => x.fired)).toEqual([49, 2, 0]);
-      expect(data.rows[2].why).toMatch(/^Bring \(condition 1\) said no last/);
+      expect(data.rows[2].why).toMatch(/^Bring \(condition 1\) was the last to fail/);
       expect((await call("map_coverage", { path: map, replays: ["-"] })).isError).toBe(true);
     } finally { stdout.mockRestore(); stderr.mockRestore(); await client.close(); }
   });
@@ -291,7 +291,7 @@ describe("scmjs mcp: the game tools", () => {
       const lines = text(r).split("\n");
       expect(lines[0]).toMatch(/^✔ ums\.scx: 3 triggers · 1,300 frames \(0:54 of play\) · 41 passes · 2 fired · 1 never/);
       expect(lines).toContain("  Never fired (1 of 3)");
-      expect(text(r)).toMatch(/Bring \(condition 1\) said no last, at frame 1,242/);
+      expect(text(r)).toMatch(/Bring \(condition 1\) was the last to fail, at frame 1,242/);
       expect(text(r)).not.toMatch(/\x1b\[/);
       const data = r.structuredContent as { file: string; rows: { fired: number }[]; copies: unknown[]; engine: { build: string }; game: { kind: string }; frame: number };
       expect(data.file).toBe("ums.scx");
@@ -526,7 +526,7 @@ describe("scmjs mcp: the picture and the replay's map", () => {
     expect((await call("map_info", { path: out })).isError).toBeFalsy();
     const again = await call("replay_map", { path: REPLAY, out });
     expect(again.isError).toBe(true);
-    expect(again.content[0].text).toContain("is there already");
+    expect(again.content[0].text).toContain("already exists");
     await client.close();
   });
 });

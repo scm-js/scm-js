@@ -90,7 +90,7 @@ export function ReplaceTerrainDialog({ entry }: DialogProps) {
       <Group title={t("Where")}>
         <Check label={marked ? t("Only the marked area ({v} × {v2} tiles)", { v: marked.x1 - marked.x0, v2: marked.y1 - marked.y0 }) : t("Only the marked area — mark one on the Cut / Copy / Paste layer first")} checked={inMarked && marked !== null} disabled={marked === null} onChange={(e) => setInMarked(e.target.checked)} />
         <p className="hint" style={{ marginTop: 6 }}>
-          {t("A terrain type is every tile of its flat pair; cliff edges and doodads stay. The replacement is laid as the Rect brush lays it, left and right halves in step. The isometric lattice is not touched — use the isometric brush, or the Repair plugin's Rebuild ISOM, when it should follow. One undo step.")}
+          {t("A terrain type means every tile of its flat pair; cliff edges and doodads are left alone. The replacement is laid the way the Rect brush lays it, left and right halves in step. The isometric lattice is not changed: use the isometric brush, or the Repair plugin's Rebuild ISOM, when it should follow. The whole replacement is one undo step.")}
         </p>
       </Group>
     </DialogFrame>
@@ -149,7 +149,7 @@ export function AutoStartsDialog({ entry }: DialogProps) {
           <Check className="wrap" label={t("Replace the {n, plural, one {# start location} other {# start locations}} already on the map", { n: existing })} checked={replace} disabled={existing === 0} onChange={(e) => setReplace(e.target.checked)} />
         </div>
       </div>
-      <p className="hint" style={{ marginTop: 10 }}>{t("Players 1 to N get one each, on buildable ground away from other units (the Units palette's placement checks). Drag them afterwards as you would any unit; the Melee Wizard plugin lays out symmetric starts and bases from a point you pick.")}</p>
+      <p className="hint" style={{ marginTop: 10 }}>{t("Players 1 to N get one each, on buildable ground away from other units (the Units palette's placement checks). Drag them afterwards as you would any unit. The Melee Wizard plugin lays out symmetric starts and bases from a point you pick.")}</p>
     </DialogFrame>
   );
 }

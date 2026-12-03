@@ -332,7 +332,7 @@ export async function readMembers(archive: Archive, files: string[] | null, hint
       } catch (err) {
         unreadable.push(name);
         keepStored.add(slot);
-        problems?.push(t("Archive member {name} could not be read ({reason}); it is kept in a saved copy as it is.", { name, reason: err instanceof Error ? err.message : String(err) }));
+        problems?.push(t("Archive member {name} could not be read ({reason}). A saved copy keeps it unchanged.", { name, reason: err instanceof Error ? err.message : String(err) }));
       }
     }
   };

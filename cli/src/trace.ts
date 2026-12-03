@@ -177,7 +177,7 @@ export async function runMapInGame(map: string | null, what: "trace" | "cost", o
 const cancelled = () => new CliError(t("The run was cancelled: the game was stopped before it finished."), null);
 
 /** Said when the runner is older than the replays: it wanted a map, or ran the map with nobody playing. */
-const olderThanReplays = (dir: string) => new CliError(t("The game engine at {dir} is from before map trace --replay.", { dir }), t("A play page deployed since has one; the next run fetches it (or name a newer one with --engine)."));
+const olderThanReplays = (dir: string) => new CliError(t("The game engine at {dir} is too old for map trace --replay.", { dir }), t("A play page deployed since has one; the next run fetches it (or name a newer one with --engine)."));
 
 async function runMap(map: string | null, what: "trace" | "cost", o: MapRunOptions): Promise<MapRunOutcome> {
   if (map !== null && !existsSync(map)) throw new CliError(t("No file {file}", { file: map }), null, 2);
@@ -226,7 +226,7 @@ async function runMap(map: string | null, what: "trace" | "cost", o: MapRunOptio
   const exitCode = await exited;
   if (o.signal?.aborted) throw cancelled();
   if (older || (o.replay && error && /--map is needed/.test(error))) throw olderThanReplays(engine.dir);
-  if (error) throw new CliError(error, o.replay ? t("A replay StarCraft itself plays and your own copy of the game are what it needs.") : t("A map StarCraft itself opens, with a slot for a person, and your own copy of the game are what it needs."));
+  if (error) throw new CliError(error, o.replay ? t("It needs a replay that StarCraft itself plays and your own copy of the game.") : t("It needs a map that StarCraft itself opens, with a slot for a person, and your own copy of the game."));
   if (!end) throw new CliError(`${t("The game did not finish: it stopped without a result (exit {code}).", { code: exitCode })}${stderr.trim() ? `\n${stderr.trim().split("\n").slice(-6).join("\n")}` : ""}`, noResultHint(engine.dir));
   return { engine: { build: engine.build, dir: engine.dir, fetched: engine.fetched }, game, start, progress, end };
 }
@@ -351,7 +351,7 @@ export function traceJson(file: string, scn: Scenario, r: MapRunOutcome) {
 
 /** Why a row never fired, in words. */
 function neverWhy(s: RowSummary): string {
-  return !s.players.length ? t("no player in the game owns it") : s.lastFail ? t("{condition} (condition {slot}) said no last, at frame {frame}", { condition: conditionDef(s.lastFail.type)?.name ?? `condition ${s.lastFail.type}`, slot: s.lastFail.slot + 1, frame: num(s.lastFail.frame) }) : s.failed ? t("its conditions said no") : t("it was never asked");
+  return !s.players.length ? t("no player in the game owns it") : s.lastFail ? t("{condition} (condition {slot}) was the last to fail, at frame {frame}", { condition: conditionDef(s.lastFail.type)?.name ?? `condition ${s.lastFail.type}`, slot: s.lastFail.slot + 1, frame: num(s.lastFail.frame) }) : s.failed ? t("its conditions were not met") : t("it was never asked");
 }
 
 /** "the game ended", with why when the game said more than that. */
@@ -377,7 +377,7 @@ export function printTrace(file: string, scn: Scenario, r: MapRunOutcome, { all 
   const out = replay
     ? [`${mark.ok} ${pc.bold(file)}: ${t("{n, plural, one {# trigger} other {# triggers}}", { n: rep.rows.length })}${listed.length !== rep.rows.length ? pc.dim(` ${t("({n} owned by the players)", { n: num(listed.length) })}`) : ""}${dot}${t("{frames} frames", { frames: num(rep.frame) })} ${pc.dim(`(${gameClock(rep.frame)})`)}, ${endWords(rep)}${dot}${t("{n, plural, one {# pass} other {# passes}}", { n: rep.passes })}${dot}${pc.green(t("{n} fired", { n: fired }))}${never.length ? `${dot}${pc.yellow(t("{n} never", { n: never.length }))}` : ""}${dot}${(r.end.ms.total / 1000).toFixed(1)} s`]
     : [`${mark.ok} ${pc.bold(file)}: ${t("{n, plural, one {# trigger} other {# triggers}}", { n: rep.rows.length })}${dot}${t("{frames} frames", { frames: num(rep.frame) })} ${pc.dim(t("({clock} of play)", { clock: clock(rep.frame) }))}${rep.ended ? pc.dim(`, ${endedWords(rep.reason)}`) : ""}${dot}${t("{n, plural, one {# pass} other {# passes}}", { n: rep.passes })}${dot}${pc.green(t("{n} fired", { n: fired }))}${never.length ? `${dot}${pc.yellow(t("{n} never", { n: never.length }))}` : ""}${dot}${(r.end.ms.total / 1000).toFixed(1)} s`];
-  if (replay && replay.parted !== null) out.push(`${mark.warn} ${pc.yellow(t("The game parted from the replay at {clock} (frame {frame})", { clock: gameClock(replay.parted), frame: num(replay.parted) }))}${t(": the players' commands after it were meant for another game, so what fired after that is not what happened.")}`);
+  if (replay && replay.parted !== null) out.push(`${mark.warn} ${pc.yellow(t("The game went out of step with the replay at {clock} (frame {frame})", { clock: gameClock(replay.parted), frame: num(replay.parted) }))}${t(": the players' commands after it were meant for another game, so what fired after that is not what happened.")}`);
   if (replay && !replay.mapSettings) out.push(`${mark.info} ${pc.dim(t("The replay is a {type} game: the game ran its own triggers for it, not the map's.", { type: translate(replay.gameType) }))}`);
   // With nobody playing, a game the map ends (a Victory or Defeat, nobody left) cuts the trace short: said, with where to go.
   if (!replay && rep.ended) out.push(`${mark.info} ${pc.dim(t("map trace plays the map with nobody at the controls, so what the map does to an idle player ends the game here (a Defeat or Victory, or nobody left). map test plays a scenario with steps: units made, orders given, switches set."))}`);

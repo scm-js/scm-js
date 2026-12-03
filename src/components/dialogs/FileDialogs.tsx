@@ -436,7 +436,7 @@ export function SaveMapDialog({ entry }: DialogProps) {
       title={copy ? t("Save a Copy") : t("Save Scenario As")}
       icon={<Save size={14} />}
       size="md"
-      description={copy ? t("Writes a copy; the open map keeps its own file and name.") : undefined}
+      description={copy ? t("Saves a copy. The open map keeps its own file and name.") : undefined}
       footer={
         <>
           <Button variant="primary" disabled={busy || !scenario} onClick={() => { void save(); }}>
@@ -518,8 +518,8 @@ export function SaveMapDialog({ entry }: DialogProps) {
               {plan.stored && (
                 <p className="hint">
                   {archive
-                    ? t("{count, plural, one {# more file ({size}) has} other {# more files ({size}) have}} no name the editor knows; kept exactly as stored.", { count: plan.stored.count, size: formatBytes(plan.stored.size) })
-                    : t("{count, plural, one {# more file ({size}) has} other {# more files ({size}) have}} no name the editor knows; not written to a bare .chk.", { count: plan.stored.count, size: formatBytes(plan.stored.size) })}
+                    ? t("{count, plural, one {# more file ({size}) has} other {# more files ({size}) have}} a name the editor does not know. They are kept exactly as stored.", { count: plan.stored.count, size: formatBytes(plan.stored.size) })
+                    : t("{count, plural, one {# more file ({size}) has} other {# more files ({size}) have}} a name the editor does not know. A bare .chk does not include them.", { count: plan.stored.count, size: formatBytes(plan.stored.size) })}
                   {plan.stored.members.unreadable.length > 0 ? " " + t("Some could not be decoded.") : ""}
                 </p>
               )}
@@ -568,7 +568,7 @@ export function SaveMapDialog({ entry }: DialogProps) {
               <span className="hint">
                 {issues.first}{" "}
                 {issues.count > 1 && <>{t("{more, plural, one {And # more.} other {And # more.}}", { more: issues.count - 1 })}{" "}</>}
-                {t("The map saves either way.")}
+                {t("You can save the map anyway.")}
               </span>
               <Button size="sm" onClick={() => openDialog("validateMap")}>{t("Open Check Map…")}</Button>
             </div>
@@ -755,7 +755,7 @@ export function ExportImageDialog({ entry }: DialogProps) {
         </>
       }
       footerLeft={<span className="mono">{size.width}×{size.height} px{megapixels >= 1 ? ` · ${megapixels.toFixed(1)} MP` : ""}</span>}
-      description={t("The whole map as a PNG. The scale decides what it is: the game's own art at the top of the range, its minimap at the bottom.")}
+      description={t("Saves the whole map as a PNG. At the largest scales it uses the game's own art; at the smallest, the minimap's colours.")}
     >
       <div className="split" style={{ ["--split" as string]: "1fr" }}>
         <div className="stack">

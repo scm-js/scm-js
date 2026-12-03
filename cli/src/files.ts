@@ -38,7 +38,7 @@ export async function readInput(path: string, stdin: Readable = process.stdin): 
     const chunks: Uint8Array[] = [];
     for await (const c of stdin) chunks.push(typeof c === "string" ? new TextEncoder().encode(c) : c);
     const bytes = new Uint8Array(Buffer.concat(chunks));
-    if (!bytes.length) throw new CliError(t("Nothing came on standard input"), t("`-` reads a map or replay from a pipe: cat a.scx | scmjs map info -"), 2);
+    if (!bytes.length) throw new CliError(t("Standard input was empty"), t("`-` reads a map or replay from a pipe: cat a.scx | scmjs map info -"), 2);
     const kind = kindOf("", bytes) ?? (looksLikeChk(bytes) ? "map" : null);
     const ext = kind === "replay" ? "rep" : kind === "bot" ? "scmbot" : looksLikeMpq(bytes) ? "scx" : "chk";
     return { path: STDIO, name: `stdin.${ext}`, bytes, kind };
@@ -112,7 +112,7 @@ export function kindOf(name: string, bytes: Uint8Array): FileKind | null {
 /** A file that is not a map this can read; `reason` is why, without the file's name (the message has both). */
 export class MapReadError extends CliError {
   readonly reason: string;
-  constructor(name: string, reason: string) { super(t("{name} is not a map this can read: {reason}", { name, reason }), null, 2); this.reason = reason; }
+  constructor(name: string, reason: string) { super(t("{name} is not a map scmjs can read: {reason}", { name, reason }), null, 2); this.reason = reason; }
 }
 
 /** The maps read through a link to the editor, with the file each is: so a later step can ask the editor for more. */
@@ -142,7 +142,7 @@ export async function loadReplayInput(input: Input): Promise<Replay> {
   try {
     return await parseReplay(input.bytes);
   } catch (e) {
-    throw new CliError(t("{name} is not a replay this can read: {reason}", { name: input.name, reason: e instanceof Error ? e.message : String(e) }), null, 2);
+    throw new CliError(t("{name} is not a replay scmjs can read: {reason}", { name: input.name, reason: e instanceof Error ? e.message : String(e) }), null, 2);
   }
 }
 

@@ -228,7 +228,7 @@ export function balanceReport(file: string, doc: OpenedMap, starts: readonly Sta
       : t("{n, plural, one {# game} other {# games}} could not be placed at a start and {n, plural, one {is} other {are}} left out of the rows.", { n: unread.length }));
   }
   const never = rows.filter((r) => !r.games).map((r) => r.player);
-  if (never.length) notes.push(t("Never dealt: start {list}. The game deals the starts at random; more games (--games) give each its turns.", { list: never.join(", ") }));
+  if (never.length) notes.push(t("Never dealt: start {list}. The game deals the starts at random; more games (--games) give every start its turn.", { list: never.join(", ") }));
   return { file, map: { name: plainText(scenarioName(doc.scenario) ?? file), width: doc.scenario.width, height: doc.scenario.height }, sides, starts: rows, pairs, games: [...games], verdict: verdictOf(rows, sides), rush, notes };
 }
 
@@ -240,7 +240,7 @@ export function verdictOf(rows: readonly StartRow[], sides: BalanceReport["sides
   const playing = sides.filter((s) => s.won + s.lost > 0);
   if (playing.every((s) => s.won === 0 || s.lost === 0)) {
     const sweep = playing.find((s) => s.lost === 0) ?? playing[0];
-    return { kind: "one-sided", spread: null, start: null, text: t("{side} won every decided game: the sides are too far apart for the starts to show. Play two sides of a strength (the same bot twice: --bots a.scmbot,a.scmbot).", { side: sweep.label }) };
+    return { kind: "one-sided", spread: null, start: null, text: t("{side} won every decided game, so the sides are too unevenly matched for the starts to make a difference. Play two sides of equal strength (the same bot twice: --bots a.scmbot,a.scmbot).", { side: sweep.label }) };
   }
   const worst = counted.reduce((a, b) => (Math.abs(b.r.winRate! - b.r.expected!) > Math.abs(a.r.winRate! - a.r.expected!) ? b : a));
   const spread = Math.abs(worst.r.winRate! - worst.r.expected!);
@@ -392,7 +392,7 @@ export async function runBalance(file: string, mapPath: string, doc: OpenedMap, 
         let ev: GameEvents | null = null, unread: string | null = null;
         if (result.replay) {
           try { ev = await playForEvents(replayRunner, engine.dir, game.folder, result.replay, o.node); }
-          catch (e) { unread = e instanceof Error && e.message ? e.message : t("the game engine is from before map heatmap"); }
+          catch (e) { unread = e instanceof Error && e.message ? e.message : t("the game engine is too old for map heatmap"); }
         }
         const b = readGame(g, result, ev, starts, unread);
         done.push(b);

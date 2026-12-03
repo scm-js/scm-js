@@ -140,10 +140,10 @@ async function rush(map: string, o: RushOptions): Promise<RushOutcome> {
   } finally { o.signal?.removeEventListener("abort", stop); }
   const exitCode = await exited;
   if (o.signal?.aborted) throw cancelled();
-  if (older) throw new CliError(t("The game engine at {dir} is from before map rush.", { dir: engine.dir }), t("A play page deployed since has one; the next run fetches it (or name a newer one with --engine)."));
+  if (older) throw new CliError(t("The game engine at {dir} is too old for map rush.", { dir: engine.dir }), t("A play page deployed since has one; the next run fetches it (or name a newer one with --engine)."));
   if (error) {
     if (/does not walk/.test(error)) throw new CliError(t("The {unit} does not walk: it is a building, a flyer or a turret.", { unit: unitShown(o.unit ?? RUSH_UNIT) }), t("Name a ground unit with --unit (Zergling, Dragoon, Marine…); a flyer goes in a straight line, which the report gives as the air distance."), 2);
-    throw new CliError(error, t("A map StarCraft itself opens, with two start locations, and your own copy of the game are what it needs."));
+    throw new CliError(error, t("It needs a map that StarCraft itself opens, with two start locations, and your own copy of the game."));
   }
   if (!start || !end) throw new CliError(`${t("The walks did not finish: the game stopped without a result (exit {code}).", { code: exitCode })}${stderr.trim() ? `\n${stderr.trim().split("\n").slice(-6).join("\n")}` : ""}`, noResultHint(engine.dir));
   return { engine: { build: engine.build, dir: engine.dir, fetched: engine.fetched }, game, start, end };

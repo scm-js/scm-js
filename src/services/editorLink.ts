@@ -189,7 +189,7 @@ export function createEditorLink(store: Store, port: LinkPort, name: string, sav
     front();
     stale();
     const ok = store.set(applyDocumentAtom, { scenario: opened.scenario, extras: opened.extras, stored: opened.stored ?? null }, label);
-    if (!ok) throw new LinkRefusal("view-only", t("{name} is open to look at only in the editor.", { name }));
+    if (!ok) throw new LinkRefusal("view-only", t("{name} is open to view only in the editor.", { name }));
     store.set(statusMessageAtom, t("{label}: changed from scmjs. Undo takes it back.", { label }));
     return { result: { rev } };
   }
@@ -341,7 +341,7 @@ export function createEditorLink(store: Store, port: LinkPort, name: string, sav
     stops.push(store.sub(commitNoticeAtom, bump), store.sub(archiveExtrasAtom, bump));
     // The map closed, or another file opened in its place: its id is no longer among the open maps. Parked behind another map, it still is.
     stops.push(store.sub(documentsAtom, () => { if (!store.get(documentsAtom).some((d) => d.id === docId)) end("closed"); }));
-    store.set(pushToastAtom, { kind: "info", title: t("Linked to scmjs"), detail: t("Commands and AI tools on this computer now change {name} here, one undo step each. Save writes the file.", { name }) });
+    store.set(pushToastAtom, { kind: "info", title: t("Linked to scmjs"), detail: t("Commands and AI tools on this computer now change {name} here, each as one undo step. Save writes the file.", { name }) });
     return true;
   }
 

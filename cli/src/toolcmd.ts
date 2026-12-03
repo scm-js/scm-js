@@ -19,7 +19,7 @@ export function addToolCommands(program: Command, map: Command): void {
   scmjs completion zsh > ~/.zsh/completions/_scmjs       # ${t("a folder on $fpath")}
   scmjs completion fish > ~/.config/fish/completions/scmjs.fish`)
     .action((shell: string) => {
-      if (!(SHELLS as readonly string[]).includes(shell)) throw new CliError(t("{shell} is not a shell this knows", { shell }), t("One of {list}.", { list: SHELLS.join(", ") }), 2);
+      if (!(SHELLS as readonly string[]).includes(shell)) throw new CliError(t("scmjs has no completion script for {shell}", { shell }), t("One of {list}.", { list: SHELLS.join(", ") }), 2);
       process.stdout.write(completionScript(program, shell as Shell));
     });
 
@@ -28,7 +28,7 @@ export function addToolCommands(program: Command, map: Command): void {
     .argument("[folder]", t("the folder the maps are in"), ".").addOption(json)
     .option("--print", t("print what would be written, to paste by hand, and write nothing"))
     .option("--git", t("git init the folder when it is in no git repository (never done without it)"))
-    .addOption(forceOption(t("replace a README.md or workflow that is there, and set a git setting that holds another value")))
+    .addOption(forceOption(t("replace an existing README.md or workflow, and change a git setting that holds another value")))
     .addHelpText("after", "\n" + t(`Writes what is not there yet:
   .gitattributes              *.scx, *.scm and *.chk read through scmjs map dump by git diff, and merged through
                               scmjs map merge by git merge

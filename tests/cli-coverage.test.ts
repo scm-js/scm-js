@@ -98,21 +98,21 @@ describe("map coverage: the run", () => {
     // A line as each game is done, in the order they end (two at a time): the counter, then the game.
     const done = live.filter((l) => /^\d\/3 /.test(l)).map((l) => l.slice(4)).sort();
     expect(done).toHaveLength(3);
-    expect(done[0]).toMatch(/^▲ parted\.rep {2}0:42 · 2 players · 2 triggers fired · parted at 0:21, counted to there · /);
+    expect(done[0]).toMatch(/^▲ parted\.rep {2}0:42 · 2 players · 2 triggers fired · out of step at 0:21, counted up to there · /);
     expect(done[1]).toMatch(/^✔ a\.rep {2}0:42 · 2 players · 2 triggers fired · /);
     expect(done[2]).toMatch(/^✔ b\.rep {2}0:42 · 2 players · 2 triggers fired · /);
 
     const scn = await coverageScenario(input);
     const lines = plain(printCoverage(r, scn, { width: 120 }));
     expect(lines[0]).toMatch(/^▲ (.*\/)?ums\.scx: 2 of 3 triggers fired in 3 games; 1 never fired$/);
-    expect(lines[1]).toBe("▲ 1 game parted from the map: parted.rep at 0:21. What fired after that is not counted: the players' commands were meant for another game.");
+    expect(lines[1]).toBe("▲ 1 game went out of step with the map: parted.rep at 0:21. What fired after that is not counted: the players' commands were meant for another game.");
     expect(lines[3]).toMatch(/^ {2}# {2}Games {2}Fired {2}First {2}Players {2}Trigger$/);
     expect(lines[4]).toMatch(/^ {2}1 +3\/3 +81 +0:00 +P1 +Always\(\) → Display Text Message/);
     expect(lines[6]).toMatch(/^ {2}3 +0\/3 +0 +– +P2 +Switch\("Alarm raised", set\) → Victory\(\)$/);
-    expect(lines.slice(-3)).toEqual(["  Never fired (1 of 3)", expect.stringMatching(/^ {2}▸ #3 {2}Switch\("Alarm raised", set\) → Victory\(\)/), "      Bring (condition 1) said no last, in a.rep at 0:40"]);
+    expect(lines.slice(-3)).toEqual(["  Never fired (1 of 3)", expect.stringMatching(/^ {2}▸ #3 {2}Switch\("Alarm raised", set\) → Victory\(\)/), "      Bring (condition 1) was the last to fail, in a.rep at 0:40"]);
     expect(plain(printCoverage(r, scn, { strict: true }))[0]).toMatch(/^✖ /);
     const json = coverageJson(r, scn);
-    expect(json.rows[2]).toMatchObject({ number: 3, owned: true, fired: 0, firstClock: null, owners: "Force 1", text: 'Switch("Alarm raised", set) → Victory()', why: "Bring (condition 1) said no last, in a.rep at 0:40" });
+    expect(json.rows[2]).toMatchObject({ number: 3, owned: true, fired: 0, firstClock: null, owners: "Force 1", text: 'Switch("Alarm raised", set) → Victory()', why: "Bring (condition 1) was the last to fail, in a.rep at 0:40" });
     expect(json.rows[0]).toMatchObject({ number: 1, firstClock: "0:00" });
     expect(json.rows[0]).not.toHaveProperty("why");
   });
@@ -122,8 +122,8 @@ describe("map coverage: the run", () => {
     const scn = await coverageScenario(input);
     const gh = githubCoverageAnnotations([coverageForm(input.path, r, scn, false)]);
     expect(gh).toEqual([
-      expect.stringMatching(/^::warning file=.*ums\.scx,title=Test Scenario · trigger #3::Trigger #3 never fired in 3 games: Switch\("Alarm raised", set\) → Victory\(\)%0ABring \(condition 1\) said no last, in a\.rep at 0:40$/),
-      expect.stringMatching(/^::notice file=.*ums\.scx,title=Test Scenario · parted\.rep::parted\.rep parted from the map at 0:21: what fired after that is not counted$/),
+      expect.stringMatching(/^::warning file=.*ums\.scx,title=Test Scenario · trigger #3::Trigger #3 never fired in 3 games: Switch\("Alarm raised", set\) → Victory\(\)%0ABring \(condition 1\) was the last to fail, in a\.rep at 0:40$/),
+      expect.stringMatching(/^::notice file=.*ums\.scx,title=Test Scenario · parted\.rep::parted\.rep went out of step with the map at 0:21: what fired after that is not counted$/),
     ]);
     expect(githubCoverageAnnotations([coverageForm(input.path, r, scn, true)])[0]).toMatch(/^::error /);
     const junit = junitCoverageXml([coverageForm(input.path, r, scn, false)]);
@@ -168,7 +168,7 @@ describe("map coverage: the run", () => {
     const forced = await runCoverage(input, await doc(), [join(dir, "other.rep")], { engine: staged.dir, starcraft: sc, force: true });
     expect(forced.games[0].match).toBe("forced");
     const old = stagedEngine(tmp(), true, OLD_RUNNER);
-    expect(await fail(runCoverage(input, await doc(), [join(dir, "a.rep")], { engine: old.dir, starcraft: sc }))).toEqual([1, expect.stringMatching(/is from before map trace --replay/)]);
+    expect(await fail(runCoverage(input, await doc(), [join(dir, "a.rep")], { engine: old.dir, starcraft: sc }))).toEqual([1, expect.stringMatching(/is too old for map trace --replay/)]);
     // A game the engine could not play is left out and said, and the command fails; with none played, it says so.
     const refused: Input = { ...input, path: join(tmp(), "bad.scx"), name: "bad.scx" };
     writeFileSync(refused.path, input.bytes);

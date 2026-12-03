@@ -458,7 +458,7 @@ export async function diffPicture(
   const t0 = performance.now();
   const sa = x.doc.scenario, sb = y.doc.scenario;
   const png = o.out !== undefined;
-  if (png && o.width !== undefined) throw new CliError(t("--width is the terminal picture's; a PNG's size is --scale pixels a tile"), null, 2);
+  if (png && o.width !== undefined) throw new CliError(t("--width is for the terminal picture; a PNG's size is set by --scale, in pixels per tile"), null, 2);
   if (o.width !== undefined && o.scale !== undefined) throw new CliError(t("--width or --scale, not both"), null, 2);
   const scale = number(o.scale, "scale", png ? (n) => (PNG_SCALES as readonly number[]).includes(n) : (n) => n > 0 && n <= 32, png ? PNG_SCALES.join(", ") : t("a number of pixels a tile, above 0 and up to 32"));
   const width = number(o.width, "width", (n) => Number.isInteger(n) && n >= 8, t("a number of columns, 8 or more"));
@@ -472,7 +472,7 @@ export async function diffPicture(
 
   const W = Math.max(sa.width, sb.width), H = Math.max(sa.height, sb.height);
   const d = diffChanges(sa, sb);
-  const note = same ? undefined : t("The maps' tilesets differ ({a}, {b}): drawn side by side, with nothing marked", { a: tilesetOf(sa), b: tilesetOf(sb) });
+  const note = same ? undefined : t("The maps' tilesets differ ({a}, {b}), so they are drawn side by side with nothing marked", { a: tilesetOf(sa), b: tilesetOf(sb) });
   const base = {
     a: x.input.name, b: y.input.name, size: { width: W, height: H }, tilesets: { a: tilesetOf(sa), b: tilesetOf(sb) },
     counts: d.counts, bounds: d.bounds, copy: files ? { folder: files.folder, kind: files.kind, label: files.label } : null, ...(note ? { note } : {}),
@@ -505,7 +505,7 @@ export async function diffPicture(
   const room = term.columns - 1 - TERM_GAP * (panels - 1);
   const perPanel = width ?? (scale ? Math.max(1, Math.round(W * scale)) : terminalWidth(W, H, Math.floor(room / panels) + 1));
   const wide = !same || (!!o.sideBySide && (width !== undefined || scale !== undefined || perPanel >= MIN_PANEL));
-  const narrowNote = o.sideBySide && same && !wide ? [pc.dim(t("Too narrow for three pictures side by side ({n} columns): the changes alone", { n: term.columns }))] : [];
+  const narrowNote = o.sideBySide && same && !wide ? [pc.dim(t("Too narrow for three pictures side by side ({n} columns), so only the changes are drawn", { n: term.columns }))] : [];
   const legend = (ascii: boolean) => diffLegend(d.counts, term.depth, term.unicode, ascii, same);
 
   const inline = !o.blocks && !o.json ? term.inline : null;

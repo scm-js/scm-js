@@ -223,7 +223,7 @@ export function autoUpdateToast(outcome: AutoUpdateOutcome, openPlugins: () => v
   if (installed.length > 0) parts.push(t("Updated {list}.", { list: listNames(installed.map(versionLine)) }));
   if (failed.length > 0) parts.push(t("Could not update {list}: {error}", { list: listNames(failed.map((f) => f.update.name)), error: failed[0].error }));
   if (skipped.length > 0) {
-    parts.push(t("{n, plural, one {{list} is available; it is left to the row's button, being {reason}.} other {{list} are available; they are left to the row's button, being {reason}.}}", {
+    parts.push(t("{n, plural, one {{list} is available but was not installed automatically ({reason}). Use the button on its row.} other {{list} are available but were not installed automatically ({reason}). Use the buttons on their rows.}}", {
       n: skipped.length, list: listNames(skipped.map((s) => `${s.update.name} ${s.update.to}`)), reason: skipped[0].reason,
     }));
   }

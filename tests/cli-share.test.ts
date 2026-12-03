@@ -343,7 +343,7 @@ describe("scmjs map share", () => {
     expect(kept).toMatchObject({ kind: "copy", link: null, map: { id: "m1", revision: 1, action: "new map" } });
     expect(seen.map((s) => `${s.method} ${s.path}`)).toEqual(["GET /v1/maps", "POST /v1/maps"]);
     expect(visible(printShare(kept).join("\n"))).toBe(["Test Scenario · 64 × 64 · 5.9 KB · revision 1, a new map on your account",
-      "Not linked: nothing was made for anyone to open. scmjs map share gives it a link."].join("\n"));
+      "Not linked: nobody else can open it yet. scmjs map share gives it a link."].join("\n"));
     expect((await keep(input("melee.scx"), { name: "ums" })).map).toMatchObject({ action: "new map" });
     seen = [];
     expect((await share(input("ums.scx"))).map).toMatchObject({ id: "m1", action: "unchanged" });

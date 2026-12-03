@@ -447,7 +447,7 @@ export function clearLadderFolder(out: string, shown: string, force: boolean): v
   try { if (!statSync(out).isDirectory()) throw new CliError(t("--out {folder} is a file, not a folder.", { folder: shown }), null, 2); entries = readdirSync(out); } catch (e) { if (e instanceof CliError) throw e; return; }
   if (!entries.length) return;
   const earlier = entries.filter((f) => f === "ladder.json" || /\.rep$/i.test(f));
-  if (!earlier.length && !entries.includes("bwapi-data")) throw new CliError(t("--out {folder} is there and is not a ladder's folder.", { folder: shown }), t("Name a new folder, or an empty one."), 2);
+  if (!earlier.length && !entries.includes("bwapi-data")) throw new CliError(t("--out {folder} already exists and is not a ladder's folder.", { folder: shown }), t("Name a new folder, or an empty one."), 2);
   if (!force) throw new CliError(t("--out {folder} holds an earlier ladder: its replays and ladder.json would mix with this one's.", { folder: shown }), t("--force takes them out first (the bots' files are kept); name a new folder to keep both."), 2);
   for (const f of earlier) rmSync(join(out, f), { force: true });
 }

@@ -128,7 +128,7 @@ describe("scmjs replay share", () => {
     const r = await keepReplay(input(new Uint8Array([9, 9, 9])), await replay(), { picture: false }, { server: base, file: sessionFile });
     expect(r.link).toBeNull();
     expect(seen.at(-1)!.fields).not.toHaveProperty("link");
-    expect(printReplayShare(r).map(visible)).toEqual(["투혼 1.3 · PvT · Question vs Drywater · 10:08 · 3 B · stored on your account", "Not linked: nothing was made for anyone to open. scmjs replay share gives it a link."]);
+    expect(printReplayShare(r).map(visible)).toEqual(["투혼 1.3 · PvT · Question vs Drywater · 10:08 · 3 B · stored on your account", "Not linked: nobody else can open it yet. scmjs replay share gives it a link."]);
     await expect(keepReplay(input(new Uint8Array(3)), await replay(), { at: "1:00" }, { server: base, file: sessionFile })).rejects.toMatchObject({ exitCode: 2 });
     await expect(shareReplay(input(new Uint8Array(3)), await replay(), { link: false }, { server: base, file: sessionFile })).rejects.toMatchObject({ exitCode: 2 });
   });

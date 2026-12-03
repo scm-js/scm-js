@@ -128,7 +128,7 @@ export async function buildOutgoing(store: Store, req: OutgoingRequest): Promise
     const steps = store.get(pluginBuildStepsAtom).filter((e) => safely("the build step's applies()", e.plugin, () => e.spec.applies()));
     if (steps.length === 0) return out();
     labels = steps.map((e) => e.spec.label).join(", ");
-    if (req.options.format === "chk") return out({ problem: t("A bare .chk has nowhere to keep the map beside what {labels} makes of it. Save as .scx to get the built map.", { labels }) });
+    if (req.options.format === "chk") return out({ problem: t("A bare .chk cannot hold both the map and what {labels} builds from it. Save as .scx to get the built map.", { labels }) });
     notice(labels);
     let bytes = made.plain;
     for (const e of steps) {

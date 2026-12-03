@@ -180,7 +180,7 @@ async function upload(input: Input, rep: Replay, o: ReplayShareOptions, deps: Re
  * anything is sent). `o.link` false is refused here: `keepReplay` is that.
  */
 export async function shareReplay(input: Input, rep: Replay, o: ReplayShareOptions = {}, deps: ReplayShareDeps = {}): Promise<ReplayShareOutcome> {
-  if (o.link === false) throw new CliError(t("--no-link keeps the replay without a link"), t("Leave --no-link off for a link."), 2);
+  if (o.link === false) throw new CliError(t("--no-link keeps the replay without a link"), t("Leave out --no-link to get a link."), 2);
   const moment = replayMoment(rep, o, input.name);
   const { server, r, out } = await upload(input, rep, o, deps, true);
   const token = r.link?.token ?? r.replay.links[0]?.token;
@@ -190,7 +190,7 @@ export async function shareReplay(input: Input, rep: Replay, o: ReplayShareOptio
 
 /** `--no-link`: the replay kept on the account, no link made (a moment needs a link, so `at` and `play` are refused). */
 export async function keepReplay(input: Input, rep: Replay, o: ReplayShareOptions = {}, deps: ReplayShareDeps = {}): Promise<ReplayKeepOutcome> {
-  if (o.at !== undefined || (o.play !== undefined && o.play !== false)) throw new CliError(t("--at and --play are a link's: --no-link makes none"), t("Leave --no-link off for a link that opens at a moment."), 2);
+  if (o.at !== undefined || (o.play !== undefined && o.play !== false)) throw new CliError(t("--at and --play are for a link, and --no-link makes none"), t("Leave out --no-link to get a link that opens at a moment."), 2);
   const { out } = await upload(input, rep, o, deps, false);
   return { link: null, ...out };
 }
@@ -206,7 +206,7 @@ function linkDoes(m: ReplayMoment | undefined): string {
 export function printReplayShare(r: ReplayShareOutcome | ReplayKeepOutcome): string[] {
   const facts = [gameText(r.replay.mapName) || t("Untitled"), r.replay.matchup, r.replay.players.map(gameText).join(" vs "), duration(r.replay.durationSec * 1000), size(r.replay.bytes)].filter(Boolean);
   const where = r.existing ? t("already on your account") : t("stored on your account");
-  if (r.link === null) return [`${facts.join(" · ")} · ${where}`, pc.dim(t("Not linked: nothing was made for anyone to open. scmjs replay share gives it a link."))];
+  if (r.link === null) return [`${facts.join(" · ")} · ${where}`, pc.dim(t("Not linked: nobody else can open it yet. scmjs replay share gives it a link."))];
   return [r.link, `${facts.join(" · ")} · ${where}`,
     pc.dim(`${linkDoes((r as ReplayShareOutcome).moment)}${"none" in r.picture ? ` ${t("No map picture for its card: {why}.", { why: r.picture.none })}` : ""}`)];
 }

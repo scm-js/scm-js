@@ -170,7 +170,7 @@ export interface CoverageCase {
 export interface CoverageForm { map: string; name: string; games: number; strict: boolean; cases: CoverageCase[]; parted: { name: string; clock: string }[] }
 
 const neverText = (r: CoverageForm, c: CoverageCase) => `${t("Trigger #{number} never fired in {n, plural, one {# game} other {# games}}:", { number: c.number, n: r.games })} ${c.text}${c.why ? `\n${c.why}` : ""}`;
-const partedText = (p: CoverageForm["parted"][number]) => t("{name} parted from the map at {clock}: what fired after that is not counted", { name: p.name, clock: p.clock });
+const partedText = (p: CoverageForm["parted"][number]) => t("{name} went out of step with the map at {clock}: what fired after that is not counted", { name: p.name, clock: p.clock });
 
 /** A warning annotation per trigger that never fired (an error with `--strict`), a notice per game that parted from the map. */
 export function githubCoverageAnnotations(reports: CoverageForm[]): string[] {
@@ -213,7 +213,7 @@ export function sarifCoverageJson(reports: CoverageForm[], version: string): str
     $schema: "https://json.schemastore.org/sarif-2.1.0.json", version: "2.1.0",
     runs: [{ tool: { driver: { name: "scmjs map coverage", version, informationUri: "https://docs.scmjs.dev/cli/", rules: [
       { id: "scmjs/coverage-never-fired", name: "never fired", shortDescription: { text: "A trigger a player owned that fired in none of the games" } },
-      { id: "scmjs/coverage-parted", name: "parted", shortDescription: { text: "A game whose players' commands parted from the map" } },
+      { id: "scmjs/coverage-parted", name: "parted", shortDescription: { text: "A game whose players' commands went out of step with the map" } },
     ] } }, results }],
   };
   return JSON.stringify(log, null, 2) + "\n";

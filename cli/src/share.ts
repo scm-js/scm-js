@@ -135,13 +135,13 @@ async function asArchive(input: Input, map: OpenedMap): Promise<Uint8Array> {
 
 /** The map on the account and its link: a copy link to the revision, or with `edit` a room to edit it together. */
 export async function shareMap(input: Input, map: OpenedMap, o: ShareOptions = {}, deps: ShareDeps = {}): Promise<ShareOutcome> {
-  if (o.link === false) throw new CliError(t("--no-link keeps the map without a link"), t("Leave --no-link off for a link."), 2);
+  if (o.link === false) throw new CliError(t("--no-link keeps the map without a link"), t("Leave out --no-link to get a link."), 2);
   return (await store(input, map, o, deps, true)) as ShareOutcome;
 }
 
 /** `--no-link`: the map stored as a copy link's share stores it (a new map, a revision, or unchanged), and no link made. */
 export async function keepMap(input: Input, map: OpenedMap, o: ShareOptions = {}, deps: ShareDeps = {}): Promise<MapKeepOutcome> {
-  if (o.edit || o.keep !== undefined) throw new CliError(t("--edit is a link to edit together: --no-link makes none"), t("Leave --no-link off for a link to edit it together, or --edit off to keep it without a link."), 2);
+  if (o.edit || o.keep !== undefined) throw new CliError(t("--edit is a link to edit together: --no-link makes none"), t("Leave out --no-link to get a link to edit it together, or leave out --edit to keep it without a link."), 2);
   return (await store(input, map, o, deps, false)) as MapKeepOutcome;
 }
 
@@ -218,7 +218,7 @@ export function printShare(r: ShareOutcome | MapKeepOutcome): string[] {
   if (r.kind === "copy" && r.map) {
     const what = r.map.action === "new map" ? t("a new map on your account") : r.map.action === "new revision" ? t("a new revision of {name}", { name: r.map.name }) : t("already on your account as it is");
     const line = `${facts.join(" · ")} · ${t("revision {n}, {what}", { n: r.map.revision, what })}`;
-    if (r.link === null) return [line, pc.dim(t("Not linked: nothing was made for anyone to open. scmjs map share gives it a link."))];
+    if (r.link === null) return [line, pc.dim(t("Not linked: nobody else can open it yet. scmjs map share gives it a link."))];
     return [r.link, line,
       pc.dim(`${t("Anyone with the link opens a copy in their editor, without signing in.")}${"none" in r.picture ? ` ${t("No picture for its card: {reason}.", { reason: r.picture.none })}` : ""}`)];
   }

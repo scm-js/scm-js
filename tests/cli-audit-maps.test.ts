@@ -71,7 +71,7 @@ describe("S1: bytes that are not a map", () => {
     writeFileSync(note, "hello\n");
     const info = await scmjs("map", "info", note);
     expect(info.code).toBe(2);
-    expect(info.err).toMatch(/note\.scm is not a map this can read: .*no section a map has/);
+    expect(info.err).toMatch(/note\.scm is not a map scmjs can read: .*no section a map has/);
     const set = await scmjs("map", "set", note, "--name", "x");
     expect(set.code).toBe(2);
     expect(readFileSync(note, "utf8")).toBe("hello\n");
@@ -267,7 +267,7 @@ describe("B1 and the unpacked folder", () => {
     // Another map, an edit, an added file: refused, and the folder left as it was.
     const melee = await scmjs("map", "unpack", testMap("original.scm"), "--out", x);
     expect(melee.code).toBe(2);
-    expect(melee.err).toMatch(/holds the unpack of ums\.scx, not of original\.scm/);
+    expect(melee.err).toMatch(/holds the unpacked ums\.scx, not original\.scm/);
     writeFileSync(join(x, "staredit", "scenario.chk"), new Uint8Array([1, 2, 3]));
     const edited = await scmjs("map", "unpack", other, "--out", x);
     expect(edited.code).toBe(2);
@@ -280,7 +280,7 @@ describe("B1 and the unpacked folder", () => {
     writeFileSync(join(dir, "keep.txt"), "x");
     const j = await scmjs("map", "unpack", testMap("ums.scx"), "--out", dir, "--force");
     expect(j.code).toBe(2);
-    expect(j.err).toMatch(/holds other files, not an unpack of a map/);
+    expect(j.err).toMatch(/holds other files and is not an unpacked map/);
     expect(readFileSync(join(dir, "keep.txt"), "utf8")).toBe("x");
   });
 });
@@ -378,7 +378,7 @@ describe("B4, B9 and the values: map set, map new, map generate", () => {
     const before = readFileSync(path);
     const r = await scmjs("map", "set", path, "--encoding", "EUC-KR");
     expect(r.code).toBe(0);
-    expect(r.out).toMatch(/plain ASCII, the same in every encoding/);
+    expect(r.out).toMatch(/plain ASCII, which is the same in every encoding/);
     expect(r.out).toMatch(/nothing changed/);
     expect(readFileSync(path)).toEqual(before);
     const dry = await scmjs("map", "set", path, "--revision", "Remastered", "--dry-run");

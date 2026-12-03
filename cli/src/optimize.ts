@@ -134,7 +134,7 @@ const compressionWord = (c: ArchiveCompression | "other" | null) => (c === null 
  */
 export async function optimizeMap(bytes: Uint8Array, file: string, o: OptimizeOptions = {}): Promise<OptimizeResult> {
   let archive;
-  try { archive = await readArchive(bytes); } catch (e) { throw new CliError(t("{file} is not a map this can read: {message}", { file, message: String(e instanceof Error ? e.message : e) }), null, 2); }
+  try { archive = await readArchive(bytes); } catch (e) { throw new CliError(t("{file} is not a map scmjs can read: {message}", { file, message: String(e instanceof Error ? e.message : e) }), null, 2); }
   const bare = !archive.origin;
   const strip = !!o.stripEditor;
   const warnings: string[] = [];
@@ -318,13 +318,13 @@ export async function optimizeMap(bytes: Uint8Array, file: string, o: OptimizeOp
   const sourceArchive = loaded?.archive ?? null;
   const adpcm = carried.filter((name) => { const m = sourceArchive?.members().find((x) => x.slot === sourceArchive.slotOf(name)); return !!m && storedInOtherForm(m, name); });
   const plainCarried = carried.filter((name) => !adpcm.includes(name));
-  if (adpcm.length) warnings.push(adpcm.length <= 3 ? t("{names} {n, plural, one {is} other {are}} carried as stored: smaller so than anything the editor writes (StarEdit stores a sound with ADPCM, a lossy compression the editor reads but cannot write).", { names: adpcm.join(", "), n: adpcm.length }) : t("{n, plural, one {# member is} other {# members are}} carried as stored: smaller so than anything the editor writes (StarEdit stores a sound with ADPCM, a lossy compression the editor reads but cannot write).", { n: adpcm.length }));
-  if (plainCarried.length) warnings.push(t("{names} {n, plural, one {is} other {are}} carried as stored, which is smaller than written again.", { names: plainCarried.length <= 3 ? plainCarried.join(", ") : t("{n, plural, one {# member} other {# members}}", { n: plainCarried.length }), n: plainCarried.length }));
+  if (adpcm.length) warnings.push(adpcm.length <= 3 ? t("{names} {n, plural, one {is} other {are}} kept as stored, which is smaller than anything the editor can write (StarEdit stores a sound with ADPCM, a lossy compression the editor reads but cannot write).", { names: adpcm.join(", "), n: adpcm.length }) : t("{n, plural, one {# member is} other {# members are}} kept as stored, which is smaller than anything the editor can write (StarEdit stores a sound with ADPCM, a lossy compression the editor reads but cannot write).", { n: adpcm.length }));
+  if (plainCarried.length) warnings.push(t("{names} {n, plural, one {is} other {are}} kept as stored, which is smaller than writing them again.", { names: plainCarried.length <= 3 ? plainCarried.join(", ") : t("{n, plural, one {# member} other {# members}}", { n: plainCarried.length }), n: plainCarried.length }));
   if (archive.stored?.members.length) warnings.push(t("{n, plural, one {# member with no name the editor knows is} other {# members with no name the editor knows are}} kept exactly as stored.", { n: archive.stored.members.length }));
   if (strip && dropped.length) warnings.push(t("Without these sections an editor opening the map has no isometric terrain, no doodads as objects, no sound list and no switch names. The map plays the same; keep the original to go on editing."));
 
   // The result must open as the editor opens a map.
-  try { await openMapBytes(final, file); } catch (e) { throw new CliError(t("The optimized map did not open again ({message}); nothing was written.", { message: String(e instanceof Error ? e.message : e) }), t("This is a bug in scmjs: the map as it was would help.")); }
+  try { await openMapBytes(final, file); } catch (e) { throw new CliError(t("The optimized map did not open again ({message}); nothing was written.", { message: String(e instanceof Error ? e.message : e) }), t("This is a bug in scmjs. Please report it, with the original map if you can.")); }
 
   return {
     file, before: bytes.length, after: final.length, steps, removed,

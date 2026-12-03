@@ -31,8 +31,8 @@ You do not need to read all of it. Pick the path that matches what you came to d
 
 There are three ways to run scmJS, each covered in [Installing](installing.md):
 
-- **In the browser** at [scmjs.dev/editor](https://scmjs.dev/editor/). Nothing to install,
-  and your maps stay on your own disk.
+- **In the browser** at [scmjs.dev/editor](https://scmjs.dev/editor/). There is nothing to
+  install, and your maps stay on your own disk.
 - **As a desktop app** for Windows, macOS and Linux, from the
   [releases](https://github.com/scm-js/scm-js/releases) page. It finds a StarCraft
   installation on its own and opens a map on a double-click.
@@ -72,20 +72,21 @@ A map opens in its own tab, beside the ones already open (see [The editor
 window](#the-editor-window)). The blank map the editor starts on is the exception: the
 first map you open takes its place.
 
-With no map open, which is what closing the last one leaves (File ▸ Close Map), the map's
-area shows a start screen instead:
+When no map is open, for example after you close the last one with File ▸ Close Map, the
+map area shows a start screen:
 
 - **Drop a map to edit it.** A `.scm`, `.scx` or `.chk` file dropped anywhere on the
   window opens, here as at any other time. A replay dropped there opens in a tab of its
-  own (see [Replays](#replays)), and a mod's folder goes to a plugin that opens one. The
-  screen names each of these only while a plugin that takes it is running.
+  own (see [Replays](#replays)), and a mod's folder is passed to a plugin that can open
+  it. The start screen mentions replays and mod folders only while a plugin that handles
+  them is running.
 - **New map…** is File ▸ New…, and **Open a file…** picks a file as File ▸ Open… does.
 - **Recent** lists the files of File ▸ Open Recent. A click reopens one straight from
-  disk; a file the browser kept no way back to says *browse for it*, and a click picks it
-  again. *Clear Recent* empties the list.
+  disk. If the browser can no longer reach a file, its entry says *browse for it*, and a
+  click lets you pick the file again. *Clear Recent* empties the list.
 - In the editor at scmjs.dev, **From your library** leads to your library on the site.
 
-The start screen goes as soon as a map is open.
+The start screen disappears as soon as a map opens.
 
 A map that is damaged, or that a map protector has altered, is checked and repaired as it
 opens. See [Damaged and protected maps](#damaged-and-protected-maps).
@@ -119,22 +120,23 @@ The window has nine parts, numbered in the picture below.
    vitals; for a location its bounds and elevation flags.
 9. **Status bar.** The tile and pixel under the cursor, the tile id, map size, tileset,
    layer and zoom, and a line saying what the last action did or why it was refused. At
-   the right end, your scmjs.dev account (or *Sign in to scmjs.dev*), and the *AI* cell
-   when the [AI](#the-ai) is on; each is a click to open.
+   the right end are your scmjs.dev account (or *Sign in to scmjs.dev*) and, when the
+   [AI](#the-ai) is on, the *AI* cell. Click either one to open it.
 
 ### The menu bar at scmjs.dev
 
 The editor at scmjs.dev is one of the site's three parts, with the play page and replays,
-and its menu bar says so. Nothing below is in the desktop app, in a container or in an
-editor hosted anywhere else, which have none of those pages.
+and its menu bar links to the other two. None of what follows appears in the desktop app,
+in a container or in an editor hosted anywhere else, since those have no such pages.
 
 - The **scmJS** mark at the left end leads to the site's home page.
 - **Play** and **Replays**, at the right end, lead to the play page and to the site's
-  replay page. While a replay's tab is in front, *Replays* is lit: that is where you are.
+  replay page. While a replay's tab is active, *Replays* is highlighted, since that is
+  where you are.
 - **The game's files.** A small box says what this browser holds of StarCraft: *No game
   data*, *Editor graphics* (Blizzard's free download), *StarCraft 1.16*, *StarCraft:
-  Remastered*, or both. It is what the site's own header says. A click opens the Game Data
-  page, where copies are added and removed (see [The game's
+  Remastered*, or both. It matches the box in the site's own header. A click opens the
+  Game Data page, where copies are added and removed (see [The game's
   graphics](#the-games-graphics)).
 - **Library** leads to your library on the site.
 
@@ -142,10 +144,10 @@ These are links, and they leave the editor in the same tab. With unsaved changes
 browser asks before it goes, as it does when you close the tab; Ctrl+click or a middle
 click opens the page in a new tab and keeps the editor where it is.
 
-In a narrow window the menus keep the bar and these give way, in this order: the words in
-the game's files box (its dot stays, and pointing at it says what it stands for), the
-map's name (its dot stays), then Library, Replays, Play and the box. The mark stays, and
-the site's home page has all of them.
+In a narrow window the menus keep their place and these items are hidden, in this order:
+the words in the game's files box (its dot stays, and pointing at it says what it stands
+for), the map's name (its dot stays), then Library, Replays, Play and the box. The scmJS
+mark always stays, and the site's home page links to everything that was hidden.
 
 ### Several maps
 
@@ -271,8 +273,8 @@ change the amount, or select a whole line and set them all at once. Eight fields
 geyser is the usual main.
 
 *Snap to grid* keeps buildings and resources on the tile grid where the game expects them.
-The two ticks above it are the game's own placement rules; a red ghost means the game
-would drop the unit when it loaded the map, and the status bar says why.
+The two check boxes above it apply the game's own placement rules. A red ghost means the
+game would drop the unit when it loaded the map, and the status bar says why.
 
 For a symmetric map, turn on symmetry with `M` or the toolbar and pick the mode beside it:
 what you paint and place is mirrored, and each copy of a start location or base goes to
@@ -309,11 +311,10 @@ format are chosen; `.scx` is a Brood War map. From then on Ctrl+S writes the fil
 bottom right says which.
 
 To try the map, press Ctrl+F5 (Tools ▸ Test Map). The game cannot be handed a map from the
-outside, so the editor writes the map into a `scmJS` folder under the game's *Maps*
-folder, where **Single Player ▸ Custom Game** lists it; the desktop app then starts the
-game as well. In the editor at scmjs.dev, Ctrl+F5 plays the map in a browser tab instead,
-until you choose StarCraft under **Edit ▸ Preferences ▸ Testing**. See [Test
-Map](#test-map).
+outside, so the editor writes it into a `scmJS` folder under the game's *Maps* folder,
+where **Single Player ▸ Custom Game** lists it; the desktop app then starts the game as
+well. In the editor at scmjs.dev, Ctrl+F5 plays the map in a browser tab instead, until
+you choose StarCraft under **Edit ▸ Preferences ▸ Testing**. See [Test Map](#test-map).
 
 That is a playable melee map. Triggers, briefings, custom unit settings and everything a
 Use Map Settings map needs are in the sections below.
@@ -332,8 +333,9 @@ what is in a different place, and what to check before you move a map you care a
   maps](#damaged-and-protected-maps)). Everything else, including sections and archive
   files it does not understand, is saved exactly as it was.
 - **Text triggers.** The Text Trigger Editor uses SCMDraft's TrigEdit syntax, so trigger
-  text can be pasted in either direction. It is a plugin that starts off: turn on TrigEdit
-  in Plugins ▸ Manage Plugins… (see [The Text Trigger Editor](#the-text-trigger-editor)).
+  text can be pasted in either direction. It is a plugin that is off by default: turn on
+  TrigEdit in Plugins ▸ Manage Plugins… (see [The Text Trigger
+  Editor](#the-text-trigger-editor)).
 - **`.trg` files.** File ▸ Import and Export read and write SCMDraft's `.trg` format. A
   `.trg` stores string numbers rather than text, so use it only between copies of the same
   map; use text triggers between different maps (see [Importing, exporting and checking
@@ -389,7 +391,8 @@ buildability.
 
 *Remove stranded units*, at the top of the palette, deletes the ground units a stroke has
 just left where they cannot walk, as part of the same undo step. The game would remove
-them at the start. Buildings stay where they are: the game makes them on any ground.
+them anyway when the map starts. Buildings are kept, because the game creates them on any
+ground.
 
 ### The isometric brush
 
@@ -400,11 +403,11 @@ single click of high ground gives a small mesa; a wider brush gives flat high gr
 inside a cliff ring.
 
 The brush works from the map's isometric record, a part of the file that only editors
-read. Protected maps often have it stripped; the Repair plugin rebuilds it as such a map
-opens, exactly where the ground was laid with the isometric brush and as a best guess
-elsewhere. The Isometric tab warns when the record and the ground disagree, and when part
-of the map is ground the brush cannot join up with, such as hand-placed tiles or another
-editor's work.
+read. Protected maps often have it stripped. When such a map opens, the Repair plugin
+rebuilds the record: exactly where the ground was laid with the isometric brush, and as a
+best guess elsewhere. The Isometric tab warns when the record and the ground disagree, and
+when part of the map is ground the brush cannot join up with, such as hand-placed tiles or
+another editor's work.
 
 ### Rect, Tile and Blend
 
@@ -416,11 +419,11 @@ editor's work.
   doodad's tile, a corner the cliff sets do not have. The buttons beside the filter show
   the tileset four ways: grouped rows (each tile group as a labelled block), one grid of
   every tile, the [sheet](#the-sheet-and-blocks) and the [pieces](#pieces). The filter and
-  the search box choose which groups any of the four lists. The tab comes back as you left
-  it (view, filter and search) after a visit to another tab, until the editor is closed.
-  The grid lists a tile once where the tileset holds the same picture with the same flags
-  several times; the same picture where it walks, builds or stands at another height is
-  another tile and is listed too.
+  the search box choose which groups each of the four views shows. The tab keeps its view,
+  filter and search when you switch to another tab and back, until the editor is closed.
+  When the tileset holds the same picture with the same flags several times, the grid
+  lists it once. The same picture with different walking, building or height flags is a
+  different tile, and the grid lists it separately.
 - **Blend** is for joins the cliff sets never had: dirt into a doodad's base, one edge set
   into another, a hand-laid shoreline. Click a tile on the map to make it the anchor, and
   the palette lists for each side the tiles whose opposite edge continues it, best seam
@@ -434,8 +437,8 @@ the tiles you want kept.
 
 The Tile tab's **sheet** view shows the tileset the way its artist drew it: one row for
 each tile group, sixteen tiles wide, the rows touching, with the group's number at the
-left. Pictures that run across tiles and groups show whole there: a doodad, a bridge, the
-buildings and walls a mod adds. A thin dashed line separates groups that are not
+left. Pictures that span several tiles and groups appear whole there: a doodad, a bridge,
+the buildings and walls a mod adds. A thin dashed line separates groups that are not
 consecutive. The button with two arrows beside the view buttons shows the tiles at full
 size, scrolling sideways when the palette is narrower.
 
@@ -448,8 +451,8 @@ picked:
 - **A click lays it.** The Tile brush shows the whole block under the pointer, its
   top-left corner on the tile you point at, as a paste does. Empty places in the block
   leave the map as it is.
-- **A drag repeats it.** The press sets where the first copy goes, and every copy the drag
-  passes over is laid next to the last, so a piece of wall or floor runs on without a
+- **A drag repeats it.** The first copy goes where you press, and the drag lays further
+  copies edge to edge wherever it passes, so a piece of wall or floor continues without a
   seam. The whole drag is one step to undo.
 - **The fills tile it.** Fill Area and **Fill Map with This Block** repeat the block the
   same way, lined up on the tile you clicked or on the map's corner, and leave pinned
@@ -460,9 +463,9 @@ picked:
 
 While a block is picked the brush size shows the block's size. Picking a single tile again
 (a click in any view, the Tile # box, Alt+click on the map, or *Single tile*) goes back to
-the brush. A block belongs to the map and tileset it was picked on. Symmetry does not
-mirror a block: its pictures face one way, so it is laid under the pointer only, as a
-paste is.
+the single-tile brush. A block belongs to the map and tileset it was picked on. Symmetry
+does not mirror a block: its pictures face one way, so it is laid under the pointer only,
+as a paste is.
 
 ### Pieces
 
@@ -475,16 +478,16 @@ puts the pieces maps use most at the top.
 Nothing in a tileset says where one picture ends and the next begins, so the editor goes
 by how maps lay the tiles: two tiles that are neighbours in the sheet, and are laid as
 neighbours most of the times either is laid at all, belong to one piece. At first only the
-map in front is read. **Learn from Maps…** reads every map in a folder you choose and
-keeps what they lay in the browser for later sessions. When it is done, a notice says how
-many maps it read and skipped, and how many pieces each tileset now has, and the line
-above the pieces says how many learned maps this tileset's list comes from. Learning again
-replaces what was learned. *Forget* (the eraser beside the line) drops it, and so does
+open map is read. **Learn from Maps…** reads every map in a folder you choose and keeps
+what they lay in the browser for later sessions. When it is done, a notice says how many
+maps it read and skipped, and how many pieces each tileset now has, and the line above the
+pieces says how many learned maps this tileset's list comes from. Learning again replaces
+what was learned. *Forget* (the eraser beside that line) discards it, and so does
 **Preferences ▸ Storage ▸ Clear all data**.
 
-- **The game's own maps give none.** A map laid with the Isometric and Rect brushes lays
-  no pieces, so the view is mostly for [a mod's tilesets](#pictures-a-mod-adds) and for
-  maps built tile by tile.
+- **The game's own maps teach no pieces.** A map laid with the Isometric and Rect brushes
+  contains no pieces, so the view is mostly for [a mod's tilesets](#pictures-a-mod-adds)
+  and for maps built tile by tile.
 - **A repeated picture is one entry.** Where a tileset holds one picture several times,
   exactly or redrawn with slightly different dots, the pointer says how many copies the
   entry stands for. A copy under other flags is listed right after it and says what
@@ -496,16 +499,16 @@ replaces what was learned. *Forget* (the eraser beside the line) drops it, and s
   same mod installed share it, and a new version of a mod that changes a tileset starts
   that tileset afresh.
 - **A mod or a plugin can name pieces.** A mod's terrain file lists its pieces under the
-  data set's name, and a plugin's named pieces come under its own heading; both stand
-  ahead of the learned ones, and the search box finds them by name. **Save as a terrain
+  data set's name, and a plugin's named pieces come under its own heading. Both are listed
+  before the learned ones, and the search box finds them by name. **Save as a terrain
   file…** (the button with a down arrow) writes what the view lists into such a file, for
   a mod to ship ([Terrain a mod declares](mods.md#terrain-a-mod-declares)).
 
 ### Heal
 
 A **seam** is a line where two tiles' pictures do not meet: one tile ends lighter or
-darker than the next begins. Ground laid with the isometric brush has almost none; they
-show up around hand-placed tiles, stretched ramps and pasted blocks. While the Heal tab is
+darker than the next begins. Ground laid with the isometric brush has almost none. Seams
+appear around hand-placed tiles, stretched ramps and pasted blocks. While the Heal tab is
 open the map marks every seam with a pink line, as [**View ▸ Seam
 Overlay**](#overlays-and-tools) does, and the tab counts them.
 
@@ -551,12 +554,12 @@ alone.
   record under a pinned tile, so the ground around is drawn as if the tile had followed.
   Only the pinned picture stays.
 
-The tab's *Unpin* choice turns the brush round. **Pin All Hand-Laid Tiles** pins every
-tile the map's isometric record does not account for, which on a map from another editor
-is the ramps, blends and stray tiles its maker set by hand. With an area marked on the Cut
-/ Copy / Paste layer, it and the tab's other buttons work inside the area. A doodad placed
-as terrain is pinned as it goes down, unless *Pin terrain doodads* is unticked on the
-[Doodads](#doodads) layer.
+The tab's *Unpin* choice makes the brush remove pins instead. **Pin All Hand-Laid Tiles**
+pins every tile the map's isometric record does not account for, which on a map from
+another editor is the ramps, blends and stray tiles its maker set by hand. With an area
+marked on the Cut / Copy / Paste layer, it and the tab's other buttons work inside the
+area. A doodad placed as terrain is pinned as it goes down, unless *Pin terrain doodads*
+is unticked on the [Doodads](#doodads) layer.
 
 Pinned tiles carry a mark in their corner while the tab is open, and **View ▸ Pinned
 Tiles** keeps the marks on elsewhere. Pins are saved in the map file and move with their
@@ -565,7 +568,9 @@ keep them.
 
 ### Overlays and tools
 
-Two overlays on the View menu show what the ground means to the game:
+Two overlays on the View menu show what the ground means to the game. **View ▸ Elevation
+Overlay** tints each minitile by its height, and **View ▸ Buildability Overlay** hatches
+the tiles a building cannot stand on.
 
 ![The elevation overlay tints each minitile by its height](images/terrain-elevation.webp)
 
@@ -574,9 +579,9 @@ Two overlays on the View menu show what the ground means to the game:
 **View ▸ Seam Overlay** marks the seams, the places where the ground's picture breaks. It
 draws a line along every join between two tiles where the picture steps: one tile ends
 lighter or darker than the next begins, by more than either picture changes by itself at
-that edge. Rough rock hides a seam that a smooth slope shows, and the overlay weighs them
-the same way. The stronger the line, the plainer the seam. The Heal tab turns the overlay
-on while it is open.
+that edge. A seam is harder to see on rough rock than on a smooth slope, and the overlay
+weighs it the same way. The stronger the line, the plainer the seam. The Heal tab turns
+the overlay on while it is open.
 
 ![The seam overlay on a ramp stretched along a cliff: lines where its tiles do not meet](images/terrain-seams.webp)
 
@@ -595,12 +600,12 @@ walked between the start locations, a group of twelve units timed through every 
 how fast each start location mines with 8, 16 and 24 workers.
 
 **File ▸ Import ▸ Terrain from Image…** turns a picture into terrain with the isometric
-brush, over the whole map or a rectangle. Walkability and Terrain from Image are plugins,
-on from the start; see [Plugins](#plugins).
+brush, over the whole map or a rectangle. Walkability and Terrain from Image are plugins
+that are on by default; see [Plugins](#plugins).
 
 **Tools ▸ Replace Terrain…** turns every tile of one terrain type (or one exact tile) into
 another, over the whole map or the area marked on the Cut / Copy / Paste layer. **Tools ▸
-Fill Terrain** lays the whole map anew. Both are one undo step.
+Fill Terrain** fills the whole map with the selected terrain. Both are one undo step.
 
 ### Symmetry
 
@@ -653,8 +658,8 @@ tile each way, the size the game decides walking and height at) do not match the
 split into walking, height and building, and lists the largest places as buttons. A button
 applies the mode, goes to the place and turns on **View ▸ Symmetry Differences**, which
 paints each such square red, or amber where only building differs, on both sides. Mineral
-fields, geysers and start locations are checked too: each wants one of its kind at every
-image of its spot, holding the same amount.
+fields, geysers and start locations are checked too: each should have one of the same
+kind, holding the same amount, at every mirror image of its position.
 
 ![The Symmetry Differences overlay marking the squares that differ on both sides of the axis](images/symmetry-differences.webp)
 
@@ -665,10 +670,10 @@ one side.
 
 ## Mod terrain
 
-A mod's tileset can hold ground and pictures the game never had. This section is about
-laying them, and applies only while a mod's data set is in use ([Data sets made from a
-mod](game-data.md#data-sets-made-from-a-mod) says how to add one); with the game's own
-data, nothing here is listed.
+A mod's tileset can hold ground and pictures the game never had. This section covers how
+to lay them. It applies only while a mod's data set is in use ([Data sets made from a
+mod](game-data.md#data-sets-made-from-a-mod) says how to add one): with the game's own
+data, none of these tiles are listed.
 
 What the tileset's files say about the added tiles decides which brush lays them:
 
@@ -687,7 +692,8 @@ learned ([Terrain a mod declares](mods.md#terrain-a-mod-declares)).
 A mod's tileset can hold flat ground the game never had: Cosmonarchy's Jungle has mud on
 high ground, a swamp, asphalt and more. The tileset's files give that ground no terrain
 type and nothing the isometric brush could join it with, so the Isometric tab does not
-list it. The Rect tab lists what it can stand behind, below the game's terrains:
+list it. Instead, the Rect tab lists the flat ground it can identify, below the game's
+terrains:
 
 - **The game's ground at another height.** Where a pair of tile groups has exactly the
   pictures of one of the game's terrains under other flags, it is listed under that
@@ -714,8 +720,8 @@ Most of what a mod adds is not flat ground but pictures: ruins, buildings, walls
 drawn over thousands of tile groups the way the game's doodads are. They are laid with the
 Tile brush:
 
-1. In the Tile tab's filter, choose *Added by* and the data set's name. The choice is
-   there when the tileset has more groups than the game's, and lists only those.
+1. In the Tile tab's filter, choose *Added by* and the data set's name. The choice appears
+   only when the tileset has more groups than the game's, and lists only the added ones.
 2. Switch to the [sheet](#the-sheet-and-blocks). The pictures appear whole. Drag over one
    to pick it as a block and click on the map to lay it, or drag on the map to run a wall
    or a floor along.
@@ -741,13 +747,14 @@ around it, Mud kept as it was and the other side repainted as the ground the cop
 to sit on. The isometric brush cannot use those pieces from the tileset's tables, because
 they have no terrain type.
 
-When a tileset holds a copy, the editor looks through it once, by itself, for such pieces:
-the Isometric tab says so in a quiet line while it does, and lists what it found under
-**Copied terrain**, named as the Rect tab names the copy. It finds them by their pictures
-(each keeps the original edge piece's picture where that piece shows the terrain), their
-flags (raised as the copy is) and the way the pieces are laid out in the tileset, never by
-where a particular mod put them. What it found is kept in the browser, so the next time a
-map on the same tileset files opens, the list is there at once.
+When a tileset holds a copy, the editor searches it once for such pieces, without being
+asked. A short line in the Isometric tab says so while it searches, and the tab then lists
+what it found under **Copied terrain**, named as the Rect tab names the copy. It finds
+them by their pictures (each keeps the original edge piece's picture where that piece
+shows the terrain), their flags (raised as the copy is) and the way the pieces are laid
+out in the tileset, never by where a particular mod put them. What it found is kept in the
+browser, so the next time a map on the same tileset files opens, the list is there at
+once.
 
 Painting a copied terrain works as the isometric brush does: the brush size, symmetry and
 pinned tiles apply, and a stroke is one step to undo. The terrain is laid by the tileset's
@@ -758,23 +765,23 @@ best. Where that ground is one of the tileset's terrains, the brush lays it unde
 stroke first, so a copy painted elsewhere gets its own ground and that ground's usual
 cliffs or edges around it. Where the pieces are drawn for ground the tileset has no
 terrain type for, the stroke lays only where that ground already is, and the status line
-says how many diamonds it left.
+says how many diamonds it skipped.
 
 The editor keeps where copied terrain was painted as a small file inside the map
 (`scmjs\copies.bin`), saved with it, moved by Resize, undone with the stroke and shared on
 a shared map; the game never reads it. When another isometric stroke cuts into a patch,
 the patch is laid again in the same step: the part the ground still holds stays with its
 edges, and what the other stroke took is given to that stroke's ground. A few seams can
-show where the patch was cut, and a small patch close to the cut can be given up entirely;
-the status line says how many diamonds were given up and how many seams there are. A tile
+show where the patch was cut, and a small patch close to the cut may be dropped entirely.
+The status line says how many diamonds were dropped and how many seams there are. A tile
 laid by hand over a patch is left where it is.
 
 A terrain is listed only when its pieces walk and build as the original terrain does at
 the copy's height. One whose tileset lacks some of the edge's shapes is listed after the
-complete ones, marked **incomplete**, with a hover that says how many shapes are missing;
-the brush lays the tile that joins best in those places, and the status line counts those
-cells. Cliffs are not offered this way: their faces carry heights of their own that a copy
-does not raise the same way.
+complete ones, marked **incomplete**, with a tooltip that says how many shapes are
+missing. In those places the brush lays the tile that joins best, and the status line
+counts those cells. Cliffs are not offered this way: their faces carry heights of their
+own that a copy does not raise the same way.
 
 ### Terrain from other tilesets
 
@@ -791,16 +798,17 @@ The first time, the list is a button, **Find terrain from other tilesets**. It l
 through the game's other seven tilesets for terrains whose every tile has a copy here.
 
 - **It runs in the background**, so you can keep editing: about ten seconds for a mod's
-  Badlands of 40,000 tiles, with a progress bar and a **Stop** button. A search you
-  stopped carries on from where it was.
+  Badlands of 40,000 tiles, with a progress bar and a **Stop** button. A stopped search
+  resumes where it left off.
 - **What it finds is kept in the browser.** The next time a map on the same tileset files
   opens, the list is there at once.
 - **Copies are found by their pictures.** A mod's copies are rarely exact, since they were
   redrawn into the tileset's own colours, so a tile counts as a copy when it looks the
-  same up close. Where one tile of an otherwise whole terrain has no copy, the nearest
-  picture stands in for it, and the terrain's hover says how many do.
+  same up close. Where one tile of an otherwise complete terrain has no copy, the
+  closest-looking tile stands in for it, and the terrain's tooltip says how many tiles
+  were substituted.
 - **A mod's terrain file skips the search.** The terrains it gives are listed straight
-  away, and their hover says the mod's file named the tiles.
+  away, and their tooltip says the mod's file named the tiles.
 
 Painting works as the isometric brush does: the brush size, symmetry and pinned tiles
 apply, and a stroke is one step to undo.
@@ -828,9 +836,9 @@ Two things it does not do:
   that walks the same. View ▸ Walkability and the Elevation and Buildability overlays show
   what was laid.
 - **Join the two grounds where no border is known.** Without a [drawn
-  border](#drawn-borders) for a pair of grounds, the two simply touch. The status line
-  after a stroke counts the seams; the Heal brush softens them, and the pieces view lists
-  the transition pieces the mod's own maps use there.
+  border](#drawn-borders) for a pair of grounds, the two meet with no transition. The
+  status line after a stroke counts the seams; the Heal brush softens them, and the pieces
+  view lists the transition pieces the mod's own maps use there.
 
 #### Drawn borders
 
@@ -841,17 +849,16 @@ the tileset's own, instead of the other tileset's edge to its base ground.
 
 ![The same stroke of Installation floor with a plain edge and with drawn borders](images/mod-borders.webp)
 
-The switch is under the list's heading. It is on to begin with wherever a border is known,
-and the editor remembers how you left it. The hover on each terrain says which grounds it
-has borders against.
+The switch is under the list's heading. It is on by default wherever a border is known,
+and the editor remembers how you left it. The tooltip on each terrain says which grounds
+it has borders against.
 
 The editor learns the borders from the mod's maps, in this order:
 
 1. **Find terrain from other tilesets**, so the editor knows which tiles are copies. The
    more of the other tilesets it knows, the better it tells a copy from a drawn piece.
 2. **Learn from Maps…** in the Tile tab's pieces view. It reads the borders as it reads
-   the pieces, the map in front included, and says how many it found for each pair of
-   grounds.
+   the pieces, the open map included, and says how many it found for each pair of grounds.
 
 A mod's terrain file or a plugin can carry the borders instead, and then nothing has to be
 learned.
@@ -906,10 +913,10 @@ A placed doodad stays whole (its tiles, its record and any canopy or door overla
 removing one restores the ground underneath. When you want the tiles without the doodad,
 such as a ramp to touch up piece by piece or a cliff edge to paint into, right-click it
 and choose *Convert Doodad to Terrain* (the Properties panel has the same button). The
-tiles stay, the doodad goes, and an overlay stays on as an ordinary sprite. From then on
-the Terrain layer treats the cells as ground. *Place as terrain* in the palette does the
-same at placement, for ramps and cliff pieces you mean to work over by hand. With *Pin
-terrain doodads* ticked, as it is to begin with, the tiles laid that way are
+tiles stay, the doodad is removed, and any overlay it had remains as an ordinary sprite.
+From then on the Terrain layer treats the cells as ground. *Place as terrain* in the
+palette does the same at placement, for ramps and cliff pieces you mean to work over by
+hand. With *Pin terrain doodads* ticked, as it is by default, the tiles laid that way are
 [pinned](#pin), so a later stroke of the isometric brush beside them does not take them
 apart.
 
@@ -934,12 +941,12 @@ finds a neighbour, and repeats the tiles that join each other best.
   arrows when the drag begins. Dragging the other way along a line stretches back from
   where you pressed. A doodad with no such line says so in the status bar. Holding Shift
   while dragging offers all four lines whatever the doodad: the two diagonals (two tiles
-  across for each one down or up), straight across and straight down. Expect walls laid
-  across the slope and rail ends in the road that way; it is there for the pieces you mean
-  to rework by hand.
-- **The ground check covers the whole stretch.** Every added tile wants the ground the
-  tile it repeats wanted, so a ramp stretches along a straight cliff and turns red where
-  the cliff bends or ends. *Place anywhere* drops the check as it does for any doodad.
+  across for each one down or up), straight across and straight down. Expect walls across
+  the slope and rail ends in the road when you do: Shift is meant for pieces you plan to
+  rework by hand.
+- **The ground check covers the whole stretch.** Every added tile needs the same ground as
+  the tile it repeats, so a ramp stretches along a straight cliff and turns red where the
+  cliff bends or ends. *Place anywhere* drops the check as it does for any doodad.
 - **It is placed as terrain.** A map's doodad list can only name a doodad as the game
   ships it, so a stretched one goes down as tiles, the same as *Place as terrain*. It
   cannot be selected or moved afterwards. Undo takes the whole stretch back in one step. A
@@ -952,15 +959,16 @@ finds a neighbour, and repeats the tiles that join each other best.
   status bar counts the seams and **View ▸ Seam Overlay** marks them; the Heal, Tile and
   Blend brushes are there to touch them up.
 - **Some ramps do not stretch.** A ramp built into a wall, such as the Badlands Structure
-  ramp, is two tiles wide with a side wall in each. It has no middle, and stretched it is
-  a row of half ramps with wedges of wall between them. The drag does nothing for such a
-  ramp and the status bar says why. Shift stretches it anyway.
-- **It walks as the doodad does.** In most tilesets the tile of a cliff ramp that repeats
-  best carries the tip of a wall, a rock of two or three small squares, and laid again at
-  every step it would stand in the way. Where that happens the added tiles are another of
-  the doodad's own that a unit walks everywhere the first is walked, so the slope of a
-  stretched cliff ramp is clear in every tileset. When a stretch forced with Shift leaves
-  spots a unit cannot walk, the status bar counts them, and View ▸ Walkability shows them.
+  ramp, is two tiles wide with a side wall in each. It has no middle, so stretching it
+  gives a row of half ramps with wedges of wall between them. The drag does nothing for
+  such a ramp and the status bar says why. Shift stretches it anyway.
+- **It walks as the doodad does.** In most tilesets, the cliff-ramp tile that repeats best
+  carries the tip of a wall, a rock two or three small squares across, which would block
+  the slope if it were repeated at every step. In that case the editor repeats another of
+  the doodad's own tiles instead, one that is walkable everywhere the first is, so the
+  slope of a stretched cliff ramp is clear in every tileset. When a stretch forced with
+  Shift leaves spots a unit cannot walk, the status bar counts them, and View ▸
+  Walkability shows them.
 
 ## Units
 
@@ -994,7 +1002,7 @@ dropping the units that do not fit:
 - buildable tiles under a building's whole placement box;
 - walkable ground under a unit.
 
-The unit in the way gets outlined. Untick the checks to stack units on purpose, and expect
+The unit in the way is outlined. Untick the checks to stack units on purpose, and expect
 the game to keep only the first.
 
 ![Unit Properties](images/unit-properties.webp)
@@ -1012,8 +1020,8 @@ does, and so is a building placed where a free add-on of its owner stands. Nydus
 are linked in pairs as they are placed: each one to its owner's last canal without an
 exit. A Refinery, Extractor or Assimilator starts with 5000 gas, as a geyser does; without
 an amount in its record it would have none in the game. Mineral fields and geysers are
-always placed for Player 12, whatever owner the palette has, as StarEdit places them: a
-melee game keeps no one else's.
+always placed for Player 12, whatever owner the palette has, as StarEdit places them,
+because a melee game removes resources that belong to any other player.
 
 **Tools ▸ Auto-place Start Locations…** puts one start location per player on a ring or in
 the corners, each moved to the nearest ground the placement checks accept, and selects
@@ -1031,7 +1039,7 @@ into a unit when the map loads, which is how StarEdit does Installation doors an
 
 The palette has a tab for each. Pure Sprites lists all 517 entries grouped as Units,
 Effects and Doodads, the last named after the graphics file since the game has no names
-for them. Placement is free: click anywhere, no rules to refuse a spot. The *Disabled*
+for them. Placement is free: click anywhere, and no rule refuses a spot. The *Disabled*
 tick is the sprite flag that starts a door or trap closed or switched off. Sprite
 Properties also shows the 0x4000 bit StarEdit writes on some doodad overlays; the game
 does not read it, and a sprite faces the way its own animation sets.
@@ -1049,7 +1057,7 @@ Locations are the rectangles that triggers refer to, as in "bring a unit to *Bea
 
 Drag on empty ground to create one, drag the eight handles to resize, drag inside to move,
 and use the arrow keys to nudge the selected ones (with nothing selected they scroll the
-view). *Snap* is off, 8 or 16 pixels, one tile, or 64 pixels; a move snaps the box's
+view). *Snap* can be off, 8 or 16 pixels, one tile, or 64 pixels; a move snaps the box's
 corner rather than the pointer, so a box picked up off the grid lands on it. The palette
 lists every location in use, and Scenario ▸ Locations… is the same list as a sortable
 table.
@@ -1058,7 +1066,8 @@ table.
 
 Double-click one for its name and exact bounds, and for the elevation ticks: a location
 applies only on the ticked elevations, which is how you keep a trigger from firing on the
-cliff above it. An amber stripe on a location's row marks one that excludes something.
+cliff above it. An amber stripe on a location's row marks one that leaves out at least one
+elevation.
 
 A location can be stored inverted, its right edge left of its left edge or its bottom
 above its top; some maps do this on purpose, and the bounds in Location Properties can set
@@ -1077,27 +1086,27 @@ exactly the map. It is pinned at the top of the list with a lock, never drawn, n
 picked by a click, and cannot be moved, renamed or deleted. If a map's Anywhere has gone
 missing or no longer matches the map, the editor offers to put it back.
 
-A map built with euddraft (eudplib's build) has no readable locations in the file.
-euddraft stores its loader in the location table, scrambled, and the game puts the real
-locations back when the map starts. If drawn, those slots would cover the whole map, so
-the editor hides locations when it opens such a map and says so in a notice. Its *Show*
+A map built with euddraft (the build tool for eudplib) has no readable locations in the
+file. euddraft stores its loader in the location table, scrambled, and the game puts the
+real locations back when the map starts. If drawn, those slots would cover the whole map,
+so the editor hides locations when it opens such a map and says so in a notice. Its *Show*
 button or the Locations eye brings them back. The next map with real locations shows them
 again, unless you have turned them on or off yourself in between.
 
 ## Fog of war
 
 The fog of war decides which tiles a player starts the game unable to see. Every player
-has their own. A new map starts every tile fogged for every player, and that is what the
-editor draws until the first stroke. Only Use Map Settings games read the fog a map sets:
-a melee game starts every player fully fogged whatever the map says.
+has their own. On a new map every tile is fogged for every player, and the editor draws it
+that way until the first stroke. Only Use Map Settings games read the fog a map sets: a
+melee game starts every player fully fogged whatever the map says.
 
 ![The Fog of War layer at 50% zoom, clearing an area for Player 1](images/fog.webp)
 
-Select any of the eight players at the top of the palette and every stroke and fill edits
-all of them at once; *View* picks whose fog the map and minimap show. *Fog* and *Clear*
-are the brush modes, Shift-drag paints the opposite, and Alt+click picks up which players
-have fog on a tile. Fog All, Clear All, Invert and Copy Fog act on the whole map for the
-selected players.
+Select any of the eight players at the top of the palette, and every stroke and fill edits
+all the selected players at once; *View* picks whose fog the map and minimap show. *Fog*
+and *Clear* are the brush modes, Shift-drag paints the opposite, and Alt+click picks up
+which players have fog on a tile. Fog All, Clear All, Invert and Copy Fog act on the whole
+map for the selected players.
 
 Fogged tiles darken over everything, units and locations included, in the tint the game
 itself uses for that tileset.
@@ -1115,7 +1124,7 @@ base can be copied from either side.
 sprites, locations, fog. Terrain carries the ground under the doodads too, so a paste
 without doodads shows plain ground rather than half a tree. Doodads are pasted with their
 overlays, units get fresh ids with add-on and Nydus links kept when both ends came along,
-and locations take free slots, which is the one thing a paste can run out of.
+and locations take free slots. Location slots are the only thing a paste can run out of.
 
 Ctrl+V arms the pointer with a ghost of the clip. A click stamps it and stays armed for
 the next; Esc or right-click stops. *Merge* adds to what is there; *Replace* clears the
@@ -1149,8 +1158,8 @@ anyone who plays them as Use Map Settings.)
 Several editors work on the same list of triggers, and you can switch between them freely:
 
 - **The Trigger Editor** (Ctrl+T): StarEdit's form.
-- **The Text Trigger Editor**: the triggers as text in SCMDraft 2's syntax. It is a
-  plugin, installed but off.
+- **The Text Trigger Editor**: the triggers as text in SCMDraft 2's syntax. It is a plugin
+  that comes installed but turned off.
 - **TrigScript**: triggers written as code. See [TrigScript](#trigscript).
 - **Magenta** (Plugins ▸ Browse Plugins…): every trigger as a sentence, with a catalogue
   of StarCraft: Remastered EUD conditions and actions.
@@ -1171,10 +1180,10 @@ actions.
 
 ![The Trigger Editor on Big Game Hunters' three melee triggers](images/trigger-editor.webp)
 
-The Players tab offers the owners the game hands triggers to: Players 1–8, All Players and
-the four forces. A trigger ticked only for other groups never runs, so those groups
-(Player 9–12, Current Player, Foes, Allies and the rest, which are arguments rather than
-owners) only show when a trigger already has one ticked, so that it can be cleared.
+The Players tab offers the players and groups the game runs triggers for: Players 1–8, All
+Players and the four forces. A trigger ticked only for other groups never runs, so those
+groups (Player 9–12, Current Player, Foes, Allies and the rest, which are arguments rather
+than owners) appear only when a trigger already has one ticked, so that you can clear it.
 
 Every condition and action the game has is there, except that *Mission Briefing* is
 offered only in briefings, since in a trigger it is never true. Each argument gets a
@@ -1199,9 +1208,9 @@ does not parse.
 
 ![The Text Trigger Editor](images/text-triggers.webp)
 
-It is the [TrigEdit](https://github.com/scm-js/plugin-trigedit) plugin, installed but
-starting *off*: tick it on in Plugins ▸ Manage Plugins…, and Triggers ▸ Text Trigger
-Editor… and its Ctrl+Shift+T appear.
+It is the [TrigEdit](https://github.com/scm-js/plugin-trigedit) plugin, installed but off
+by default. Turn it on in Plugins ▸ Manage Plugins…, and Triggers ▸ Text Trigger Editor…
+appears, with its shortcut Ctrl+Shift+T.
 
 A leading `;` disables a line, and a `Flags:` block carries the trigger flags SCMDraft has
 no syntax for. The *Briefing* switch at the top edits the mission briefing in the same
@@ -1229,9 +1238,9 @@ argument lists the slots by what they set and opens this editor on one.
 An EUD trigger uses a player or unit value outside the game's tables to reach other parts
 of the game's memory ([EUD](triggers.md#eud) in the trigger reference has the details).
 For this, the player pick next to a Deaths condition or Set Deaths action has an *EPD*
-box: type a memory address and it becomes the player value that reaches it through the
-deaths table, and a raw value shows which address it reaches. Check Map points out the raw
-values so they are not mistaken for errors.
+box. Type a memory address there and the editor works out the player value that reaches it
+through the deaths table; for a raw value already set, the box shows the address it
+reaches. Check Map points out the raw values so they are not mistaken for errors.
 
 For named reads and writes of the game (a unit's hit points, a player's minerals), use a
 [TrigScript program](trigscript.md#programs) or Magenta. Both make maps that play on
@@ -1252,8 +1261,8 @@ text](cli.md#triggers-and-strings-as-text)).
 
 ![The TrigScript editor on a wave-defence script: the files on the left and the code checked as you type](images/trigscript.webp)
 
-TrigScript writes triggers as code: TypeScript files kept inside the map. It is a plugin,
-on from the start, and Triggers ▸ TrigScript… opens it once a map is open. Each
+TrigScript writes triggers as code: TypeScript files kept inside the map. It is a plugin
+that is on by default, and Triggers ▸ TrigScript… opens it once a map is open. Each
 `trigger()` call the script makes becomes an ordinary trigger, the same kind the Trigger
 Editor shows, and plays on any version of the game. Code inside `program(() => { … })`
 runs in the game itself, with variables, arrays, functions and loops, and **a map with a
@@ -1286,20 +1295,20 @@ takes the whole of it back, and Ctrl+Y puts it on again.
 
 ![Map Properties](images/map-properties.webp)
 
-**Map Properties** (Alt+Enter) is the name and description the lobby shows, the tileset,
-the size and the revision, with buttons to the rest.
+**Map Properties** (Alt+Enter) sets the name and description the lobby shows, the tileset,
+the size and the revision, and has buttons that open the other settings dialogs.
 
-Changing the tileset lays the terrain again with a terrain you pick — tile numbers mean
-something else in every tileset — and drops the doodads, while units, sprites, locations,
-fog and triggers stay. You can also keep the tile numbers, to see what they draw in the
-new tileset. **Resize / Crop Map…** grows or trims the map about a corner or the centre.
-Each is one undo step: Ctrl+Z puts back the old size or tileset, with the terrain, doodads
-and units the change removed. (On a shared map, both clear everyone's undo history
-instead.)
+Changing the tileset refills the terrain with a terrain you pick, because tile numbers
+mean something different in every tileset. It also removes the doodads; units, sprites,
+locations, fog and triggers stay. You can also keep the tile numbers, to see what they
+draw in the new tileset. **Resize / Crop Map…** grows or trims the map about a corner or
+the centre. Each is one undo step: Ctrl+Z puts back the old size or tileset, with the
+terrain, doodads and units the change removed. (On a shared map, both clear everyone's
+undo history instead.)
 
 ![Player Settings](images/player-settings.webp)
 
-**Player Settings** is each slot's controller (Human, Computer, Rescuable, Neutral…),
+**Player Settings** sets each slot's controller (Human, Computer, Rescuable, Neutral…),
 race, colour and force. Under a mod's data set the race list also has the races the mod
 adds, when they are named ([Races a data set
 adds](game-data.md#a-map-remembers-its-data-set)); a race the map holds that nothing names
@@ -1315,8 +1324,8 @@ random, or the player's own choice; the map repaints as you change them. What th
 shows depends on the map's revision:
 
 - **Brood War and Remastered 1.21+**: the game reads the palette colours. Only the first
-  twelve work as a palette colour: for the rest StarCraft 1.16.1 shows a wrong colour and
-  Remastered the player's usual one, and Tools ▸ Check Map says so.
+  twelve work this way. For the others, StarCraft 1.16.1 shows a wrong colour and
+  Remastered shows the player's usual one; Tools ▸ Check Map warns about this.
 - **StarCraft 1.00, Hybrid and Remastered without Brood War**: StarCraft 1.16.1 shows
   every player in their slot's usual colour, whatever the map says. Remastered takes the
   colours from its own colour table, which the editor writes whenever a colour is not the
@@ -1324,7 +1333,7 @@ shows depends on the map's revision:
 
 In Remastered, a custom RGB gives the player any colour, including the ten past the first
 twelve. Random and the player's own choice both show as Random in the lobby; with the
-player's own choice, it is a list the player can change. A player left on Random gets a
+player's own choice, the player can change it from a list. A player left on Random gets a
 different colour each game.
 
 ![Player Colors](images/player-colors.webp)
@@ -1357,8 +1366,8 @@ as the mod's own lists name them where it has them (`arr\upgrades.txt` and
 
 Every piece of text a map carries (its name, the force names, location names, every
 trigger message) is a numbered string, and the **String Editor** lists them all with where
-each is used. Edits keep their number, so triggers and locations keep pointing where they
-did; *Delete unused* clears out what nothing refers to.
+each is used. An edited string keeps its number, so triggers and locations still point to
+it. *Delete unused* clears every string that nothing refers to.
 
 The row of buttons inserts the game's colour codes, each drawn in the colour it produces,
 and the preview under the box shows the string the way the game draws it. The same codes
@@ -1394,14 +1403,14 @@ UTF-8 always shows as written. A character the chosen encoding cannot hold is sa
 
 ### Sounds and switches
 
-The **Sound Editor** lists the map's sounds with the `.wav` files in the archive: import,
-play, remove, and adopt files the archive carries but the list does not. Import takes any
-file the browser can decode (MP3, FLAC, AAC, Ogg, WAV in any encoding) and writes it as a
-WAV in the format picked next to the button. The default, 22050 Hz 16-bit mono, is what
-the game's own sounds are; the smaller presets are for maps near the size limit. A *Play
-WAV* action then names the file. Some maps made for Remastered carry Ogg sounds instead;
-Remastered plays them in a map of any revision, while StarCraft 1.16.1 stays silent, and
-Check Map points them out.
+The **Sound Editor** lists the map's sounds with the `.wav` files in the archive. You can
+import, play and remove sounds, and add files that are in the archive but not in the list.
+Import takes any file the browser can decode (MP3, FLAC, AAC, Ogg, WAV in any encoding)
+and writes it as a WAV in the format picked next to the button. The default, 22050 Hz
+16-bit mono, matches the game's own sounds; the smaller presets are for maps near the size
+limit. A *Play WAV* action then names the file. Some maps made for Remastered carry Ogg
+sounds instead; Remastered plays them in a map of any revision, while StarCraft 1.16.1
+stays silent, and Check Map points them out.
 
 A trigger can also play one of the game's own sounds, a unit's voice or an interface
 click, without the file being in the map. In the Trigger Editor, **Browse…** beside a WAV
@@ -1463,9 +1472,9 @@ each is played.
   trigger, and a briefing that does not start with it; AI scripts a trigger owned only by
   people, rescuable or neutral slots cannot run; Play WAV actions with no file in the map,
   and Ogg sounds, which only Remastered plays; switches tested for Set but never set.
-- **Terrain:** tiles with bit 15 set, which the game files as a creep flag, though in play
-  such a tile shows no creep and takes no Zerg building; tiles from groups the tileset
-  does not have; tiles only Remastered's tilesets have; tiles from terrain neither
+- **Terrain:** tiles with bit 15 set, which the game treats as a creep flag, though in
+  play such a tile shows no creep and takes no Zerg building; tiles from groups the
+  tileset does not have; tiles only Remastered's tilesets have; tiles from terrain neither
   StarCraft 1.16.1 nor Remastered has, which means the map was made for a mod (not listed
   while that mod's data set is in use); a missing or outdated isometric record.
 
@@ -1503,16 +1512,16 @@ whatever the choice. **Tools ▸ Test Map Settings…** opens that Preferences p
   and open the map under Single Player ▸ Custom Game.
 - **Firefox and Safari** download the map; move it into the game's Maps folder.
 
-The folder, and in the desktop app whether the game starts, are under StarCraft on Edit ▸
-Preferences ▸ Testing. The first test in a browser with no folder yet opens a dialog to
-pick one.
+The folder, and in the desktop app whether the game starts, are set under StarCraft on
+Edit ▸ Preferences ▸ Testing. The first test in a browser with no folder yet opens a
+dialog to pick one.
 
 **The browser.** In the editor at scmjs.dev, **Tools ▸ Test in Browser** opens the map on
 the site's play page, scmjs.dev/play, which runs the game in a browser tab. The map goes
 straight from the editor's tab to that one, and testing again sends the new version to the
 same tab. The game runs from your own StarCraft files: the first time, the play page asks
-for the folder StarCraft is installed in. Blizzard's map editor download is not enough for
-it.
+for the folder StarCraft is installed in. Blizzard's map editor download is not enough to
+play.
 
 How the map is played is set under *This browser* on **Edit ▸ Preferences ▸ Testing**:
 
@@ -1550,14 +1559,14 @@ triggers do while you play:
 Run the command again to rebuild the map and start over in the same panel.
 
 > **Note.** Testing and debugging in the browser come with the scm-sim plugin and appear
-> only in the editor at scmjs.dev, not in the desktop app or an editor hosted elsewhere.
-> There, Test Map goes to StarCraft and Preferences ▸ Testing has no choice to make.
+> only in the editor at scmjs.dev, not in the desktop app or an editor hosted elsewhere. In
+> those, Test Map always goes to StarCraft and Preferences ▸ Testing offers no choice.
 
 **A map for a mod.** While a mod's data set is in use (see [Data sets made from a
 mod](game-data.md#data-sets-made-from-a-mod)), the map Test Map builds carries it, so the
-play page knows which mod the map was made for. StarCraft, started on its own, plays the
-game's own data rather than the mod's, and the dialog says so; so does a target that
-cannot take the data set.
+play page knows which mod the map was made for. StarCraft started on its own plays with
+the game's own data rather than the mod's, and the dialog warns you. It also warns when
+the chosen target cannot use the data set.
 
 From a terminal, `scmjs map trace` runs a map's triggers in the game and lists which
 fired, and `scmjs map test` plays scenarios you write and checks how each ended ([Triggers
@@ -1572,8 +1581,8 @@ Ctrl+S writes the map back where it came from.
 - **Firefox and Safari** give the editor a file's contents but no way to write it back, so
   every save is a download, and the notice at the bottom right says so.
 
-Save As (Ctrl+Shift+S) and Save Copy As… open the Save dialog; a copy is written without
-the open map changing its name or file.
+Save As (Ctrl+Shift+S) and Save Copy As… open the Save dialog. Save Copy As… writes a copy
+and leaves the open map's name and file as they were.
 
 ![The Save dialog](images/save.webp)
 
@@ -1603,10 +1612,10 @@ away underneath and can be left alone:
 - **Sections** (folded): every section the file will hold, with its size and whether it
   changed, was left out or was merged.
 
-If Check Map finds problems, the dialog says how many and gives the first in full, beside
-a button that opens Check Map for the rest; the map saves either way. A new map has one
-warning: it has no start locations yet. The options confirmed here are what Ctrl+S reuses
-for that map from then on.
+If Check Map finds problems, the dialog says how many and shows the first in full, beside
+a button that opens Check Map for the rest. The problems do not stop the save. A new map
+has one warning: it has no start locations yet. The options confirmed here are what Ctrl+S
+reuses for that map from then on.
 
 **The file a save replaces** is kept, so a bad save can be undone:
 
@@ -1614,10 +1623,10 @@ for that map from then on.
   `Lagoon.scx.bak`, replacing an older `.bak`). If the `.bak` cannot be written (a
   read-only folder, say), the save still goes through, a notice says why, and the old file
   goes to Previous Versions instead.
-- **Chrome and Edge** cannot put a file beside another, so the version replaced is kept in
-  the browser's storage, the last three of each file name. **File ▸ Previous Versions…**
-  lists them: **Open** puts one in its own tab with "(previous)" added to its name, and
-  **Save As** writes it out as it was.
+- **Chrome and Edge** cannot create a file beside the one they save, so the replaced
+  version is kept in the browser's storage: the last three for each file name. **File ▸
+  Previous Versions…** lists them: **Open** puts one in its own tab with "(previous)"
+  added to its name, and **Save As** writes it out as it was.
 - **Firefox and Safari** download every save and replace nothing, so there is nothing to
   keep.
 
@@ -1637,7 +1646,7 @@ writes. See [Keeping maps on scmjs.dev](#keeping-maps-on-scmjsdev).
 
 ### Comparing two maps
 
-**Tools ▸ Compare Maps…** holds the open map against another one and marks on the map
+**Tools ▸ Compare Maps…** compares the open map with another one and marks on the map
 where they differ: what changed since the last version, what a co-author did to their
 copy, or what you have changed since a moment ago.
 
@@ -1645,13 +1654,13 @@ Choose what to compare with:
 
 - **Another open map.** Open the other version in a tab of its own (File ▸ Open…, or File
   ▸ Previous Versions… for a version a save replaced) and pick it from the list. The other
-  map is taken as the older of the two, so a unit this map has and the other has not is
-  said as *added*.
+  map is taken as the older of the two, so a unit this map has and the other does not is
+  listed as *added*.
 - **This map as it is now.** The editor keeps a copy of the map as it stands, and from
   then on shows everything you change. The copy lasts until you choose something else or
   close the map.
 
-The dialog then says what differs, with a button for each place that goes there:
+The dialog then says what differs, with a button for each place that takes you there:
 
 - **The ground:** how many tiles differ, joined into places where they touch, the largest
   first.
@@ -1662,7 +1671,7 @@ The dialog then says what differs, with a button for each place that goes there:
 
 **View ▸ Differences** draws the same on the map and follows your edits as you make them.
 It can be turned on once the map has something to compare with. Ground that differs is
-magenta. What this map has and the other has not is green, what only the other has is red
+magenta. What this map has and the other does not is green, what only the other has is red
 and dashed where it was, and what moved or changed is yellow, with a line from where a
 moved unit stood.
 
@@ -1671,11 +1680,12 @@ tabs brings it back. Comparing changes nothing in either map.
 
 Two maps of different sizes are compared from the top left corner, and the tiles only one
 of them has are not counted as differences. Two maps of different tilesets have their
-units and locations compared but not their ground, since a tile number means another
-picture in each. A doodad shows as the ground it changes. Sprites, fog, triggers, strings,
-players and the other settings are not compared here: `scmjs map diff` lists the triggers,
-strings, players and forces from a terminal, and its `--picture` draws the same marks as a
-picture for a review. [Maps in git](cli.md#maps-in-git) covers keeping maps in git.
+units and locations compared but not their ground, since a tile number means a different
+picture in each. A doodad shows up as the ground it changes. Sprites, fog, triggers,
+strings, players and the other settings are not compared here: `scmjs map diff` lists the
+triggers, strings, players and forces from a terminal, and its `--picture` draws the same
+marks as a picture for a review. [Maps in git](cli.md#maps-in-git) covers keeping maps in
+git.
 
 ### Recovery copies
 
@@ -1701,11 +1711,10 @@ the copies off or changes how often they are made.
 
 ![The Export Image dialog](images/export-image.webp)
 
-File ▸ Export ▸ Image (.png)… renders the whole map to a PNG, with one setting that
-decides what the picture is: at 32 pixels per tile it is the full game art, at 8 or 16 the
-same smaller, at 4 and 2 the average tile colours with units as minimap dots, and at 1
-pixel per tile it is the game's minimap. Units, locations, fog and the grid are each a
-tick.
+File ▸ Export ▸ Image (.png)… renders the whole map to a PNG. The scale decides what the
+picture shows: at 32 pixels per tile it is the full game art, at 8 or 16 the same art
+smaller, at 4 and 2 the average tile colours with units as minimap dots, and at 1 pixel
+per tile the game's minimap. Units, locations, fog and the grid each have a check box.
 
 To show how a map was made rather than how it ended up, the Timelapse plugin (Plugins ▸
 Browse Plugins…) records the map one change at a time and exports the recording as a GIF
@@ -1723,14 +1732,14 @@ can scrub or play. Map makers use it to see which paths and chokes players use, 
 when they expand, and whether one start location plays differently from another.
 
 Replays come with the [Aftermath](https://github.com/scm-js/plugin-aftermath) plugin,
-which is installed and on from the start. To open one:
+which is installed and on by default. To open one:
 
 - **File ▸ Open Replay…** picks one or more replays;
 - **File ▸ Open…** takes a replay as well as a map;
 - dropping replays anywhere on the editor opens them.
 
 Replays from every version of the game are read. **View ▸ Aftermath** opens Aftermath's
-panel with no replay in front, to drop replays on.
+panel even when no replay is open, so you can drop replays on it.
 
 ### A replay's tab
 
@@ -1751,15 +1760,15 @@ ordinary copy of the map in a new tab, which asks where to save the first time y
 it.
 
 Switching tabs switches replays, each keeping its own place on the timeline, and closing
-the tab closes the replay. In the editor at scmjs.dev, *Replays* in the menu bar is lit
-while a replay's tab is in front.
+the tab closes the replay. In the editor at scmjs.dev, *Replays* in the menu bar is
+highlighted while a replay's tab is active.
 
 ### The timeline and the panel
 
-While a replay's tab is in front, a timeline runs under the map: Play and Pause, the time
+While a replay's tab is active, a timeline runs under the map: Play and Pause, the time
 and the speed, a graph of the game, and marks for the fights, the chat and players
-leaving. Space plays and pauses, ← and → go ten seconds back or on (a minute with Shift),
-and Home and End go to the start and the end.
+leaving. Space plays and pauses, ← and → go ten seconds back or forward (a minute with
+Shift), and Home and End go to the start and the end.
 
 The column on the right has the game's details, the players, and tabs for the build order,
 the chat and the rest. On the map, each player's buildings and orders are drawn in their
@@ -1778,7 +1787,7 @@ whichever is shown.
 
 ![The same moment on the Replay: the game's own picture of the fight, with the Map and Replay switch in the top-left corner and the Vision menu under it in the timeline](images/replay-view.webp)
 
-While the Replay is shown, the editor keeps what still makes sense there:
+While the Replay is shown, the editor keeps the tools that still make sense there:
 
 - zoom works on it: View ▸ Zoom In and Zoom Out, Zoom to Fit, and the toolbar's
   magnifiers;
@@ -1809,9 +1818,9 @@ was money to spend, and when workers stopped.
 
 ![The Replay Analysis window on its Economy tab: each player's income a minute, what they left unspent and how long they were supply blocked, over a chart of income through the game](images/replay-analysis.webp)
 
-Open several replays of one map and **Map stats** takes them together: how each start
-location did, which bases were taken and when, where the fights happened, and the ground
-no unit ever entered.
+Open several replays of one map and **Map stats** combines them: how each start location
+did, which bases were taken and when, where the fights happened, and the ground no unit
+ever entered.
 
 ![Map stats over six games of Crescent Moon, the whole map in view: a heat map of where units were lost along the paths between the bases, circles where fights happened with how many, and each start and base marked with how often it won or was taken](images/replay-map-stats.webp)
 
@@ -1820,8 +1829,8 @@ no unit ever entered.
 In the editor at scmjs.dev, **Play From Here** on the replay's timeline opens the replay
 on the play page at the moment shown, seen as the player picked in the **Vision** menu.
 The game stops there. Take one of the players and play on alone, against a community bot,
-or with others who join by an invite. Going back to an earlier moment watches the replay
-again.
+or with others who join by an invite. Going back to an earlier moment returns to watching
+the replay.
 
 Once you have taken a player, **Save Replay** in the Game Menu saves the whole game as one
 replay: the original up to your moment, and what you played after it. **Try Again From
@@ -1834,10 +1843,10 @@ on the other side, and the end of the game offers it too.
 or the time under the playhead, and for a time, whether whoever opens the link **Watches**
 or **Plays as** one of the replay's players. **Copy link** copies it.
 
-A link needs the replay on your scmjs.dev account. The first time you share a replay the
-button reads **Keep and copy link** and keeps it there; a replay the account already has
-is not sent again. Signed out, the button asks you to sign in first and the link is ready
-when you have. Anyone with the link can open it.
+A link needs the replay on your scmjs.dev account. The first time you share a replay, the
+button reads **Keep and copy link** and saves the replay to your account; a replay the
+account already has is not uploaded again. If you are signed out, the button asks you to
+sign in first, and the link is ready once you have. Anyone with the link can open it.
 
 A link with a time opens the replay at that moment, paused. A link that says to play opens
 the play page instead, on a card that names the moment and the player: **Play from here**
@@ -1864,12 +1873,12 @@ guide](mods.md#on-the-play-page)):
   replay;
 - Play From Here opens the play page with the mod.
 
-When the browser has not got the mod, or keeps another version of it, the Replay view and
+When the browser does not have the mod, or has another version of it, the Replay view and
 the analysis say so, with the mod's hash and its makers' link, and play nothing.
 
 The replay's map itself is drawn from the editor's data set, like any map. When that data
-set has not got the mod's terrain, those tiles are hatched and the editor says so, with a
-button to draw from the mod's folder ([Terrain the data set has not
+set does not have the mod's terrain, those tiles are hatched and the editor says so, with
+a button to draw from the mod's folder ([Terrain the data set has not
 got](game-data.md#terrain-the-data-set-has-not-got)).
 
 Names and costs come from the data set the editor draws with. Add the mod as a data set
@@ -1878,13 +1887,14 @@ mod](game-data.md#data-sets-made-from-a-mod)), or press **Attach the Mod's Folde
 Aftermath's panel, and units, upgrades and technologies are named by the mod. Until then
 they show by number.
 
-A mod whose plugins run plays at about the game's own pace, which shows in two places:
+When a mod's plugins run, the replay plays at about the game's own speed, which you notice
+in two places:
 
 - the analysis takes over ten minutes for a twenty-minute game;
-- going ahead on the timeline to a part the game has not played yet plays forward to the
-  moment, and the timeline says how far it has got. Going back is quick: the game returns
-  to a moment kept on the way. A drag along the timeline moves the game once, when the
-  drag ends.
+- jumping ahead on the timeline to a part not yet played makes the game play forward to
+  that moment, and the timeline shows how far it has got. Going back is quick: the game
+  returns to a moment kept on the way. A drag along the timeline moves the game once, when
+  the drag ends.
 
 ## Plugins
 
@@ -1911,8 +1921,9 @@ come installed and on; a few more are a click away in **Plugins ▸ Browse Plugi
 | [Timelapse](https://github.com/scm-js/plugin-timelapse) | Browse | View ▸ Timelapse… | Records the map as you build it |
 | [Trigger Map](https://github.com/scm-js/plugin-trigger-map) | Browse | Triggers ▸ Trigger Map… | The triggers as a graph |
 
-*On* plugins are installed and running; *Off* is installed but needs ticking on in Plugins
-▸ Manage Plugins…; *Browse* is installed from Plugins ▸ Browse Plugins….
+*On* plugins are installed and running. *Off* plugins are installed but must be turned on
+in Plugins ▸ Manage Plugins…. *Browse* plugins are installed from Plugins ▸ Browse
+Plugins….
 
 ![The Walkability overlay on Big Game Hunters](images/walkability.webp)
 
@@ -1929,7 +1940,7 @@ A few that need more than a line:
   symmetry check and a resource summary.
 - **Timelapse** records one frame per change and plays the recording back with a box
   around each change. Export it as a GIF or a WebM video. Opening the same file again
-  carries on the same recording.
+  continues the same recording.
 - **scm-sim** is the game engine behind the play page. Besides Test in Browser and Debug
   Triggers in Browser, it is what Aftermath and Walkability use to have the game play a
   replay or walk a map. It works only in the editor at scmjs.dev.
@@ -1978,7 +1989,7 @@ unless you are already signed in.
 The `scmjs` command line can sign in too, and make a copy link or an edit link from a map
 file on your computer ([Sharing from the terminal](cli.md#sharing-from-the-terminal)).
 
-All of it lives in the scmjs.dev plugin, which is installed and on from the start. If you
+All of it lives in the scmjs.dev plugin, which is installed and on by default. If you
 would rather not see the Account menu at all, turn the plugin off in Plugins ▸ Manage
 Plugins….
 
@@ -1991,8 +2002,8 @@ of the status bar, starts the sign-in. Sign in with Discord: the provider's own 
 in a small window, you approve it there, and the window closes itself. The editor never
 sees a password, only a display name and an id from the provider.
 
-Signed in, the same cell (or **Account ▸ Account…**) opens the Account dialog, which
-shows:
+Once you are signed in, the same cell (or **Account ▸ Account…**) opens the Account
+dialog, which shows:
 
 - your name and the sign-in you used;
 - a *Status* list of what the account can use: map storage, shared editing, and the AI
@@ -2028,11 +2039,11 @@ when it was saved. Up and Down move through the list, and Enter opens the map.
 
 **Account ▸ Save to scmjs.dev…** (also under File, beside Save Copy As) saves the open map
 to the account, as a new map or as the next revision of one you pick; the map it was
-opened from or last saved to is picked for you. Write a note saying what changed, and tick
-whether to include a one-pixel-per-tile picture for the list. The file is what File ▸ Save
-would write, with the save options you last confirmed, so what comes back is playable. It
-is a copy: Ctrl+S goes on writing to the file on your disk, and nothing on the account
-changes until you save there again.
+opened from or last saved to is picked for you. Write a note saying what changed, and
+choose whether to include a one-pixel-per-tile picture for the list. The file is what File
+▸ Save would write, with the save options you last confirmed, so what comes back is
+playable. It is a copy: Ctrl+S keeps writing to the file on your disk, and nothing on the
+account changes until you save there again.
 
 Revisions are numbered in order and a number is never reused. Saving a file whose bytes
 are already on the account costs no storage; only the new note is kept. Storage is 250 MB
@@ -2069,11 +2080,11 @@ In **My Maps**, the *Links* part of a map lists its links, how many times each w
 and **Remove** for each; a removed link stops working at once and the map stays. *Link to
 #3* makes a link to the revision you are looking at, and *Link to the newest* makes one
 that follows your saves. Deleting a revision removes the links to it, and deleting a map
-removes all of its links. A map can have ten links.
+removes all of its links. A map can have up to ten links.
 
 Opening a link starts the editor with an *Open a Copy* dialog showing the map's name,
 picture, size and who shared it; **Open a copy** opens it. **Account ▸ Open a Map Link…**
-takes a link pasted in, which is the way in the desktop app.
+opens a link you paste in, which is how you open one in the desktop app.
 
 ## Editing a map together
 
@@ -2094,20 +2105,20 @@ Sharing goes through scmjs.dev: the person who shares needs a signed-in
 
 ![The Share dialog while the map is shared: the link, how long it is kept open, the three people in it, and Leave and End sharing](images/share-dialog.webp)
 
-**Account ▸ Share this Map…** asks for a name for the map (its own name to start with) and
-how long to **keep it open**, and copies it to scmjs.dev when you press **Start sharing**.
-The dialog then shows the link: **Copy** puts it on the clipboard for you to send. A cell
-such as *Shared · 3 people* appears in the status bar, and clicking it opens the dialog
-again. Pasted into Discord, Slack or a forum, the link shows a card with the map's name,
-who shared it and, for a map kept open, its picture.
+**Account ▸ Share this Map…** asks for a name for the map (its current name by default)
+and how long to **keep it open**, and copies it to scmjs.dev when you press **Start
+sharing**. The dialog then shows the link: **Copy** puts it on the clipboard for you to
+send. A cell such as *Shared · 3 people* appears in the status bar, and clicking it opens
+the dialog again. Pasted into Discord, Slack or a forum, the link shows a card with the
+map's name, who shared it and, for a map kept open, its picture.
 
 ![Share this Map before sharing starts: the name, Keep it open set to For a week, and what that means](images/share-keep.webp)
 
 *Keep it open* decides what happens when people leave:
 
-- **Until everyone leaves** (the choice to start with) shares the map only while people
-  are in it. Nothing is stored: sharing ends when you stop it, half an hour after the last
-  person leaves, or when the server restarts.
+- **Until everyone leaves** (the default) shares the map only while people are in it.
+  Nothing is stored: sharing ends when you stop it, half an hour after the last person
+  leaves, or when the server restarts.
 - **For a day**, **for a week** or **for a month** saves the map to [My
   Maps](#keeping-maps-on-scmjsdev) and keeps it open at its link, so people can come and
   go as they like, on different days if they want. Each time everyone has left, the map is
@@ -2119,7 +2130,7 @@ who shared it and, for a map kept open, its picture.
   edits.
 
 When a map kept open ends, only the sharing ends: the map and its revisions stay in My
-Maps. If the map in front came from My Maps, sharing it adds a revision to that map rather
+Maps. If the open map came from My Maps, sharing it adds a revision to that map rather
 than making a second one.
 
 The dialog lists who is in, in the colour their pointer is drawn in, and what each of them
@@ -2129,7 +2140,7 @@ controls:
 
 - **Remove** sends one person out of the map. They keep what they had.
 - **New link** makes the old link stop working without sending anyone out, for when the
-  link went further than you meant.
+  link has spread further than you meant.
 - **Stop sharing** (**End sharing** on a map kept open) ends it for everyone. On a map
   kept open, **Leave** takes only you out and leaves it open for the others; you can
   change how long it stays open here too.
@@ -2152,7 +2163,8 @@ sharing five, Share this Map… shows the same list so you can end one first.
 A map kept open also has **Embed…** in that list and in the Share dialog. Its picture can
 open a copy of the map (the default; a link to the newest revision is made for it) or the
 shared map itself. The second lets anyone who sees the picture join and edit, and the
-dialog says so; **New link** is the way back if it went further than you meant.
+dialog says so. If the picture spreads further than you meant, **New link** makes the old
+link stop working.
 
 In **My Maps** a map kept open says so (*Shared · 2 editing*, or when it ends), and
 **Join** opens it with whoever is there; **Open** still gives you a revision on its own.
@@ -2165,7 +2177,7 @@ the map as it was is not kept unless you saved it first.
 
 ![Joining from a link: the map's name, who shared it, and the name the others will see](images/share-join.webp)
 
-Open the link in a browser and the editor starts with the Join dialog up. In the desktop
+Open the link in a browser and the editor starts with the Join dialog open. In the desktop
 app, or in an editor that is already open, paste the link into **Account ▸ Join a Shared
 Map…**. The dialog says which map the link leads to, who shared it and how many people are
 in it; type the name the others will see you by and press **Join**. The map opens in a new
@@ -2177,10 +2189,11 @@ as an ordinary map.
 
 ### Talking to each other
 
-While a shared map is in front, a **Chat** button sits in the bottom-right corner of the
-map, next to the tileset and zoom. It opens a small window over the map with what everyone
-has written and a line to type in; Enter sends. What you type there goes to everyone in
-the map and nowhere else, and typing in it does not trigger the editor's shortcut keys.
+While a shared map's tab is active, a **Chat** button sits in the bottom-right corner of
+the map, next to the tileset and zoom. It opens a small window over the map with what
+everyone has written and a line to type in; Enter sends. What you type there goes to
+everyone in the map and nowhere else, and typing in it does not trigger the editor's
+shortcut keys.
 
 When the chat is closed, a new message shows as a notice and as a count on the button.
 Anyone who joins later sees what was said before them. The chat is kept only while people
@@ -2198,7 +2211,8 @@ and it is not saved with the map.
   dropped, because the unit is no longer where the second person's editor had it; the
   status bar says when some of your change no longer applied. A dialog's OK writes its
   whole table, so if two people change the triggers at the same time, the second OK wins.
-  When you see someone in the Trigger Editor, talk before you open it too.
+  If you see someone in the Trigger Editor, agree with them in the chat before you open it
+  too.
 - **Your replaced version is kept.** If someone else's OK replaces triggers, a briefing or
   settings you wrote, and they had not seen your version, a notice says so and stays until
   you close it. **Put mine back** writes your version again, as one more undo step that
@@ -2215,7 +2229,7 @@ and it is not saved with the map.
 
 Saving is each person's own: File ▸ Save writes your copy to your disk, and anyone in the
 map can save at any time. A map shared *until everyone leaves* is kept on scmjs.dev only
-while it is shared, and nothing of it is stored there afterwards; a map kept open is one
+while it is shared, and nothing of it is stored there afterwards. A map kept open is one
 of the sharer's maps in My Maps, and its revisions stay there after sharing ends. Everyone
 still has the map open in their editor when sharing ends, so nobody loses work as long as
 they save it.
@@ -2225,8 +2239,8 @@ editors in it reconnect on their own when the server is back and carry on.
 
 If your connection drops, the status bar says *Reconnecting…* and you can keep working:
 your changes are kept and sent once the connection is back, and you get everyone else's
-changes from while you were gone. The others see you as having lost the connection
-meanwhile. If you are away so long that the server has moved on, the shared map opens
+changes from while you were gone. Meanwhile, the others see that you have lost the
+connection. If you are away so long that the server has moved on, the shared map opens
 again in a new tab with everyone's latest, and your copy stays open in its own tab, with a
 note saying how many of your changes the others never got. After two minutes of trying,
 the editor gives up and leaves the shared map; the map stays open, and the link still
@@ -2276,7 +2290,7 @@ A few things are the same for every feature:
 
 Each AI request goes from your browser to the scmjs.dev server with your key attached. The
 server passes it to Anthropic and sends the answer back. It keeps nothing of the request:
-not what you typed, not the answer, not your key or your address. To hold everyone to 30
+not what you typed, not the answer, not your key or your address. To limit everyone to 30
 requests a minute, 1,000 a day and 4 at once, it counts requests per address, in memory
 only: the counts are never written to disk. What Anthropic keeps is set by Anthropic's own
 terms for the API.
@@ -2340,7 +2354,7 @@ two-lane tower defense". Set the size, tileset and number of players and press *
    shown in green; anything else is written in [TrigScript](#trigscript) and shown in
    gold.
 
-When it finishes, **Review it…** or **Open the assistant** to keep going.
+When it finishes, press **Review it…** or **Open the assistant** to keep going.
 
 ### Generate Map and Redo Area
 
@@ -2366,14 +2380,14 @@ joins the old at the edges.
   mission briefing, or an answer to a question. The Trigger Editor and Mission Briefing
   Editor have the same *Explain*, *Write…* and *Ask* buttons.
 - **Name and Describe…** suggests three names with descriptions from what is on the map.
-  Map Properties has the same as a *Suggest a name* button.
+  Map Properties offers the same through its *Suggest a name* button.
 - **Write Briefing…** writes objectives and narration and creates a mission briefing for
   each player.
 - **Review Map…** critiques the map from a picture, its statistics and Check Map, with a
   **Go to** button on each finding that has a place.
 - **Rewrite Strings…** translates, corrects or shortens the map's strings, showing a
-  before-and-after table to tick. It is also the String Editor's *Rewrite with AI…*
-  button.
+  before-and-after table where you tick the changes to keep. It is also the String
+  Editor's *Rewrite with AI…* button.
 
 ![Review Map on Big Game Hunters](images/review-map.webp)
 
@@ -2387,8 +2401,8 @@ joins the old at the edges.
   ceiling the work stops with the map as edited so far. 0 means no ceiling.
 - **Assistant**: rounds per message, the picture tick, following the work on the map,
   docking the panel on the right, and showing the model's reasoning summary.
-- **Use the AI features**: unticked, it removes the menu, the assistant, the status-bar
-  cell and the AI buttons, and keeps your key.
+- **Use the AI features**: unticking it removes the menu, the assistant, the status-bar
+  cell and the AI buttons, but keeps your key.
 
 ## Keyboard and preferences
 
@@ -2421,23 +2435,23 @@ the commands can be given other keys on Preferences ▸ Hotkeys:
 ![Preferences](images/preferences.webp)
 
 Preferences (Ctrl+,) are kept in the browser. Nothing is written until OK or Apply.
-**Reset this page** puts back what the page in front shows. **Reset everything…** asks
-first, then puts every page back, the language and hotkeys included. A plugin's page goes
-back only if it was opened since the dialog opened. Neither reset turns Privacy back on.
+**Reset this page** restores the defaults of the page you are on. **Reset everything…**
+asks first, then resets every page, the language and hotkeys included. A plugin's page is
+reset only if you opened it since the dialog opened. Neither reset turns Privacy back on.
 
 The box above the page list finds a setting on any page. Each section whose heading,
 labels or hints hold the words you type is shown under its page's name, and its controls
 work as they do on the page; a plugin's own page is found by the plugin's name. On Hotkeys
 the box narrows the list instead, to the commands whose name or keys match (`save`,
 `Ctrl+S`). Esc empties the box, and Find's keys (Ctrl+F) bring you back to it. Reset this
-page is off while the box shows sections from several pages.
+page is unavailable while the box shows sections from several pages.
 
 The pages down the left:
 
 **General**
 
-- **Language**: English or Korean. The default follows the browser's, and a change applies
-  at once. A map's own text is never translated.
+- **Language**: English or Korean. The default follows the browser's language, and a
+  change applies at once. A map's own text is never translated.
 - **Startup**: the splash screen; whether to reopen the last map (the desktop app does it
   straight away; a browser that has to ask before reading the file again offers it in a
   notice); how many recent files to keep. In the desktop app, whether to check for updates
@@ -2449,10 +2463,10 @@ The pages down the left:
   name and a few words about it, such as which dialog opened, which layer an edit was on
   and which tool made it, which overlay or layer was shown or hidden, the type of each
   unit placed, the tileset and size of a map opened, or the name of the mod in use when
-  the game data is one. When something goes wrong, it sends the kind of error and where in
-  the editor's code it happened (the file, line and function, and which part of the
-  editor, such as which dialog) and whether the browser was translating the page, but
-  never the error's message. It never sends the map itself, its name, a file name, its
+  the game data comes from a mod. When something goes wrong, it sends the kind of error
+  and where in the editor's code it happened (the file, line and function, and which part
+  of the editor, such as which dialog) and whether the browser was translating the page,
+  but never the error's message. It never sends the map itself, its name, a file name, its
   text or anything you typed, and nothing that identifies you. Turning it off also stops
   the visit count for this browser, and the site's [privacy
   page](https://scmjs.dev/privacy.html) has the same switch and the details. The desktop
@@ -2471,18 +2485,24 @@ The pages down the left:
 Settings… opens this page); what the palettes start on (the owner of placed units, the
 brush size, the size of a new location); and how many undo levels each map keeps.
 
-**View**: how large the editor's own interface is drawn (100%, 115% or 130%: the menus,
-toolbar, palettes and panels, status bar, dialogs and notices grow, while the map keeps
-its own zoom and a press on it still lands on the tile under the pointer; in a browser,
-the browser's own zoom enlarges the map as well); whether notices stay until you close
-them, rather than leaving after 6 seconds (12 for an error), with *Close all* above two or
-more (kept notices pile up instead of the fifth pushing the oldest out, and a pile taller
-than the window scrolls); whether the mouse wheel scrolls (Ctrl+wheel zooms) or zooms, and
-whether a wheel zoom keeps the tile under the pointer in place; how fast water and units
-animate, and how Remastered's water and lava move; which cells the status bar shows; and
-whether string previews follow Remastered's colour rule or 1.16.1's. Whether water and
-units animate at all, and whether the map is drawn with Remastered's graphics, are ticks
-on the View menu.
+**View**
+
+- **Interface**: the size of the editor's own interface, 100%, 115% or 130%. The menus,
+  toolbar, palettes and panels, status bar, dialogs and notices grow, while the map keeps
+  its own zoom and a press on it still lands on the tile under the pointer. In a browser,
+  the browser's own zoom enlarges the map as well.
+- **Notices**: whether they stay until you close them, rather than leaving after 6 seconds
+  (12 for an error). Kept notices pile up instead of the fifth pushing the oldest out, a
+  pile taller than the window scrolls, and *Close all* appears above two or more.
+- **Mouse wheel**: whether it scrolls (Ctrl+wheel zooms) or zooms, and whether a wheel
+  zoom keeps the tile under the pointer in place.
+- **Animation** and **Graphics**: how fast water and units animate, and how Remastered's
+  water and lava move.
+- **Status bar** and **Text colours**: which cells the status bar shows, and whether
+  string previews follow Remastered's colour rule or 1.16.1's.
+
+Whether water and units animate at all, and whether the map is drawn with Remastered's
+graphics, are ticks on the View menu.
 
 **Testing**: where Test Map sends the map (at scmjs.dev, StarCraft or the browser), the
 folder it writes into for StarCraft, in the desktop app whether the game starts after the
@@ -2494,11 +2514,11 @@ and each plugin's own settings page.
 
 **Storage**: where the game data comes from, and everything the editor keeps in the
 browser, one row per setting or cache, with a plugin's own data under its name. Each row
-can be cleared on its own, or **Clear all data** throws the lot away, the pieces learned
+can be cleared on its own, or **Clear all data** removes all of it, the pieces learned
 from maps included. Maps are not part of that list and are not touched by it. The recovery
 copies and the previous versions of saved files have their own lines. **Export** writes
 the settings, the plugins' included, to one file, and **Import** reads such a file into
-another browser or machine; caches and the recent files stay behind.
+another browser or machine. Caches and the recent files are not exported.
 
 **Hotkeys**: every command and its keys.
 
@@ -2517,15 +2537,15 @@ The placement options, the panels and the recent files are remembered too, and s
 of the View menu's ticks: Grid, Location Names, Animate Water, Animate Units and
 Remastered Graphics. The others, such as the overlays and whether units or doodads are
 shown, start each session on their defaults. If your system is set to reduce motion,
-Animate Water and Animate Units start off until you tick them. Preferences' resets leave
-these ticks alone; their row on the Storage page puts them back.
+Animate Water and Animate Units start off until you tick them. The reset buttons in
+Preferences leave these ticks alone; clearing their row on the Storage page resets them.
 
 ### What's new
 
 **Help ▸ What's New…** lists what changed in each release, newest first, with the release
 you are running open and the older ones folded below it. The part written for plugin
 authors is folded as well. The notes come with the editor, so the list works offline and
-always matches the version in front of you; a nightly build shows the notes of the last
+always matches the version you are running; a nightly build shows the notes of the last
 release. The version line in **Help ▸ About scmJS…** opens the same list.
 
 The first time you start a release with new notes, a notice says the editor has been
@@ -2544,10 +2564,10 @@ Report** puts it on the clipboard, and **Report an Issue** sends it to the proje
 The Repair plugin checks every map as it opens, the way the game reads it. Protected maps
 in particular often have parts missing, damaged or repeated.
 
-- **Safe repairs are made at once**: the ones that only write what the game already does,
-  or put back what the editor needs, such as the isometric record a protector stripped, or
-  leaving out the files a protector added to the archive that nothing in the map names.
-  They do not mark the map as changed, and the next save writes them.
+- **Safe repairs are made at once.** These only write down what the game does anyway, or
+  restore what the editor needs: rebuilding the isometric record a map protector stripped,
+  for example, or leaving out files a protector added to the archive that nothing in the
+  map refers to. They do not mark the map as changed, and the next save writes them.
 - **Judgement calls are left to you**, such as a player slot with a race the game does not
   have. A cell in the status bar (*Repaired 3 · 1 to review*) opens a list that says what
   the game does about each one and what the repair would change.
@@ -2567,17 +2587,17 @@ every error the page threw.
 ![The debug console](images/debug-console.webp)
 
 The log is kept whether the strip is open or not, so opening it *after* something odd
-happened still shows what happened. The last couple of thousand lines are kept; **Clear**
-empties it, for starting clean before reproducing something.
+happened still shows what happened. The last couple of thousand lines are kept. **Clear**
+empties the log, so you can start clean before reproducing a problem.
 
 **Warnings** and **Errors** narrow the list to what went wrong; the box beside them
 filters on any text. **Verbose** adds a line for every edit and every call a plugin makes
-into the editor. It answers "which plugin did that?", it is noisy by design, and it turns
-itself off when you next load the editor.
+into the editor. It helps answer "which plugin did that?". It is noisy by design, and it
+turns itself off the next time you load the editor.
 
 ### When part of the editor fails
 
-If a panel, the palette, the map view or the menu bar hits an error it cannot draw past,
+If a panel, the palette, the map view or the menu bar hits an error that stops it drawing,
 that part alone is replaced by a short notice with the error in it. Everything else keeps
 working, your maps included. **Try again** draws the part afresh, and **Show the log**
 opens the debug console at the line that says what failed.
@@ -2589,11 +2609,11 @@ map.
 The editor downloads each dialog the first time you open it. If that download fails, the
 dialog does not open and a notice says *Part of the editor could not be downloaded*, with
 a **Reload** button. That happens when the connection drops, or when the page was opened
-several releases ago: scmjs.dev keeps the files of the three releases before the current
-one (the nightly, of the three nightlies before it), and a page older than those asks for
-files that are gone. Reload brings the page up to date. Recovery copies of maps with
-unsaved changes are brought up to date first (unless you switched them off), so the editor
-offers those maps back after the reload.
+several releases ago. scmjs.dev keeps the files of the three releases before the current
+one (and the nightly keeps those of the three nightlies before it), so a page older than
+that asks for files that are gone. Reload brings the page up to date. Recovery copies of
+maps with unsaved changes are brought up to date first (unless you switched them off), so
+the editor offers those maps back after the reload.
 
 If the whole editor fails, a plain page takes its place with the error, the end of the
 log, and **Copy the log** and **Save the log…** for a bug report. Your maps are still open
@@ -2607,7 +2627,7 @@ off in Preferences), so **Reload** offers them back too.
 version, the browser or desktop app, where the game data came from, the map's size and
 tileset, and the plugins with their versions), ready to paste into an issue, a forum post
 or a message. A long session is trimmed to its most recent lines so the paste fits in an
-issue; when it is, the report says so.
+issue; when it has been trimmed, the report says so.
 
 The console's own **Copy** does the same without the trim, and **Save…** writes the whole
 log to a file, for when it is too long to paste.
@@ -2642,7 +2662,7 @@ rely on a feature.
   on a map you edit alone each is one undo step.
 - A step that rewrites thousands of triggers (a TrigScript build, say) is kept, but the
   oldest steps are then dropped sooner than the undo-levels setting says, so the history
-  does not grow without bound.
+  does not grow without limit.
 
 ### Browsers and the desktop app
 
@@ -2672,7 +2692,7 @@ rely on a feature.
 - Symmetry does not mirror the Blend brush, a block on the Tile brush, or pasting. The
   Tile brush copies the same tile to each image, so an edge tile faces the same way on
   both sides; use the isometric brush for cliffs and shores.
-- Changing the tileset lays the terrain again and drops the doodads; the units, sprites,
+- Changing the tileset refills the terrain and removes the doodads; the units, sprites,
   locations, fog and triggers stay.
 
 ### Triggers and text

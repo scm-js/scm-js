@@ -133,7 +133,7 @@ describe("scmjs map unpack --text: the folder", () => {
 
   it("refuses --text for a map with a member in the scenario folder's place", async () => {
     const odd = await writeArchiveBytes((await readArchive(ums())).chk, { extras: new Map([["scenario\\notes.txt", new Uint8Array([1])]]) });
-    await expect(unpackMap(odd, "odd.scx", join(tmp(), "odd"), { text: true })).rejects.toThrow(/in the folder --text writes the scenario to/);
+    await expect(unpackMap(odd, "odd.scx", join(tmp(), "odd"), { text: true })).rejects.toThrow(/inside the folder that --text writes the scenario to/);
   });
 
   it("keeps a built map's members and writes its built scenario", async () => {

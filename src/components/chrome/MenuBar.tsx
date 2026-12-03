@@ -214,8 +214,8 @@ function useMenus(): Menu[] {
   // log as well as the header, capped at what a GitHub issue body will take (`log.ts`).
   const copyBugReport = () => {
     void navigator.clipboard.writeText(formatLog(logEntries(), diagnostics, logDropped(), BUG_REPORT_BUDGET)).then(
-      () => setStatus(t("Bug report copied — the build, the game data source, the plugins and the log.")),
-      () => setStatus(t("The browser did not allow copying; open View ▸ Debug Console and save the log instead.")),
+      () => setStatus(t("Bug report copied. It includes the build, the game data source, the plugins and the log.")),
+      () => setStatus(t("The browser did not allow copying. Open View ▸ Debug Console and save the log to a file instead.")),
     );
   };
   // The same report, inside the issue form: the build, the plugins and as much of the log

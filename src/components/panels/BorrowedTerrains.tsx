@@ -68,11 +68,11 @@ export function BorrowedTerrains({ loaded }: { loaded: LoadedTileset | null }) {
       const found = await scanBorrowed(store, era, host);
       const n = found.sources.reduce((sum, s) => sum + s.terrains.length, 0);
       const seconds = ((performance.now() - started) / 1000).toFixed(1);
-      const title = n > 0 ? t("{n, plural, one {# terrain} other {# terrains}} from other tilesets can be painted here", { n }) : t("No other tileset's terrain is whole in this tileset");
+      const title = n > 0 ? t("{n, plural, one {# terrain} other {# terrains}} from other tilesets can be painted here", { n }) : t("No other tileset's terrain is complete in this tileset");
       setStatus(t("{title} ({seconds} s)", { title, seconds }));
       toast({ kind: n > 0 ? "ok" : "info", title });
     } catch (err) {
-      if (isStopped(err)) { setStatus(t("Stopped looking through the other tilesets; what was found so far is kept for next time")); return; }
+      if (isStopped(err)) { setStatus(t("Stopped searching the other tilesets. What was found so far is kept for next time")); return; }
       toast({ kind: "error", title: t("Could not look through the other tilesets"), detail: err instanceof Error ? err.message : String(err) });
     }
   };
@@ -98,7 +98,7 @@ export function BorrowedTerrains({ loaded }: { loaded: LoadedTileset | null }) {
       <div className="borrowed-head">{t("From other tilesets")}</div>
       {!info?.scanned && !scanning && (
         <div className="hint" style={{ padding: "6px 10px", display: "grid", gap: 6, justifyItems: "start" }}>
-          <span>{t("This tileset may hold copies of other tilesets' ground. Looking through the game's other seven tilesets finds the terrains whose every tile has a copy here, so the isometric brush can lay them with their own cliffs and edges. It runs in the background while you keep working, once; the result is kept.")}</span>
+          <span>{t("This tileset may hold copies of other tilesets' ground. Searching the game's other seven tilesets finds the terrains whose every tile has a copy here, so the isometric brush can lay them with their own cliffs and edges. The search runs once, in the background while you keep working, and the result is kept.")}</span>
           <Button size="sm" onClick={() => void run(false)}>{t("Find terrain from other tilesets")}</Button>
         </div>
       )}
@@ -110,11 +110,11 @@ export function BorrowedTerrains({ loaded }: { loaded: LoadedTileset | null }) {
         </div>
       )}
       {info?.scanned && !scanning && sources.length === 0 && (
-        <div className="hint" style={{ padding: "6px 10px" }}>{t("No other tileset's terrain is whole in this tileset.")}</div>
+        <div className="hint" style={{ padding: "6px 10px" }}>{t("No other tileset's terrain is complete in this tileset.")}</div>
       )}
       {sources.length > 0 && (
         <div style={{ padding: "2px 10px" }} title={anyBorders
-          ? t("Where borrowed ground meets this tileset's own, lay the border pieces this tileset draws for it, learned from maps or named by the mod or a plugin. Off: the two simply touch.")
+          ? t("Where borrowed ground meets this tileset's own, lay the border pieces this tileset draws for it, learned from maps or named by the mod or a plugin. When this is off, the two simply touch.")
           : t("No drawn border is known for these terrains yet. Learn them from maps that use them (Tile palette ▸ Pieces ▸ Learn from Maps…), or add a mod whose terrain file names them.")}>
           <Check label={t("Drawn borders")} checked={drawn && anyBorders} disabled={!anyBorders} onChange={(e) => setDrawn(e.currentTarget.checked)} />
         </div>
@@ -137,7 +137,7 @@ export function BorrowedTerrains({ loaded }: { loaded: LoadedTileset | null }) {
             <div
               className={`item ${active === takeBackId(s.sourceEra) ? "selected" : ""}`}
               onClick={() => pick(takeBackId(s.sourceEra), s.sourceEra)}
-              title={t("Paint over ground borrowed from {tileset} to give it back to this tileset: each cell gets the tile it had before, and the border around what is left is laid again.", { tileset: translate(TILESETS[s.sourceEra].name) })}
+              title={t("Paint over ground borrowed from {tileset} to return it to this tileset's own ground. Each cell gets back the tile it had before, and the border around what is left is laid again.", { tileset: translate(TILESETS[s.sourceEra].name) })}
             >
               <span className="swatch" style={{ width: 18, height: 18 }} />
               <span>{t("Take back")}</span>
@@ -161,11 +161,11 @@ function hoverText(source: string, standIns: number, provided: "plugin" | "datas
       : provided === "plugin"
       ? t("Laid by {tileset}'s isometric brush, each tile replaced with the tile a plugin named for it.", { tileset: translate(source) })
       : t("Laid by {tileset}'s isometric brush, each tile replaced with this tileset's copy of its picture.", { tileset: translate(source) }),
-    t("It walks and builds as this tileset's copies say, which can differ from {tileset}'s own: View ▸ Walkability (from the Walkability plugin), the Elevation Overlay and the Buildability Overlay show where.", { tileset: translate(source) }),
+    t("It walks and builds as this tileset's copies define, which can differ from {tileset}'s own. View ▸ Walkability (from the Walkability plugin), the Elevation Overlay and the Buildability Overlay show where.", { tileset: translate(source) }),
     borders.length > 0
       ? t("Drawn borders are known against {list}: with Drawn borders on, the border pieces this tileset draws are laid where it meets them.", { list: borders.join(", ") })
-      : t("No drawn border is known for it: where it meets this map's own ground nothing joins them. Learn from Maps… in the Tile palette's Pieces finds the borders maps draw; Heal softens the seams."),
+      : t("No drawn border is known for it, so where it meets this map's own ground, nothing joins the two. Learn from Maps… in the Tile palette's Pieces finds the borders that maps draw, and Heal softens the seams."),
   ];
-  if (standIns > 0) lines.push(t("{n, plural, one {# tile has} other {# tiles have}} no copy here and lay the nearest picture this tileset has.", { n: standIns }));
+  if (standIns > 0) lines.push(t("{n, plural, one {# tile has} other {# tiles have}} no copy here; the nearest picture this tileset has is laid instead.", { n: standIns }));
   return lines.join("\n");
 }

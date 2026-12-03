@@ -63,7 +63,7 @@ export function checkShareOptions(files: { name: string; kind: FileKind | null }
   if (o.name !== undefined && maps.length > 1) throw new CliError(t("--name names one map, and {n} are given", { n: maps.length }), t("Share the maps one at a time to name each."), 2);
   if (o.link === false) {
     const linkOnly = [o.edit && "--edit", o.keep !== undefined && "--keep", o.at !== undefined && "--at", given(o.play) && "--play", o.copy && "--copy", o.qr && "--qr"].filter(Boolean) as string[];
-    if (linkOnly.length) throw new CliError(linkOnly.length === 1 ? t("{option} is for a link, and --no-link makes none", { option: linkOnly[0] }) : t("{options} are for a link, and --no-link makes none", { options: linkOnly.join(", ") }), t("Leave --no-link off for a link."), 2);
+    if (linkOnly.length) throw new CliError(linkOnly.length === 1 ? t("{option} is for a link, and --no-link makes none", { option: linkOnly[0] }) : t("{options} are for a link, and --no-link makes none", { options: linkOnly.join(", ") }), t("Leave out --no-link to get a link."), 2);
   }
 }
 

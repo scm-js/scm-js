@@ -69,10 +69,10 @@ can change the maps folder later under **Settings ▸ Desktop app ▸ Extensions
 
 The extension starts with the tools for maps. Three more sets are off until you tick them
 on the same settings page: **Mod tools**, **Replay tools** and **scmjs.dev account
-tools**. Start a new chat after ticking one. They are separate because every tool is
-something the AI reads at the start of each chat and something you are asked to allow, and
-most people working on a map never use those three. [The tools](#the-tools) lists what is
-in each set.
+tools**. Start a new chat after ticking one. They are off at first because the AI reads
+the description of every tool at the start of each chat, and you are asked to allow each
+one; most people working on a map never use these three sets. [The tools](#the-tools)
+lists what is in each set.
 
 ### Checking that it works
 
@@ -84,10 +84,10 @@ scmJS gives Claude a set of tools: its commands for reading and changing maps. C
 before it uses one. Click **Allow once**, or **Always allow** for a tool you are happy to
 let it use without asking.
 
-Here it runs scmJS's own check and tells you what it found: the version, whether it found
-your copy of StarCraft, and which sets of tools are switched off. With the scmjs.dev
+Claude then runs scmJS's own check and tells you what it found: the version, whether it
+found your copy of StarCraft, and which sets of tools are switched off. With the scmjs.dev
 account tools switched on, it also says whether you are signed in and offers to sign you
-in; that is only needed for sharing and for your scmjs.dev library.
+in. You only need to sign in to share files and to use your scmjs.dev library.
 
 Then ask about one of your own maps by its file name, for example:
 
@@ -98,15 +98,16 @@ wrong](#when-something-goes-wrong).
 
 ### Claude Code
 
-Once, in the folder your maps are in. This adds scmJS to Claude Code as an MCP server, the
-way AI apps reach outside tools, and `npx` fetches it; that needs Node.js 22.12 or newer:
+Run this once, in the folder that holds your maps. It adds scmJS to Claude Code as an MCP
+server (MCP is how AI apps reach outside tools). `npx` downloads scmJS the first time it
+runs, and needs Node.js 22.12 or newer:
 
 ```sh
 claude mcp add scmjs -- npx -y @scm-js/cli mcp
 ```
 
 If `scmjs` is installed (from a package manager, a download or `npm install -g`), name it
-directly instead. It starts faster:
+directly instead, which starts faster:
 
 ```sh
 claude mcp add scmjs -- scmjs mcp
@@ -124,8 +125,9 @@ repository's top, for you to commit.
 
 ### Cursor and other apps
 
-Other apps take the same thing as JSON. Name your maps folder after `--folder` (with your
-own user name in place of `me`), since an app may start the server in a folder of its own:
+Other apps take the same setup as JSON. Name your maps folder after `--folder` (with your
+own user name in place of `me`), because an app may start the server in a folder of its
+own:
 
 ```json
 { "mcpServers": { "scmjs": { "command": "npx", "args": ["-y", "@scm-js/cli", "mcp", "--folder", "C:\\Users\\me\\Documents\\StarCraft\\Maps"] } } }
@@ -150,18 +152,19 @@ the rest of your computer. That folder is:
 - otherwise the folder the app started the server in. Claude Code starts it in the folder
   you ran `claude mcp add` in.
 
-When a path is refused, the answer names the folder the tools work in. To let the tools
+When a path is refused, the error names the folder the tools work in. To let the tools
 take paths anywhere on the computer, add `--allow-outside` after `mcp`.
 
 ## What to ask
 
-Ask as you would ask a person who knows StarCraft maps. You do not need to name tools; the
-AI chooses which to use. Here is Claude Desktop asked about a map, then for its minimap:
+Ask as you would ask a person who knows StarCraft maps. You do not need to name tools: the
+AI chooses which ones to use. Here Claude Desktop is asked about a map, and then for its
+minimap:
 
 ![Claude describing crossing.scx (size, players, resources, Check Map) and then showing its minimap](images/ai-desktop-map.webp)
 
-Below are a few more requests with what scmJS answers. The answers are real, from scmJS's
-sample maps; your AI app puts them in its own words.
+Below are a few more requests and what scmJS answers. The answers are real, from scmJS's
+sample maps. Your AI app passes them on in its own words.
 
 ### Is anything wrong with this map?
 
@@ -242,12 +245,12 @@ Ask for the picture too, and the AI shows you the walks it measured:
 
 > Give village.scx a script: a greeting at the Elder, the Captain and the Smithy.
 
-For more than a handful of triggers, the AI writes a [TrigScript](trigscript.md) script in
-place of triggers by hand: TypeScript in which one function can make many triggers, and
-the map's locations, switches and units are checked by name. It looks up what a script can
-call for your map (`map_script_api`), writes the script's files into the map
-(`map_script_import`), and is told at once whether they compile. Here it asked for a
-location the map does not have:
+For more than a handful of triggers, the AI writes a [TrigScript](trigscript.md) script
+instead of making each trigger by hand. A script is TypeScript: one function can make many
+triggers, and the map's locations, switches and units are checked by name. It looks up
+what a script can call for your map (`map_script_api`), writes the script's files into the
+map (`map_script_import`), and is told at once whether they compile. In this example the
+script uses a location the map does not have:
 
 ```
 village.scx: main.ts, greet.ts added
@@ -269,9 +272,9 @@ and you or the AI can go on from either side.
 
 > Play the first quest in village.scx and tell me whether it works.
 
-The AI plays the map in the game itself (`map_test`): it orders your units about as you
-would, makes things happen at set times, and reads what came of it. Here it walks the hero
-to the Elder, to the crate and back, on a small RPG map:
+The AI plays the map in the game itself (`map_test`). It gives your units orders as you
+would, makes things happen at set times, and reads the result. Here, on a small RPG map,
+it walks the hero to the Elder, to the crate and back:
 
 ```
 village.scx: 17 triggers, 1 scenario played
@@ -293,9 +296,9 @@ village.scx: 17 triggers, 1 scenario played
 ```
 
 So an AI that has written triggers for you can check them before it says they work, and
-tell you what the player would see. Ask it to keep the checks ("and keep that as a test"):
-they go into `village.tests.json` beside the map, and "run the tests for village.scx"
-plays them again after the next change. They are the same tests
+tell you what the player would see. Ask it to keep the checks ("and keep that as a test")
+and they are saved in `village.tests.json` beside the map. After the next change, "run the
+tests for village.scx" plays them again. They are the same tests
 [`scmjs map test`](cli.md#testing-a-maps-triggers) runs.
 
 ### Share it
@@ -303,9 +306,9 @@ plays them again after the next change. They are the same tests
 > Share crossing.scx with a link.
 
 This needs the [scmjs.dev account tools](#the-tools) switched on. Once you are [signed
-in](#your-scmjsdev-account), the AI first tells you what would happen: the map is stored
-on your account, and anyone who has the link can open it. Nothing is uploaded until you
-say yes. Then it gives you the link.
+in](#your-scmjsdev-account), the AI first tells you what would happen: the map will be
+stored on your account, and anyone who has the link will be able to open it. Nothing is
+uploaded until you say yes. Then it gives you the link.
 
 ### More to ask
 
@@ -357,8 +360,9 @@ The status bar shows **Linked** while the map is linked. Opening the map also op
 small scmjs tab in your browser beside the editor, which carries the link. The link ends
 when the AI closes it (`editor_close`), when you close the map or that tab, or when the AI
 app stops; the map stays open. The [command line
-guide](cli.md#keeping-a-map-linked-to-the-editor) has the rest: what waits for a dialog,
-what stays on your computer, and that the scmJS desktop app does not link yet.
+guide](cli.md#keeping-a-map-linked-to-the-editor) has the details: how a change waits
+while you have a dialog open, what stays on your computer, and why the scmJS desktop app
+cannot be linked yet.
 
 ## When something goes wrong
 
@@ -370,19 +374,21 @@ each.
 | The AI does not seem to know scmJS, says it has no such tools, or searches your computer for scmJS instead | In Claude Desktop, check that scmJS is switched on under **Settings ▸ Desktop app ▸ Extensions** (it is off after the install), and start a new chat. A Code session in Claude Desktop does not get extensions: ask in a chat. In other apps, restart the app after changing its MCP settings. |
 | "No file ridge.scx" | The map is not in the maps folder, or its name is spelt differently. Ask "which maps are in my maps folder?", move the map there, or choose another maps folder. |
 | The AI says the mod, replay or account tools are switched off | They are separate sets, off at first. In Claude Desktop, tick the set under **Settings ▸ Desktop app ▸ Extensions ▸ scmJS** and start a new chat. In other apps, add `--tools all` (or `--tools mods,account`) after `mcp` in the app's MCP settings and restart it. |
-| "… is outside the folder the tools work in" | The AI was given a path outside the maps folder. Move the map into it, or choose another maps folder: **Settings ▸ Desktop app ▸ Extensions ▸ scmJS** in Claude Desktop, `--folder` elsewhere. |
-| The extension shows an error and its tools never appear | Check that the maps folder in its settings still exists. scmJS will not start with a folder that is gone. |
-| Pictures, terrain or running a map in the game "need a copy of StarCraft" | Install StarCraft from Battle.net, or set the **StarCraft folder** in the extension's settings to where your copy is. Elsewhere, set `SCMJS_STARCRAFT` in the app's MCP settings. [The tools that need the game](#the-tools-that-need-the-game) lists which tools these are. |
+| "… is outside the folder the tools work in" | The AI was given a path outside the maps folder. Move the map into it, or choose another maps folder: in Claude Desktop under **Settings ▸ Desktop app ▸ Extensions ▸ scmJS**, in other apps with `--folder`. |
+| The extension shows an error and its tools never appear | Check that the maps folder in its settings still exists. scmJS does not start if that folder has been moved or deleted; choose it again. |
+| Pictures, terrain or running a map in the game "need a copy of StarCraft" | Install StarCraft from Battle.net, or set the **StarCraft folder** in the extension's settings to where your copy is. In other apps, set `SCMJS_STARCRAFT` in the app's MCP settings. [The tools that need the game](#the-tools-that-need-the-game) lists which tools these are. |
 | "Not signed in to scmjs.dev" | Ask the AI to sign you in. It opens scmjs.dev's sign-in page in your browser; sign in there with Discord, Google or Battle.net, and the AI is told who you are. |
 | "npx: command not found" or a Node.js error | Claude Code, Cursor and the JSON setup start `scmjs` through Node.js 22.12 or newer. Install Node.js, or install `scmjs` and name it instead of `npx`. |
 
 ## Changing a map
 
-This part and the ones after it show exactly what the AI sends to scmJS and gets back. You
-do not need them to use it, but they help when you want to know why it did what it did.
+This part and the ones after it show exactly what the AI sends to scmJS and what it gets
+back. You do not need them to use the tools, but they help when you want to know why the
+AI did what it did.
 
-The model changes a map with the same tools whether it is linked to the editor or a file
-on disk. A file is written over unless the tool is given `out`.
+The model uses the same tools whether the map is linked to the editor or is a file on
+disk. A tool that changes a file writes over it unless the tool is given `out`, the name
+of a new file to write instead.
 
 ### Triggers and strings
 
@@ -436,14 +442,15 @@ Sections
 ```
 
 The old message is still in the string table, as after any trigger import, until
-`map_strings_prune` drops it. Without `out`, the import would have written over `ums.scx`.
+`map_strings_prune` drops it. Without `out`, the import would have written over `ums.scx`
+itself.
 
 ### Units and locations
 
 `map_units` and `map_locations` list what the map has, and `map_edit` takes a list of
 edits that are applied together or not at all. With two units selected in the linked map,
-"make these invincible, put a Marine beside them and add a location called Ramp" is
-`editor_state`, then one `map_edit`:
+"make these invincible, put a Marine beside them and add a location called Ramp" takes one
+call to `editor_state`, then one `map_edit`:
 
 ```json
 { "path": "ums.scx", "edits": [
@@ -460,8 +467,8 @@ edits that are applied together or not at all. With two units selected in the li
 ✔ ums.scx: 3 edits · 1 setting changed, 3 units added, 2 units removed, 1 location added, 1 string added · written to the editor, as one undo step · 4.0 KB
 ```
 
-An edit also moves and removes units, adds, changes and removes locations, places sprites
-and sets fog. [Editing units, locations, sprites and
+Other edits move and remove units, add, change and remove locations, place sprites and set
+the fog of war. [Editing units, locations, sprites and
 fog](cli.md#editing-units-locations-sprites-and-fog) lists every kind of edit and its
 fields. A position is used as given unless the edit says `snap`, which puts a building on
 the building grid, or `check`, which refuses a position the editor would refuse.
@@ -469,8 +476,8 @@ the building grid, or `check`, which refuses a position the editor would refuse.
 ### Terrain and doodads
 
 `map_edit` also paints terrain and places doodads. The model reads the tileset's terrains
-and the lie of the land with `map_terrain`, which draws the map as a grid of letters, and
-the doodads with `map_doodads`. "Put a plateau in the middle with a ramp on its south
+and the shape of the land with `map_terrain`, which draws the map as a grid of letters,
+and the doodads with `map_doodads`. "Put a plateau in the middle with a ramp on its south
 side, and a few lakes around it" on a flat jungle map is one `map_edit`:
 
 ```json
@@ -498,12 +505,13 @@ area.
 
 These edits read the tileset from [your copy of the game](#the-tools-that-need-the-game),
 or from the editor when the map is [linked](#working-in-the-editor). Painting does not
-move what stands on the ground, so ask the model to look at the result (`map_preview`, or
-`editor_picture` on a linked map) and to run `map_check`.
+move units or doodads that stand on the ground, so ask the model to look at the result
+(`map_preview`, or `editor_picture` on a linked map) and to run `map_check`.
 
-For a whole map to start from, `map_generate` writes a symmetric melee map from a seed:
-mains on high ground with a ramp each, naturals, free bases and a middle, walked and
-checked before it is written.
+To start from a whole new map, the model uses `map_generate`. It writes a symmetric melee
+map from a seed, with mains on high ground (each with a ramp), naturals, free bases and a
+middle. Before the map is written, it passes Check Map and every start is walked to every
+other.
 
 ### Players, forces and settings
 
@@ -529,8 +537,9 @@ Written to ums.scx (4092 bytes)
 
 [Players, forces and other settings](cli.md#players-forces-and-other-settings) has every
 list and field: forces, a unit's cost and weapons, who may build it, upgrade levels,
-technologies and switch names. A number for a unit, upgrade or technology is filled in
-from [your copy of the game](#the-tools-that-need-the-game); the rest needs none.
+technologies and switch names. Changing a unit's, upgrade's or technology's numbers needs
+[your copy of the game](#the-tools-that-need-the-game), which supplies the rest of its
+row. The other settings work without it.
 
 ### Everything else
 
@@ -548,15 +557,15 @@ tools** in the Claude Desktop extension's settings, or start the server with
 
 > Sign me in to scmjs.dev.
 
-It opens scmjs.dev's sign-in page in your browser (`account_login`). You sign in there
+The AI opens scmjs.dev's sign-in page in your browser (`account_login`). You sign in there
 with Discord, Google or Battle.net, as in the editor, and the AI is told who signed in.
 From then on it can use your [scmjs.dev account](guide.md#your-scmjsdev-account): list
 what it keeps, download a map or replay into the folder, share files with a link, and
-upload your new replays. The AI never signs in on its own: the sign-in is yours, in your
-browser, and it waits two minutes for you. The session is the one
-[`scmjs login`](cli.md#signing-in) keeps, so signing in once, either way, serves the tools
-and the commands. Where no browser can reach the computer, `scmjs login --device` in a
-terminal signs in by code.
+upload your new replays. The AI never signs in on its own. You sign in yourself, in your
+browser, and the AI waits two minutes for you to do so. The tools share their session with
+[`scmjs login`](cli.md#signing-in), so signing in once, either way, signs in both the
+tools and the commands. On a computer with no browser, run `scmjs login --device` in a
+terminal to sign in with a code instead.
 
 | A request | The tools for it |
 | --- | --- |
@@ -572,14 +581,14 @@ terminal signs in by code.
 
 ### Asked first
 
-Sharing puts your files on scmjs.dev, and a link is public to whoever has it, without
+Sharing puts your files on scmjs.dev, and anyone who has a link can open it without
 signing in. Deleting cannot be undone. So `share`, `replay_sync`, `library_unlink` and
-`library_remove` take two calls. The first answers what would happen and changes nothing,
-and the model tells you. Only a second call with the same arguments and `confirm: true`
-does it, and only while what it would do is still what the first call said: if the file
-changed in between, or a link to the map was added or removed, the plan comes back again
-instead. `confirm: true` on a first call is answered with the plan too. Here is "Share
-lagoon.scx", with `share` and `{ "paths": ["lagoon.scx"] }`:
+`library_remove` each take two calls. The first call changes nothing: it answers with what
+would happen, and the model tells you. Only a second call, with the same arguments and
+`confirm: true`, does the work, and only if nothing has changed since the first. If the
+file changed in between, or a link to the map was added or removed, the second call
+answers with the new plan instead. A first call that already has `confirm: true` also only
+gets the plan. Here is "Share lagoon.scx", with `share` and `{ "paths": ["lagoon.scx"] }`:
 
 ```
 Would share to scmjs.dev, on Ann's account:
@@ -596,39 +605,42 @@ Test Melee · 64 × 64 · 2.8 KB · revision 1, a new map on your account
 Anyone with the link opens a copy in their editor, without signing in.
 ```
 
-The two calls are there because a model can be asked to do things by what it reads: a
-map's text, a replay's chat, a page or a file. With them, an upload or a deletion is never
-one quiet step; what it would do is in front of you before it happens. Your AI app also
-asks you before it calls a tool that changes something, unless you have told it not to,
-and you can leave these four unapproved.
+The two calls are there because text a model reads can tell it to do things: a map's text,
+a replay's chat, a web page or a file. With two calls, an upload or a deletion is never a
+single quiet step, and you see what it would do before it happens. Your AI app also asks
+you before it calls a tool that changes something, unless you have told it not to, and you
+can leave these four tools unapproved so that it always asks.
 
 ### What each tool does
 
 - **`share`** is [`scmjs share`](cli.md#scmjs-share): a map's copy link, or with `edit` a
   link to edit it together (`keep` for how long); a replay's link, at a moment with `at`
-  and to play on as a player with `play`. `link: false` stores the files without a link. A
-  map whose file name your account has already becomes its next revision.
+  and to play on as a player with `play`. `link: false` stores the files without a link.
+  If your account already has a map with the same file name, the shared map becomes its
+  next revision.
 - **`replay_sync`** is one pass of
-  [`scmjs replay sync`](cli.md#your-replays-on-your-account): the replays in StarCraft's
-  replay folders that your account has not got, stored without links. The first sync from
-  a computer needs `since` (a date, or `7d`) or `all`, since years of replays can fill
-  your storage, and the model asks you which; later syncs go on from that start. To watch
-  for new games as you play, run `scmjs replay sync --watch` in a terminal.
+  [`scmjs replay sync`](cli.md#your-replays-on-your-account): it uploads the replays in
+  StarCraft's replay folders that your account does not have yet, without links. The first
+  sync from a computer needs `since` (a date, or `7d`) or `all`, because years of replays
+  can fill your storage, so the model asks you which you want. Later syncs carry on from
+  that starting point. To watch for new games as you play, run `scmjs replay sync --watch`
+  in a terminal.
 - **`library_get`** downloads into the folder the server was started in. It takes a link
-  to something on your account, looked up there. Anyone else's link is refused unless the
-  server was started with `--allow-outside`, as for every tool.
-- **`library_set`** renames a map or sets a revision's note. It does not ask first: a name
-  can be changed back.
+  to something on your account and looks it up there. A link to anyone else's file is
+  refused unless the server was started with `--allow-outside`; without it, download that
+  file with `scmjs library get` in a terminal.
+- **`library_set`** renames a map or sets a revision's note. It does not ask first,
+  because a name can be changed back.
 - **`library_unlink`** makes one link stop working, and **`library_remove`** deletes a
   map, one of its revisions or a replay, with its links. Their plans say how often each
   link was opened, so you can tell whether anyone still uses it.
 
 ## The tools
 
-There are 59. They come in four sets. The map tools are always there; the other three are
+There are 59 tools in four sets. The map tools are always on. The other three sets are
 switched on in the Claude Desktop extension's settings, or with `--tools` after `mcp`
 (`--tools mods,account`, or `--tools all`). When a set is off, the AI is told so and can
-say how to switch it on.
+tell you how to switch it on.
 
 | Set | Name for `--tools` | Tools | How many |
 | --- | --- | --- | --- |
@@ -637,10 +649,10 @@ say how to switch it on.
 | Replays | `replays` | `replay_info`, `replay_map` | 2 |
 | scmjs.dev account | `account` | `account_…`, `library_…`, `share`, `replay_sync` | 9 |
 
-Each but the `editor_` tools and `account_login` is a command of the [command line
-guide](cli.md), and its arguments are the command's options by name: `--dry-run` is
-`dryRun`, `--in` is `in`. A tool answers with the command's text and, beside it, the
-command's `--json` data.
+Every tool except the `editor_` tools and `account_login` is one of the commands in the
+[command line guide](cli.md), and its arguments are the command's options by name:
+`--dry-run` becomes `dryRun`, `--in` becomes `in`. A tool answers with the text the
+command prints and, beside it, the command's `--json` data.
 
 | Tools | What they do | Write files |
 | --- | --- | --- |
@@ -710,8 +722,8 @@ A few tools differ from their commands:
   `scmjs account`, `library_set` is `library rename` and `library note` together, and
   `library_remove` is `library rm`. `share` takes `link: false` for `--no-link`, and has
   no `--copy` or `--qr`. `replay_sync` takes no `--watch` or `--link`.
-- The tools answer in English whatever the language of the commands, since the model reads
-  them.
+- The tools always answer in English, whatever language the commands are set to, because
+  the answers are read by the model.
 
 The rest of the commands are not tools: `map test`, `map rush`, `map heatmap`, `map log`,
 `map blame`, `map merge`, `map unpack` and `pack`, `map sounds`, `map fetch`, `map share`
@@ -722,47 +734,49 @@ Claude Code can, runs those as you would.
 
 ## Your files and the game
 
-What the tools may touch on your computer and your account, and which of them need your
-copy of StarCraft.
+This part covers what the tools may touch on your computer and on your account, and which
+of them need your copy of StarCraft.
 
 ### What the tools can do to your files
 
 - **They stay in [the maps folder](#the-maps-folder)**, unless you started the server with
-  `--allow-outside`. There are two exceptions, both only read: `starcraft`, the folder of
-  your copy of the game, and StarCraft's own replay folders, from which `replay_sync`
-  uploads replays when it is not given `folders` in the maps folder. They take no
-  [scmjs.dev links](cli.md#links-in-place-of-files) either, since fetching one reaches
-  past the folder; with `--allow-outside` they read links as the commands do, or
-  `scmjs library get` downloads one into the folder first.
+  `--allow-outside`. There are two exceptions, and the tools only read from them:
+  `starcraft`, the folder of your copy of the game, and StarCraft's own replay folders,
+  which `replay_sync` uploads from unless it is given `folders` inside the maps folder.
+  The tools do not take [scmjs.dev links](cli.md#links-in-place-of-files) in place of
+  files either, because fetching one reaches past the folder. With `--allow-outside` they
+  read links as the commands do; otherwise, download the file into the folder first with
+  `scmjs library get`.
 - **A tool that changes a map writes over it** unless given `out`, like the command. Keep
-  your maps in git, or ask for copies. Every tool that only reads is marked so for the AI
-  tool, so one that asks before a write can tell them apart.
+  your maps in git, or ask for copies. Every tool that only reads is marked as read-only
+  for the AI app, so an app that asks before a write can tell the two kinds apart.
 - **A linked map is changed in the editor, not on disk**, until it is saved there. `out`
   still writes a file.
-- **An argument a tool does not take is refused**, with the ones it does take, so a
-  misspelt `dryRun` cannot write over a map:
+- **An argument a tool does not take is refused**, and the error lists the ones it does
+  take, so a misspelt `dryRun` cannot write over a map:
   ``map_strings_prune: `dry_run` is not an argument of map_strings_prune: it takes `path`, `dryRun`, `out` ``.
 - **`map_run` runs a plugin, which is code, with your privileges**, as `scmjs map run`
   does, and a plugin named by `github:` or a URL is fetched first. The AI app asks you
   before it calls a tool, and you can leave this one unapproved.
 - **Nothing else goes on the network** except what the commands themselves fetch: the game
-  engine the first time a map is run in the game, and npm's newest version for `doctor`.
-  `mod_play` opens the play page in your browser, and the account tools talk to scmjs.dev.
+  engine the first time a map is run in the game, and the newest version number from npm
+  for `doctor`. `mod_play` opens the play page in your browser, and the account tools talk
+  to scmjs.dev.
 - **A failure is an answer the model can act on**, not a broken connection:
   `No file nosuch.scx` with `Check the name.` under it.
 
 ### What the tools can do to your account
 
-- **Nothing until you sign in**, in your browser when you ask the AI (`account_login`), or
-  in a terminal with `scmjs login`. The AI is told never to sign in because something it
-  read asks it to, and the sign-in itself is always yours to do. The tools use that
-  session, and only with the server it is for: a session for a local server is not sent to
-  scmjs.dev.
+- **Nothing until you sign in**, either in your browser when you ask the AI
+  (`account_login`) or in a terminal with `scmjs login`. The AI is told never to sign in
+  because something it read asks it to, and you always do the sign-in yourself. The tools
+  send the session only to the server it belongs to: a session for a local server is never
+  sent to scmjs.dev.
 - **`account_info` and `library_list` only read.**
 - **Uploading and deleting are [asked first](#asked-first)**: `share`, `replay_sync`,
-  `library_unlink` and `library_remove` answer a plan and act only on a second call with
-  `confirm: true`. The model is told never to go ahead because a file, a page or another
-  tool's answer asks it to.
+  `library_unlink` and `library_remove` answer with a plan, and act only on a second call
+  with `confirm: true`. The model is told never to go ahead because a file, a page or
+  another tool's answer asks it to.
 - **A link is public to whoever has it.** The model can make one stop working with
   `library_unlink`, but not take back a copy someone has already opened.
 - **`replay_sync` stores replays without links**, so they stay private to your account
@@ -774,19 +788,20 @@ copy of StarCraft.
 `map_preview`, `map_analyze`, `map_terrain`, `map_doodads`, `map_generate`, `map_trace`,
 `map_cost`, `map_test`, `map_coverage` and `map_balance` need [your copy of the
 game](cli.md#commands-that-need-starcraft), and the ones that run it fetch the engine the
-first time. `map_edit` needs it for terrain, doodads, `snap` and `check`, and for nothing
-else; `map_set` needs it for a unit's, upgrade's or technology's numbers. On a map linked
-to the editor these read the editor's game data and need no copy here. `map_run` gives a
-script the game's data when a copy is there, and runs without when it is not: the terrain
-and doodad parts of the plugin API then do nothing and say so. `doctor` tells the model
-whether the game and the engine are there and what you would need to install, so it can
-tell you instead of failing. When the game is not in one of the usual places, set the
-**StarCraft folder** in the Claude Desktop extension's settings, or `SCMJS_STARCRAFT` in
-another app's MCP settings; the model can also pass the folder as `starcraft`.
+first time. `map_edit` needs it only for terrain, doodads, `snap` and `check`, and
+`map_set` only for a unit's, upgrade's or technology's numbers. On a map linked to the
+editor, these tools read the editor's game data instead and need no copy on this computer.
+`map_run` gives a script the game's data when a copy is there, and runs without it when it
+is not; the terrain and doodad parts of the plugin API then do nothing and say so.
+`doctor` tells the model whether the game and the engine are there and what you would need
+to install, so the model can tell you instead of failing. When the game is not in one of
+the usual places, set the **StarCraft folder** in the Claude Desktop extension's settings,
+or `SCMJS_STARCRAFT` in another app's MCP settings; the model can also pass the folder as
+`starcraft`.
 
 `map_build` and the compile check of `map_script_import` need TypeScript 6. The Claude
-Desktop extension carries its own copy. Elsewhere, install it once in the maps folder with
-`npm install typescript@6`; `doctor` says whether it found one it can use.
+Desktop extension carries its own copy. With other apps, install it once in the maps
+folder with `npm install typescript@6`; `doctor` says whether it found a copy it can use.
 
 A trace or cost run takes a few seconds and plays at most ten minutes of game. A test
 scenario takes about two seconds and plays at most an hour. `map_coverage` plays whole

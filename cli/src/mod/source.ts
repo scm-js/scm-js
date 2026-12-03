@@ -141,7 +141,7 @@ export async function folderManifest(dir: string): Promise<ModManifest | null> {
   let text: string;
   try { text = await readFile(file, "utf8"); } catch { return null; }
   try { JSON.parse(text); } catch (e) {
-    throw new CliError(t("{file} is not valid JSON: {why}", { file, why: (e as Error).message }), t("Mend it in a text editor, or unpack the mod again into a new folder."), 2);
+    throw new CliError(t("{file} is not valid JSON: {why}", { file, why: (e as Error).message }), t("Fix it in a text editor, or unpack the mod again into a new folder."), 2);
   }
   try { return readManifest(text); } catch (e) { throw new CliError((e as Error).message, null, 2); }
 }

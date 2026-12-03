@@ -98,7 +98,7 @@ describe("scmjs map rush: the runner", () => {
   it("says when the engine's map runner is older than map rush, a unit does not walk, or the game refuses the map", async () => {
     const copy = classicCopy(tmp());
     // The trace's stand-in ignores --rush and runs the triggers, as a runner from before it would.
-    await expect(runRush(aMap(), { engine: stagedEngine(tmp()).dir, starcraft: copy })).rejects.toThrow(/is from before map rush/);
+    await expect(runRush(aMap(), { engine: stagedEngine(tmp()).dir, starcraft: copy })).rejects.toThrow(/is too old for map rush/);
     await expect(runRush(aMap(), { engine: stagedEngine(tmp(), false).dir, starcraft: copy })).rejects.toThrow(/has no map runner/);
     const flyer = runRush(aMap(), { engine: rushEngine(), starcraft: copy, unit: 43 });
     await expect(flyer).rejects.toThrow(/The Mutalisk does not walk/);

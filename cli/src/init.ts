@@ -414,7 +414,7 @@ export async function initFolder(folder: string, o: InitOptions = {}): Promise<I
       } else {
         covered = false;
         files.push({ path: show(workflow), state: "kept", detail: t("there already, and it does not check {folder}/ (--force replaces it)", { folder: prefix || "." }), content: lack.join("\n") + "\n" });
-        notes.push(t("{file} is not one this command wrote, so it was left as it is: add {globs} to the maps it checks.", { file: WORKFLOW_PATH, globs: lack.join(", ") }));
+        notes.push(t("{file} was not written by this command, so it was left as it is: add {globs} to the maps it checks yourself.", { file: WORKFLOW_PATH, globs: lack.join(", ") }));
       }
     }
   }
@@ -439,7 +439,7 @@ export async function initFolder(folder: string, o: InitOptions = {}): Promise<I
     if (current !== null && !o.force && !OLD_SETTINGS[key]?.includes(current)) return { key, value, state: "other", current };
     if (!o.print) {
       const r = git(top, "config", key, value);
-      if (!r.ok) throw new CliError(t("git config {key} did not take: {error}", { key, error: r.err.split("\n")[0] }));
+      if (!r.ok) throw new CliError(t("git config {key} failed: {error}", { key, error: r.err.split("\n")[0] }));
     }
     return { key, value, state: "set", current };
   });
@@ -453,7 +453,7 @@ export async function initFolder(folder: string, o: InitOptions = {}): Promise<I
     const from = mapGlobs(prefix, maps.map((m) => m.file)).join(" ");
     notes.push(t("{n, plural, one {# map fails} other {# maps fail}} the check the workflow runs (errors or warnings): {maps}. To start from where the maps are, from the repository's top: scmjs map check {globs} --write-baseline, then commit .scmjs-baseline.json, which the workflow reads; only new findings fail it then.", { n: failing.length, maps: failing.slice(0, 5).join(", ") + (failing.length > 5 ? ", …" : ""), globs: from }));
   }
-  if (maps.some((m) => m.script === null)) notes.push(t("This build of scmjs has no TrigScript compiler, so maps with a script were not looked for."));
+  if (maps.some((m) => m.script === null)) notes.push(t("This build of scmjs has no TrigScript compiler, so it did not look for maps with a script."));
 
   return { folder: dir, repository, created, printed: !!o.print, maps, skipped, files, git: settings, notes };
 }
@@ -506,7 +506,7 @@ export function printInit(r: InitResult): string[] {
     const of = r.git.filter((g) => group(g.key) === prefix);
     const set = of.filter((g) => g.state === "set"), kept = of.filter((g) => g.state === "kept");
     if (set.length) rowsOut.push([`${mark.ok} git config ${prefix}`, t("set: {keys}", { keys: set.map((g) => short(g.key)).join(", ") })]);
-    if (kept.length) rowsOut.push([pc.dim(`· git config ${prefix}`), pc.dim(t("left alone: {keys} already so", { keys: kept.map((g) => short(g.key)).join(", ") }))]);
+    if (kept.length) rowsOut.push([pc.dim(`· git config ${prefix}`), pc.dim(t("left alone: {keys} already set", { keys: kept.map((g) => short(g.key)).join(", ") }))]);
   }
   for (const g of r.git.filter((x) => x.state === "other")) rowsOut.push([`${mark.warn} git config ${g.key}`, t("left alone: it is \"{current}\" (--force sets \"{value}\")", { current: g.current ?? "", value: g.value })]);
   return [

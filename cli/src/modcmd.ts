@@ -86,7 +86,7 @@ and mod.json says which and why. Sounds, maps and every other file are copied as
 files too (never run). The names beside the tables and in the AI script come from the mod's own string tables, else
 your copy of the game's. A folder an earlier unpack wrote is refused, since your edits are there: --force replaces
 it whole (its dot files, such as .git, are kept).`))
-    .addOption(forceOption(t("replace a mod folder that is there")))
+    .addOption(forceOption(t("replace an existing mod folder")))
     .action(async (path: string, dir: string, o: { json?: boolean; palette: string; starcraft?: string; force?: boolean }) => {
       const base = await gameFilesOrNull(o.starcraft);
       const source = await openMod(path, base);
@@ -170,7 +170,7 @@ Exits 1 when there is an error.`))
   modCmd.command("new").description(t("an empty mod folder: mod.json and a README")).argument("<folder>").addOption(json)
     .option("--name <name>", t("the mod's name (the folder's by default)"))
     .option("--tables <names>", t("start from the game's own tables, as text from your copy of the game: units,weapons,… or all"))
-    .addOption(forceOption(t("replace a mod folder that is there")))
+    .addOption(forceOption(t("replace an existing mod folder")))
     .addOption(underMod())
     .action(async (dir: string, o: { json?: boolean; name?: string; tables?: string; force?: boolean; starcraft?: string }) => {
       const tables = o.tables === undefined ? undefined : parseTables(o.tables);
@@ -222,7 +222,7 @@ does.`) + "\n\n" + t(`BROWSER=none opens no browser: the command prints the page
 address goes to standard error, and the result to standard output once the page has taken the mod.`))
     .action(async (path: string, o: { json?: boolean; map?: string; bot?: string; race?: string; start?: boolean; starcraft?: string; play?: string }) => {
       if (o.bot && !o.map) throw new CliError(t("--bot needs --map: the bot plays on a map."), null, 2);
-      if (o.race && !o.bot) throw new CliError(t("--race is the bot's: use it with --bot."), null, 2);
+      if (o.race && !o.bot) throw new CliError(t("--race sets the bot's race: use it with --bot."), null, 2);
       if (o.start && !o.bot) throw new CliError(t("--start is for a game with a bot: use it with --bot (a map alone always starts at once)."), null, 2);
       const bot = o.bot ? playBotOf(o.bot) : null;
       const base = await gameFilesOrNull(o.starcraft);

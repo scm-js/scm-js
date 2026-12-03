@@ -47,7 +47,7 @@ export interface Commit {
 
 /** A revision as the person gave it: refused when it would read as an option of git's. */
 function checkRevision(rev: string): void {
-  if (!rev || rev.startsWith("-")) throw new CliError(rev ? t("{rev} is not a revision", { rev }) : t("An empty revision is not a revision"), t("A commit, branch or tag (HEAD~3, main, v1.0), or a range A..B."), 2);
+  if (!rev || rev.startsWith("-")) throw new CliError(rev ? t("{rev} is not a revision", { rev }) : t("An empty string is not a revision"), t("A commit, branch or tag (HEAD~3, main, v1.0), or a range A..B."), 2);
 }
 
 /**

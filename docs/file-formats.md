@@ -24,17 +24,17 @@ that way.
 
 An archive whose file list was removed, as protectors often do, still opens. The editor
 asks for the members the scenario refers to (its sounds, its script files) by name, so
-they are still listed and editable. Any member it cannot name is carried across a save
-exactly as stored, and the Save dialog says how many there are. A bare `.chk` cannot hold
-them.
+they are still listed and editable. Any member it cannot name is saved exactly as it was
+stored, and the Save dialog says how many there are. A bare `.chk` has no archive, so it
+cannot hold them.
 
-Carrying a member as stored keeps the archive's hash table, the index of its files, at its
-old size. Protectors often size that table to the files they wrote and fill it with
-members nothing names, so a save may have no room for its own files. The game opens a
-member only by a name the scenario carries, so a member that no such name reaches is never
-opened. When the table is full, the save leaves those members out and writes a new table,
-and the Save dialog says how many it leaves out. If it still has no room, it drops the
-archive's file list next, since the game does not read it.
+Because those members are copied as stored, the archive's hash table (the index of its
+files) keeps its old size. Protectors often size that table to the files they wrote and
+fill it with members nothing names, so a save may have no room for its own files. The game
+opens a member only by a name the scenario carries, so a member that no such name points
+to is never opened. When the table is full, the save leaves those members out and writes a
+new table, and the Save dialog says how many it left out. If there is still no room, the
+save also drops the archive's file list, which the game does not read.
 
 The Save dialog's **Archive** fold decides how the scenario is stored:
 
@@ -46,17 +46,19 @@ The Save dialog's **Archive** fold decides how the scenario is stored:
 | **Encrypt** | StarEdit's light encryption of the members. It hides nothing from a map editor; some tools expect it. |
 
 A map is written back the way it was opened: a map that came in as PKWARE goes out as
-PKWARE. A new map gets StarEdit's layout, PKWARE and encrypted. A member stored with a
-method the editor can read but not write is kept exactly as it was stored, as long as it
-is unchanged: a sound StarEdit stored with the game's own sound compression (ADPCM, about
-a quarter of the size and slightly lossy) stays that size instead of growing about four
-times as plain PCM. A sound replaced in the Sound Editor is written afresh, with whichever
-layout the dialog shows. A member stored with zlib or bzip2 is not kept that way in a map
-written for every version of the game, which could not read it.
+PKWARE. A new map gets StarEdit's layout, PKWARE and encrypted.
 
-A file that holds no scenario at all (not a single section a map has, such as a text file
-given a map's name) is refused when opened, rather than opened as an empty map that a save
-would then write over it.
+Some members are stored with a method the editor can read but not write. As long as such a
+member is unchanged, it is kept exactly as it was stored. For example, a sound StarEdit
+stored with the game's own sound compression (ADPCM, about a quarter of the size and
+slightly lossy) stays that size, instead of growing about four times as plain PCM. A sound
+you replace in the Sound Editor is written fresh, with the compression the dialog shows.
+The exception is a member stored with zlib or bzip2 in a map written for every version of
+the game: older versions cannot read those methods, so the member is written again with
+the compression the dialog shows.
+
+The editor refuses to open a file that holds no scenario at all, such as a text file given
+a map's name. Opening it as an empty map would let the next save overwrite the file.
 
 ### Built maps
 
@@ -89,11 +91,11 @@ map uses what it is for. The game never opens them.
 | `scmjs\copies.bin` | Where [copied terrain](guide.md#copied-terrain) was painted, so a later stroke that cuts into a patch can lay it again. |
 | `scmjs\dataset.json` | The data set the map was made with ([A map remembers its data set](game-data.md#a-map-remembers-its-data-set)). |
 
-Every save keeps them, *Smallest that plays* included. All but the last follow undo and
-Resize, and a change to one reaches everyone on a shared map. The pins and the borrowed
-record are checked against the map's size when read, and one left at another size is read
-as absent. An editor that writes the map without these members loses the pins and the
-record, not the terrain: the tiles are in the scenario like any others.
+Every save keeps them, *Smallest that plays* included. All but the data set record follow
+undo and Resize, and a change to one reaches everyone on a shared map. The pins and the
+borrowed record are checked against the map's size when read, and one left at another size
+is read as absent. An editor that writes the map without these members loses the pins and
+the record, not the terrain: the tiles are in the scenario like any others.
 
 ## The scenario
 
@@ -126,19 +128,21 @@ Every piece of text in the map lives in one string table, [`STR `](chk-format.md
 [`STRx`](chk-format.md#strx) on a Remastered map), and other sections point into it by
 number. The editor reads `STRx` where the game does, in a `VER` 64 or 206 file, and there
 it wins over `STR`. A `STRx` in any other revision is kept in the file as it is, and the
-editor shows the `STR` text players see. The editor never renumbers the table on save,
-since sections it carries as bytes still point at the old numbers; a string that stops
-being used is blanked, not removed. `STR` counts its offsets in 16 bits, so its text must
-fit in 64 KB: Save refuses a map whose strings run past that, and Check Map says which.
-Shorter text, or a Remastered revision with `STRx`, fixes it. A table the map was opened
-with is written back as the file had it until some text in it changes, so only an edited
-one can be refused.
+editor shows the `STR` text players see.
+
+The editor never renumbers the table on save, because sections it carries as bytes still
+point at the old numbers. A string that is no longer used is blanked, not removed. `STR`
+counts its offsets in 16 bits, so its text must fit in 64 KB. Save refuses a map whose
+strings go past that, and Check Map says which strings they are. To fix it, shorten the
+text, or move the map to a Remastered revision, whose `STRx` table has no such limit. A
+string table is written back exactly as it was opened until some of its text changes, so
+only a table you have edited can be refused.
 
 The table does not say which character encoding its text is in. The editor guesses as the
 game would read it and shows the guess in Scenario ▸ Map Revision, where you can change
-it. The text is written back in that encoding; a character it cannot hold becomes `?`,
-which Check Map and the Save dialog report. The [`STR`](chk-format.md#str) page says how
-the guess is made.
+it. The text is written back in that encoding. A character the encoding cannot hold is
+written as `?`, and Check Map and the Save dialog report it. The
+[`STR`](chk-format.md#str) page says how the guess is made.
 
 ### Known and unknown sections
 
@@ -163,11 +167,12 @@ stands:
 `ISOM`, `MASK`, `WAV `, `CRGB`, `SWNM`, the CUWP slots and every settings table may be
 missing from a map, and the editor does not add one to a file that had none: a map without
 `MASK` stays without it, rather than gaining an all-clear fog table. The one exception is
-a change of revision, below. The game is stricter. A melee game never reads `MASK`, the
-CUWP slots or the settings tables, but a Use Map Settings game needs them and stops at the
-start without them (see [What a map needs](chk-format.md#what-a-map-needs)). The editor
-shows a map with no `MASK` fully fogged, which is how a melee game starts. A map with no
-`ISOM` cannot use the isometric brush until the record is rebuilt.
+a change of revision (see [Revisions](#revisions)). The game is stricter. A melee game
+never reads `MASK`, the CUWP slots or the settings tables, but a Use Map Settings game
+needs them and stops at the start without them (see [What a map
+needs](chk-format.md#what-a-map-needs)). The editor shows a map with no `MASK` fully
+fogged, which is how a melee game starts. A map with no `ISOM` cannot use the isometric
+brush until the record is rebuilt.
 
 ## Saving
 
@@ -217,9 +222,10 @@ of any map you are still working on.
 A save that writes over a file keeps what it replaced. The desktop app copies the old file
 to a `.bak` beside it (`Lagoon.scx` to `Lagoon.scx.bak`). A browser cannot write beside
 the file, so it keeps the last three versions of each file name in its own storage, listed
-in File ▸ Previous Versions…. A download replaces nothing, so Firefox and Safari have
-nothing to keep. While a map has unsaved changes, the editor also keeps a recovery copy of
-it, offered at the next start if the editor closed without saving.
+in File ▸ Previous Versions…. In Firefox and Safari a save is a download, which replaces
+nothing, so there is nothing to keep. While a map has unsaved changes, the editor also
+keeps a recovery copy of it, and offers it at the next start if the editor closed without
+saving.
 
 The user guide covers both: [Saving](guide.md#saving) and [Recovery
 copies](guide.md#recovery-copies).
@@ -251,14 +257,14 @@ What the revision changes in the file:
 Scenario ▸ Map Revision changes the revision. It rewrites `VER ` and `TYPE`, switches the
 string table between `STR ` and `STRx` for Remastered (and the text to UTF-8 with it), and
 sets the encoding the text is written in. Every string keeps its number, so triggers and
-locations still point at the right text. A `VER` 64 map, Remastered's revision without
-Brood War, keeps its revision: Map Revision offers it only for a map that already is one.
-Sections the new revision needs and the file lacks are added — `COLR` for Brood War, the
-settings tables of the new layout from the game's defaults — so the map still starts in
-the game. Tables the new revision no longer needs are not discarded; the Save dialog lists
-what will be written. A map moved to StarCraft 1.00 or Hybrid whose players do not have
-their slots' own colours gains a `CRGB`, the only place Remastered reads colours in those
-revisions.
+locations still point at the right text. A `VER` 64 map (Remastered's revision without
+Brood War) keeps its revision: Map Revision offers that revision only for a map that
+already has it. Sections the new revision needs and the file lacks are added — `COLR` for
+Brood War, the settings tables of the new layout from the game's defaults — so the map
+still starts in the game. Tables the new revision no longer needs stay in the file, and
+the Save dialog lists every section it will write. A map moved to StarCraft 1.00 or Hybrid
+whose players do not have their slots' own colours gains a `CRGB`, the only place
+Remastered reads colours in those revisions.
 
 ## New maps
 
@@ -308,9 +314,9 @@ What happens to a finding depends on what the repair would change:
 Preferences ▸ Plugins ▸ Repair can make the plugin ask before every repair. Tools ▸ Repair
 Map… runs the same check by hand.
 
-The editor does not add protection. The Save dialog can strip the editor-only sections,
-which is the part of protection that costs an editor something, and that is as far as it
-goes.
+The editor does not add protection. The Save dialog can leave out the editor-only
+sections, which is the part of protection that makes a map harder to edit, but it does
+nothing more.
 
 ## Looking at the bytes
 

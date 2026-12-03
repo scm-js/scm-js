@@ -120,7 +120,7 @@ settings need one. A name the map or the game does not have stops everything: no
       // A pipe always gets the map, changed or not, so the next step has one.
       const { changes, set, changed, written: w, asciiOnly } = await setMap(opened, { name: o.name, description: o.description, revision: o.revision, encoding: o.encoding, settings, starcraft: o.starcraft, out: o.out ?? null, dryRun: o.dryRun, always: piped });
       if (o.json) { print(JSON.stringify({ file: input.path, changes, ...(set ? { settings: set.changes, game: set.game } : {}), ...(asciiOnly ? { encoding: "plain ASCII text, the same in every encoding" } : {}), dryRun: !!o.dryRun, written: w }, null, 2)); return; }
-      const note = asciiOnly ? `${mark.info} ${t("The map's text is plain ASCII, the same in every encoding, so the encoding has nothing to change")}` : null;
+      const note = asciiOnly ? `${mark.info} ${t("The map's text is plain ASCII, which is the same in every encoding, so changing the encoding changes nothing")}` : null;
       const where = w ? `${dot}${t("written to {out}", { out: outName(w) })}${dot}${size(w.bytes)}` : o.dryRun && changed ? pc.dim(` ${t("(--dry-run: nothing written)")}`) : "";
       if (!changed) { say(piped, note, `${mark.ok} ${pc.bold(input.name)}: ${t("nothing changed")}${where}`); return; }
       const said = [
@@ -227,7 +227,7 @@ tileset and the unit tables. A list without them needs no copy.`))
     .option("--tiles <x0,y0,x1,y1>", t("only those inside this rectangle, in tiles"))
     .option("--all", t("list every unit; by default a long list is cut at {n}", { n: UNIT_ROWS }))
     .addHelpText("after", t(`
-A row a unit: its index (its place in the file, from 0, which scmjs map edit takes), type, player, position in
+One row per unit: its index (its place in the file, from 0, which scmjs map edit takes), type, player, position in
 pixels and in tiles, and the properties its record sets. The filters narrow the list and all of them must hold; a
 unit is inside an area when its centre is.`))
     .action(async (file: string, o: { json?: boolean; unit?: string; player?: string; location?: string; rect?: string; tiles?: string; all?: boolean }) => {
@@ -248,7 +248,7 @@ unit is inside an area when its centre is.`))
 
   map.command("locations").description(t("the map's locations with their number, name, bounds and the units inside")).argument("<map>", t("the map; - reads it from standard input")).addOption(json)
     .addHelpText("after", t(`
-A row a location: its number as triggers count it (which scmjs map edit takes, as it takes the name), its name, its
+One row per location: its number as triggers count it (which scmjs map edit takes, as it takes the name), its name, its
 box in pixels and the tiles the box touches, and how many units have their centre inside.`))
     .action(async (file: string, o: { json?: boolean }) => {
       const { input, doc } = await openMap(file);
@@ -286,7 +286,7 @@ scmjs map set --settings sets them.`))
     .option("--no-grid", t("the table alone"))
     .addOption(starcraftOption())
     .addHelpText("after", t(`
-A row a terrain of the map's tileset: the letter the grid draws it with, its name and id (scmjs map edit's
+One row per terrain in the map's tileset: the letter the grid draws it with, its name and id (scmjs map edit's
 paint_terrain takes either), its height (low, mid, high: a cliff forms between two heights), whether buildings
 go on it, and the tiles it covers. Then the map, or the area asked for, as a grid: a character a cell, the terrain
 most of the cell is, lower case for low ground. A tile under a cliff, a shore or a doodad counts as the terrain the
@@ -309,7 +309,7 @@ isometric lattice gives it. The terrains are read from your own copy of StarCraf
     .option("--all", t("list every row; by default a long list is cut at {n}", { n: DOODAD_ROWS }))
     .addOption(starcraftOption())
     .addHelpText("after", t(`
-A row a doodad on the map: its index (its place in the file, from 0, which scmjs map edit's remove_doodads takes),
+One row per doodad on the map: its index (its place in the file, from 0, which scmjs map edit's remove_doodads takes),
 its name and id, its top-left tile and its size in tiles. Then the tileset's categories; with --category or
 --palette, the doodads that can be placed, each with the ground StarEdit lets it go on. A doodad has no name of
 its own: it is its category and its id. The doodads are read from your own copy of StarCraft.`))
@@ -577,7 +577,7 @@ script does not compile.`))
       if (file === STDIO && from.includes(STDIO)) throw new CliError(t("The map and the script cannot both come from standard input"), t("Name one of them as a file."), 2);
       const changes: Record<string, string | null> = await scriptFilesFrom(from);
       for (const name of o.remove ?? []) {
-        if (name in changes) throw new CliError(t("{name} is both given and removed.", { name }), null, 2);
+        if (name in changes) throw new CliError(t("{name} is both added and removed.", { name }), null, 2);
         changes[name] = null;
       }
       const { input, doc } = await openMap(file);

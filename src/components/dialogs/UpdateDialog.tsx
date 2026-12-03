@@ -92,7 +92,7 @@ export function UpdateDialog({ entry }: DialogProps) {
           {state.phase === "downloaded" && (
             <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 8 }}>
               <Button size="sm" variant="primary" disabled={installing} onClick={() => void install()}>{t("Restart and install")}</Button>
-              <span className="hint">{t("Or leave it — it is applied the next time scmJS quits.")}</span>
+              <span className="hint">{t("Or leave it, and it will be installed the next time scmJS quits.")}</span>
             </div>
           )}
         </Group>

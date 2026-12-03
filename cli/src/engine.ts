@@ -77,9 +77,9 @@ async function fetchBytes(url: string): Promise<Uint8Array> {
   try {
     r = await fetch(url);
   } catch (e) {
-    throw new CliError(t("{url} could not be fetched ({message}).", { url, message: String(e instanceof Error ? e.message : e) }), t("The engine comes from the play page once; connect, or name a folder that has it with --engine."));
+    throw new CliError(t("{url} could not be fetched ({message}).", { url, message: String(e instanceof Error ? e.message : e) }), t("The engine is downloaded from the play page once; connect to the network, or name a folder that holds it with --engine."));
   }
-  if (!r.ok) throw new CliError(t("{url} answered {status}.", { url, status: r.status }), t("The engine comes from the play page once; name a folder that has it with --engine if the page is down."));
+  if (!r.ok) throw new CliError(t("{url} answered {status}.", { url, status: r.status }), t("The engine is downloaded from the play page once; if the page is down, name a folder that holds it with --engine."));
   return plain(new Uint8Array(await r.arrayBuffer()));
 }
 
@@ -353,7 +353,7 @@ function findCopy(named: string | undefined): { folder: string; kind: "remastere
   for (const folder of usualGameFolders()) {
     const kind = gameCopyKind(folder);
     if (!kind) continue;
-    if (settingBad && !saidSetting) { saidSetting = true; process.stderr.write(`${mark.warn} ${t("SCMJS_STARCRAFT names {setting}, which is not a copy of StarCraft; playing with the one in {folder}.", { setting: setting!, folder })}\n`); }
+    if (settingBad && !saidSetting) { saidSetting = true; process.stderr.write(`${mark.warn} ${t("SCMJS_STARCRAFT names {setting}, which is not a copy of StarCraft; using the one in {folder} instead.", { setting: setting!, folder })}\n`); }
     return { folder, kind };
   }
   if (settingBad) throw new CliError(t("SCMJS_STARCRAFT names {setting}, which is not a copy of StarCraft, and there is none in the usual places.", { setting: setting! }), t("A Remastered installation (with .build.info) or a 1.16.1 one (StarDat.mpq, BrooDat.mpq and patch_rt.mpq)."), 2);

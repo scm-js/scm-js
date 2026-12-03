@@ -190,6 +190,6 @@ describe("the reader over HTTP", () => {
 
   it("says so when the server will not answer ranges", async () => {
     const reader = httpRangeReader("https://example.test/x.zip", { fetch: async () => new Response(null, { status: 200, headers: { "content-length": "10" } }) });
-    await expect(readZipDirectory(reader)).rejects.toThrow(/has to support ranges/);
+    await expect(readZipDirectory(reader)).rejects.toThrow(/must support range requests/);
   });
 });

@@ -197,9 +197,9 @@ export function addGameCommands(map: Command): void {
     .addHelpText("after", t(`
 The game itself runs the map as Use Map Settings, your seat idle and the computers as the map has them, for the
 frames given, and every condition it asks and action it runs is noted. Prints each trigger with how often it fired,
-when first and last and whose it is, then the ones that never fired and which condition said no last. The engine is
-fetched once from the play page (about 25 MB) and the game's own files come from your copy of StarCraft, as for
-scmjs bot run. Exits 2 when the game could not start.
+when first and last and whose it is, then the ones that never fired and which condition was the last to fail. The
+engine is fetched once from the play page (about 25 MB) and the game's own files come from your copy of StarCraft,
+as for scmjs bot run. Exits 2 when the game could not start.
 
 With --replay the game is the replay's: its players' commands are played to its end (or --frames), and the first
 and last firings are the game's clock. With a map named as well, that map is played in place of the replay's own,
@@ -223,7 +223,7 @@ runs is weighed as Remastered charges for it (TrigScript's model, measured on th
 on average where the triggers ran and at the most, against what a frame can carry, then the costliest triggers.
 With --replay, the cost of the replay's game, as map trace --replay plays it.`))
     .action(async (file: string | undefined, o: GameOptions & ReplayOptions & { weigh?: string }, cmd: Command) => {
-      if (o.order) throw new CliError(t("--order is map trace's: map cost lists the costliest triggers."), null, 2);
+      if (o.order) throw new CliError(t("--order is a map trace option; map cost lists the costliest triggers instead."), null, 2);
       const every = everyOf(o, cmd), seed = whole(o.seed, "seed");
       const g = await gameRun(file, o, cmd);
       const overlay = overlayOf(o);
@@ -250,7 +250,7 @@ Exits 2 when the game could not start.`))
       const { input, doc } = await openMap(file);
       // Said before the game starts, as map analyze and map balance say it.
       const starts = startPlaces(doc).length;
-      if (starts < 2) throw new CliError(starts ? t("{file} has one start location: a rush is walked between two or more.", { file: input.name }) : t("{file} has no start locations: a rush is walked between two or more.", { file: input.name }), t("A melee map places a Start Location for each player."), 2);
+      if (starts < 2) throw new CliError(starts ? t("{file} has one start location: map rush needs two or more.", { file: input.name }) : t("{file} has no start locations: map rush needs two or more.", { file: input.name }), t("A melee map places a Start Location for each player."), 2);
       const game = await gameMap(doc, input.path, input.name);
       if (game.converted && !o.json) note(pc.dim(t("{name} is in the StarCraft 1.00 form, which the engine does not run: a copy converted to Brood War is run instead", { name: input.name })));
       const r = await runRush(game.path, { unit, seed, limit, starcraft: o.starcraft, engine: o.engine, live: o.json ? undefined : note });
@@ -287,7 +287,7 @@ Exits 2 for a map with fewer than two start locations.`) + `
   map.command("balance").description(t("is the map fair to every start? games played over and over, a row a start location")).argument("<map>", t("the map")).addOption(json)
     .requiredOption("--bots <files>", t("one bot (it plays the game's computer) or two, comma separated; a race after a colon: mybot.scmbot:p"))
     .option("--races <races>", t("the races a side plays when it has none of its own: letters of z, t, p and r (random) run together, or words with commas"), "r")
-    .option("--games <n>", t("rounds: every pairing once a seed, seeds 1 to n"), "8")
+    .option("--games <n>", t("rounds: every pairing plays once per seed, seeds 1 to n"), "8")
     .option("--seeds <list>", t("the seeds to play, comma separated, in place of --games"))
     .option("--frames <n>", t("stop a game nobody has won after this many frames (24 a second)"), "30000")
     .option("--parallel <n>", t("games at once (default: up to 4, as this computer's cores and memory allow)"))
@@ -362,7 +362,7 @@ The engine and your copy of StarCraft are needed, as for scmjs map trace. docs.s
     .action(mapTestAction);
 
   test.command("record").description(t("a scenario from a replay: the game played on the map, its end written as expectations to trim")).argument("<map>", t("the map")).argument("<replay>", t("the replay to play on it")).addOption(json)
-    .option("--name <name>", t("the scenario's name (the replay's file name by default); a scenario of that name is written anew"))
+    .option("--name <name>", t("the scenario's name (the replay's file name by default); a scenario with that name is replaced"))
     .option("--tests <file>", t("the tests file to write into (<map>.tests.json beside the map)"))
     .option("--frames <n>", t("frames to play (the replay's length by default)"))
     .addOption(starcraftOption())
@@ -461,9 +461,9 @@ is kept in scmjs's cache, so a second run with more replays plays only the new o
     .addOption(engineOption())
     .addHelpText("after", "\n" + t(`Each replay's game is played on the map in the game itself, as scmjs map trace --replay plays one, and every
 trigger's firings are counted. Prints each trigger with the games it fired in, how often in all and when first,
-then the ones that never fired and which condition said no last. Only Use Map Settings games of this map count
+then the ones that never fired and which condition was the last to fail. Only Use Map Settings games of this map count
 (the same map, or one with the same name and size); a folder's replays are taken with its sub-folders'. A game
-whose players' commands parted from the map counts what fired before that, and is said. Needs your copy of
+whose players' commands went out of step with the map counts what fired before that, and is said. Needs your copy of
 StarCraft. Exits 1 with --strict when a trigger never fired, 2 when no replay could be counted.`) + `
   scmjs map coverage td.scx replays/
   scmjs map coverage td.scx replays/ --tests --strict --format github`)

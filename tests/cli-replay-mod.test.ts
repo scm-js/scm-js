@@ -145,7 +145,7 @@ describe("scmjs replay info and a replay's mod", () => {
     const whole = plain();
     const e = await loadReplayInput(input(whole.subarray(0, Math.floor(whole.length / 2)), "cut.rep")).catch((x) => x);
     expect(e).toBeInstanceOf(CliError);
-    expect(e.message).toMatch(/^cut\.rep is not a replay this can read/);
+    expect(e.message).toMatch(/^cut\.rep is not a replay scmjs can read/);
     expect(e.exitCode).toBe(2);
   });
 

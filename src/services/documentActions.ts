@@ -373,20 +373,20 @@ export async function saveDocument(store: Store, req: SaveRequest, write: SaveWr
       const k = kept.result;
       if (k.kind === "failed") {
         logWarn("document", "Could not keep the file the save replaced", { file: baseName(outcome.fileName), message: k.message });
-        store.set(pushToastAtom, { kind: "warn", title: t("The previous file was not kept"), detail: t("The save went through, but the file it replaced could not be kept: {message}", { message: k.message }) });
+        store.set(pushToastAtom, { kind: "warn", title: t("The previous file was not kept"), detail: t("The map was saved, but the previous file could not be kept: {message}", { message: k.message }) });
       } else {
         logInfo("document", k.kind === "bak" ? "Kept the replaced file as .bak" : "Kept the replaced file in storage", { file: baseName(outcome.fileName), ...(k.kind === "stored" && k.bakFailed ? { bakFailed: k.bakFailed } : {}) });
         // The desktop app meant to write a .bak and could not: say so every time, not just once.
-        if (k.kind === "stored" && k.bakFailed) store.set(pushToastAtom, { kind: "warn", title: t("No .bak was written"), detail: t("{message} The file the save replaced is in File ▸ Previous Versions… instead.", { message: /[.!?…]$/.test(k.bakFailed.trim()) ? k.bakFailed.trim() : `${k.bakFailed.trim()}.` }) });
+        if (k.kind === "stored" && k.bakFailed) store.set(pushToastAtom, { kind: "warn", title: t("No .bak was written"), detail: t("{message} The previous file is in File ▸ Previous Versions… instead.", { message: /[.!?…]$/.test(k.bakFailed.trim()) ? k.bakFailed.trim() : `${k.bakFailed.trim()}.` }) });
       }
     }
     for (const u of built.unprepared) {
       store.set(pushToastAtom, { kind: "error", ttl: 0, title: t("{label} is not up to date in this file", { label: u.label }), detail: /[.!?…]$/.test(u.message.trim()) ? u.message.trim() : `${u.message.trim()}.` });
     }
     if (built.problem) {
-      store.set(pushToastAtom, { kind: built.stopped ? "warn" : "error", ttl: 0, title: t("Saved without the built part"), detail: t("{problem} The file holds the map as the editor shows it; what the build adds is not in it until a save goes through.", { problem: /[.!?…]$/.test(built.problem.trim()) ? built.problem.trim() : `${built.problem.trim()}.` }) });
+      store.set(pushToastAtom, { kind: built.stopped ? "warn" : "error", ttl: 0, title: t("Saved without the built part"), detail: t("{problem} The file holds the map as the editor shows it. What the build adds will be in the file after the next successful save.", { problem: /[.!?…]$/.test(built.problem.trim()) ? built.problem.trim() : `${built.problem.trim()}.` }) });
     } else if (!built.builtBy && built.absent.length > 0) {
-      store.set(pushToastAtom, { kind: "warn", ttl: 0, title: t("Saved without the built part"), detail: t("This map was built by {labels} when it was opened. Nothing that is running does that now, so the file holds only the map as the editor shows it.", { labels: built.absent.map((b) => b.label).join(", ") }) });
+      store.set(pushToastAtom, { kind: "warn", ttl: 0, title: t("Saved without the built part"), detail: t("When this map was opened, part of it was built by {labels}. Nothing running now builds it, so the file holds only the map as the editor shows it.", { labels: built.absent.map((b) => b.label).join(", ") }) });
     }
     return true;
   } catch (err) {
@@ -428,7 +428,7 @@ function keptNote(k: KeptPrevious | null): string {
 export async function openRecentInto(store: Store, entry: RecentEntry): Promise<boolean> {
   const handle = entry.handleKey ? await loadHandle<MapFileHandle>(entry.handleKey) : null;
   if (!handle || !(await ensurePermission(handle as MapFileHandle & { kind: "file" }, "read"))) {
-    store.set(statusMessageAtom, handle ? t("The browser did not allow reading {name} again — open it with File ▸ Open.", { name: entry.name }) : t("{name} cannot be reopened from here — this browser keeps no file handles; open it with File ▸ Open.", { name: entry.name }));
+    store.set(statusMessageAtom, handle ? t("The browser did not allow reading {name} again. Open it with File ▸ Open.", { name: entry.name }) : t("{name} cannot be reopened from here because this browser does not remember files. Open it with File ▸ Open.", { name: entry.name }));
     if (!handle && entry.handleKey) store.set(recentFilesAtom, store.get(recentFilesAtom).map((r) => (r.name === entry.name ? { name: r.name, at: r.at } : r)));
     return false;
   }
@@ -436,7 +436,7 @@ export async function openRecentInto(store: Store, entry: RecentEntry): Promise<
   try {
     file = await handle.getFile();
   } catch (err) {
-    store.set(statusMessageAtom, t("Could not read {name}: {message} — it may have moved.", { name: entry.name, message: err instanceof Error ? err.message : String(err) }));
+    store.set(statusMessageAtom, t("Could not read {name}: {message}. The file may have been moved or deleted.", { name: entry.name, message: err instanceof Error ? err.message : String(err) }));
     store.set(recentFilesAtom, store.get(recentFilesAtom).filter((r) => r.name !== entry.name));
     void removeHandle(entry.handleKey!);
     return false;
@@ -455,7 +455,7 @@ export function closeMapIn(store: Store) {
   const name = store.get(mapFilePathAtom) ?? store.get(mapNameAtom);
   store.set(closeDocumentAtom);
   const next = store.get(scenarioAtom) ? store.get(mapFilePathAtom) ?? store.get(mapNameAtom) : null;
-  store.set(statusMessageAtom, next ? t("Closed {name} — {next} is in front.", { name, next }) : t("Closed the scenario — File ▸ New or Open to continue."));
+  store.set(statusMessageAtom, next ? t("Closed {name} — {next} is in front.", { name, next }) : t("Closed the map. Use File ▸ New or File ▸ Open to continue."));
 }
 
 /**
@@ -473,7 +473,7 @@ export function editCopyIn(store: Store): boolean {
     fileName: null, reason: "new", into: "tab",
   });
   store.set(mapModifiedAtom, true);
-  store.set(statusMessageAtom, t("A copy of {name} to edit — Save asks where to keep it.", { name }));
+  store.set(statusMessageAtom, t("Opened a copy of {name} to edit. Save asks where to keep it.", { name }));
   return true;
 }
 

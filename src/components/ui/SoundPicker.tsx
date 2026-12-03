@@ -189,7 +189,7 @@ export function SoundField({ value, onChange, scenario, unit, width = 360 }: Sou
               </div>
               <div className="sound-pop-foot hint">
                 {stock
-                  ? t("A sound of the game's plays from the game's own files; nothing is added to the map.")
+                  ? t("A sound from the game plays from the game's own files, so nothing is added to the map.")
                   : loading
                     ? ""
                     : source?.kind === "none" || !source

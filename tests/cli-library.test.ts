@@ -159,7 +159,7 @@ describe("scmjs library", () => {
     const head = await planRemoval("Ridge", { ...deps, revision: 3 });
     expect(removalLines(head)).toEqual(["Deletes revision 3 of Ridge (2.8 KB), and the link to it.", "People with that link can no longer open it.", "Links to the newest revision open revision 2 from then on."]);
     expect(removalLines(await planRemoval("game.rep", deps))).toEqual(["Deletes the replay Fighting Spirit · PvT · Ann vs Bob (9 B) and its link.", "People with that link can no longer watch it."]);
-    await fails(planRemoval("Test map", { ...deps, revision: 1 }), /keeps its last revision/, 2);
+    await fails(planRemoval("Test map", { ...deps, revision: 1 }), /has only one revision/, 2);
     expect(s.seen.some((x) => x.route.startsWith("DELETE"))).toBe(false);
     await removeFromLibrary(head, deps);
     expect(s.maps[0].revisions.map((r) => r.number)).toEqual([1, 2]);

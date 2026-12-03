@@ -32,7 +32,7 @@ export function addMapCommands(map: Command): void {
   map.command("info").description(t("a map's size, players, units, triggers and its check")).argument("<maps...>").addOption(json)
     .option("--table", t("one row per map, for a folder of them"))
     .action(async (files: string[], o: { json?: boolean; table?: boolean }) => {
-      if (o.table && o.json) throw new CliError(t("--table and --json are two forms of the same report: take one"), null, 2);
+      if (o.table && o.json) throw new CliError(t("--table and --json are two forms of the same report: choose one"), null, 2);
       if (!o.table) { await eachFile(files, !!o.json, mapInfo); return; }
       const reports = (await eachFile(files, true, mapInfo, true, true)).filter((r): r is MapReport & { rawName: string } => !!r && !("error" in (r as object))).map((r) => ({ ...r, name: r.rawName }));
       if (!reports.length) return;
@@ -46,7 +46,7 @@ export function addMapCommands(map: Command): void {
     .option("--all", t("list notes too, not only errors and warnings"))
     .option("--strict", t("fail on warnings as well as errors"))
     .addOption(formatOption())
-    .option("--baseline [file]", t("report and fail only on findings the file does not hold ({file} by default)", { file: BASELINE_FILE }))
+    .option("--baseline [file]", t("report and fail only on findings that are not in the baseline file ({file} by default)", { file: BASELINE_FILE }))
     .option("--write-baseline [file]", t("write the maps' findings now as the baseline, and fail on none"))
     .addHelpText("after", t(`
 Exits 1 when a map has errors (or warnings, with --strict): fit for a CI step. In a GitHub workflow,
@@ -131,7 +131,7 @@ A map with many old findings can still be held to that: --write-baseline keeps t
   map.command("new").description(t("a new map: flat ground, start locations laid out, the file written")).argument("<map>", t("the file to write: .scx, .scm or .chk (.scx added to a name without one); - for standard output")).addOption(json)
     .option("--size <WxH>", t("width and height, each 64, 96, 128, 192 or 256"), "128x128")
     .option("--tileset <name>", t("badlands, platform, install, ashworld, jungle, desert, ice or twilight"), "badlands")
-    .option("--name <text>", t("the map's name; the file's by default"))
+    .option("--name <text>", t("the map's name (the file name by default)"))
     .option("--description <text>", t("the map's description"), "")
     .option("--players <n>", t("start locations for players 1 to n, as Auto-place lays them; the other slots closed"), "0")
     .option("--layout <how>", t("{layouts}: how the start locations are laid out (ring by default; needs --players)", { layouts: LAYOUTS.join(t(" or ")) }))
@@ -154,7 +154,7 @@ arguments give the same file. Exits 2 when the file is there (--force overwrites
       const piped = given === STDIO;
       // A map's extension, or none (then the revision's); anything else is refused rather than written under it.
       const ext = extname(given);
-      if (!piped && ext && !/^\.(scm|scx|chk)$/i.test(ext)) throw new CliError(t("{file} is not a map's name: a map is .scx, .scm or .chk", { file: given }), null, 2);
+      if (!piped && ext && !/^\.(scm|scx|chk)$/i.test(ext)) throw new CliError(t("{file} is not a map file name: a map ends in .scx, .scm or .chk", { file: given }), null, 2);
       const file = piped || ext ? given : `${given}.${MAP_EXTENSIONS[revision]}`;
       refuseJsonOnPipe(piped, o.json, "newMap");
       if (!piped) refuseOverwrite(file, o.force, t("--force overwrites it."));
@@ -171,7 +171,7 @@ arguments give the same file. Exits 2 when the file is there (--force overwrites
     .option("--seed <n>", t("the same seed and options give the same map (a new one each time without)"))
     .option("--symmetry <how>", `${GEN_SYMMETRIES.join(", ")}`)
     .option("--style <how>", t("{styles}: an open middle, or one narrowed by more high ground", { styles: GEN_STYLES.join(t(" or ")) }), "open")
-    .option("--name <text>", t("the map's name; the file's by default"))
+    .option("--name <text>", t("the map's name (the file name by default)"))
     .option("--rush", t("then walk a unit between the starts in the game, as scmjs map rush does"))
     .addOption(starcraftOption())
     .addOption(forceOption())
@@ -189,7 +189,7 @@ thrown away and the next one tried. Exits 1 when none passes, 2 when an option i
     .action(async (file: string, o: GenerateFlags & { json?: boolean; rush?: boolean; force?: boolean; engine?: string }) => {
       const piped = file === STDIO;
       refuseJsonOnPipe(piped, o.json, "newMap");
-      if (piped && o.rush) throw new CliError(t("--rush walks the map in the game, which needs it in a file"), t("Name a file to write."), 2);
+      if (piped && o.rush) throw new CliError(t("--rush walks the map in the game, which needs the map in a file"), t("Name a file to write."), 2);
       if (!piped) refuseOverwrite(file, o.force, t("--force overwrites it."));
       const name = o.name !== undefined ? mapText(o.name) : piped ? "Generated" : nameFromFile(file);
       const { report } = await runGenerate(file, o, name);

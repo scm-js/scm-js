@@ -486,7 +486,7 @@ export function verdictsOf(l: Layout): Verdict[] {
   // Ground between the starts.
   const apart = l.pairs.filter((p) => p.ground === null);
   if (l.terrain.walkable === 0) warn(t("No ground on the map is walkable: its tiles are blank or all cliff and water."));
-  else if (apart.length === l.pairs.length) warn(t("No two starts are joined by ground: an island map, played by air or drop."));
+  else if (apart.length === l.pairs.length) warn(t("No two starts are joined by ground. This is an island map, played by air or by drop."));
   else if (apart.length) warn(t("No ground joins {pairs}.", { pairs: listed(apart.map((p) => t("{a} and {b}", { a: p.a, b: p.b }))) }));
   if (l.shortest && l.longest && apart.length < l.pairs.length) {
     if (l.pairs.length === 1) info(t("One pair of starts: {tiles} by ground, {ratio}× the straight line.", { tiles: tilesText(l.shortest.ground!), ratio: String(l.shortest.ratio) }));
@@ -524,7 +524,7 @@ export function verdictsOf(l: Layout): Verdict[] {
     for (const s of l.starts) {
       if (!s.natural?.sharedWith.length || seen.has(s.natural.base)) continue;
       seen.add(s.natural.base);
-      warn(t("Starts {list} have the same nearest base at ({x}, {y}) for a natural.", { list: listed([s.player, ...s.natural.sharedWith].sort((a, b) => a - b)), x: s.natural.at.x, y: s.natural.at.y }));
+      warn(t("Starts {list} share the same natural: the base at ({x}, {y}).", { list: listed([s.player, ...s.natural.sharedWith].sort((a, b) => a - b)), x: s.natural.at.x, y: s.natural.at.y }));
     }
     const with_ = l.starts.filter((s) => s.natural);
     if (with_.length >= 2) {
@@ -676,7 +676,7 @@ export function layoutReport(input: Pick<Input, "path" | "name">, scn: Scenario,
 export async function analyzeMap(input: Input, map: OpenedMap, o: AnalyzeOptions, stdout: Writable = process.stdout): Promise<{ report: AnalyzeReport; lines: string[] }> {
   const t0 = performance.now();
   const scn = map.scenario;
-  if (o.scale !== undefined && o.picture === undefined) throw new CliError(t("--scale is the picture's: give --out a file to write too"), null, 2);
+  if (o.scale !== undefined && o.picture === undefined) throw new CliError(t("--scale sets the picture's scale: give --out a file to write the picture to"), null, 2);
   const scale = o.scale === undefined ? DEFAULT_PNG_SCALE : Number(o.scale);
   if (!(PNG_SCALES as readonly number[]).includes(scale)) throw new CliError(t("--scale takes {scales}, not \"{value}\"", { scales: PNG_SCALES.join(", "), value: String(o.scale) }), null, 2);
   const count = startPlaces(map).length;

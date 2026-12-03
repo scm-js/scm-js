@@ -197,7 +197,7 @@ describe("a data set already here that has the map's terrain", () => {
     store.set(gameDataSourceAtom, game);
     await updateMissingTerrain(store, modMap(), 1578);
     const [toast] = store.get(toastsAtom);
-    expect(toast.detail).toBe("1 tile of this Jungle World map is terrain neither StarCraft 1.16.1 nor Remastered has: the map was made for a mod, and here those tiles are drawn hatched. Cosmonarchy, a data set installed here, has this terrain.");
+    expect(toast.detail).toBe("1 tile of this Jungle World map is terrain that neither StarCraft 1.16.1 nor Remastered has. The map was made for a mod, and those tiles are drawn hatched. Cosmonarchy, a data set installed here, has this terrain.");
     expect(toast.actions?.map((a) => a.label)).toEqual(["Switch to Cosmonarchy", "Choose the mod's folder…", "Game Data…"]);
     expect(toast.actions?.map((a) => a.keep === true)).toEqual([false, true, false]);
     // A map on Remastered's additions: the Remastered copy before the mod's, and no folder to choose.
@@ -206,7 +206,7 @@ describe("a data set already here that has the map's terrain", () => {
     const other = createStore();
     other.set(gameDataSourceAtom, game);
     await updateMissingTerrain(other, added, 1578);
-    expect(other.get(toastsAtom)[0].detail).toBe("1 tile of this Jungle World map is from what StarCraft: Remastered added, which the files in use have not got, so here they are drawn hatched. StarCraft: Remastered, a data set installed here, has this terrain.");
+    expect(other.get(toastsAtom)[0].detail).toBe("1 tile of this Jungle World map is from StarCraft: Remastered's additions to the tileset. The game files in use do not have them, so they are drawn hatched. StarCraft: Remastered, a data set installed here, has this terrain.");
     expect(other.get(toastsAtom)[0].actions?.map((a) => a.label)).toEqual(["Switch to StarCraft: Remastered", "Game Data…"]);
   });
 });
@@ -220,8 +220,8 @@ describe("the notice when the data set in use lacks a map's terrain", () => {
     const scn = modMap();
     await updateMissingTerrain(store, scn, 1578);
     expect(toasts(store)).toHaveLength(1);
-    expect(toasts(store)[0]).toMatchObject({ kind: "warn", ttl: 0, title: "StarCraft: Brood War has not got some of this map's terrain" });
-    expect(toasts(store)[0].detail).toBe("1 tile of this Jungle World map is terrain neither StarCraft 1.16.1 nor Remastered has: the map was made for a mod, and here those tiles are drawn hatched. Choose the mod's folder to draw from its files now, with nothing installed, or add the mod as a data set (Help ▸ Game Data…).");
+    expect(toasts(store)[0]).toMatchObject({ kind: "warn", ttl: 0, title: "StarCraft: Brood War does not have some of this map's terrain" });
+    expect(toasts(store)[0].detail).toBe("1 tile of this Jungle World map is terrain that neither StarCraft 1.16.1 nor Remastered has. The map was made for a mod, and those tiles are drawn hatched. Choose the mod's folder to draw from its files now, with nothing installed, or add the mod as a data set (Help ▸ Game Data…).");
     expect(toasts(store)[0].actions?.map((a) => a.label)).toEqual(["Choose the mod's folder…", "Game Data…"]);
     // A repaint, or the same answer again, says nothing more.
     await updateMissingTerrain(store, scn, 1578);
@@ -236,11 +236,11 @@ describe("the notice when the data set in use lacks a map's terrain", () => {
     store.set(gameDataSourceAtom, game);
     await updateMissingTerrain(store, scn, null);
     await updateMissingTerrain(store, scn, 1578);
-    expect(toasts(store).map((t) => t.title)).toEqual(["StarCraft: Brood War has not got some of this map's terrain"]);
+    expect(toasts(store).map((t) => t.title)).toEqual(["StarCraft: Brood War does not have some of this map's terrain"]);
     // Remastered's files lack it too, and that is a data set of its own.
     store.set(gameDataSourceAtom, remastered);
     await updateMissingTerrain(store, scn, 2046);
-    expect(toasts(store).map((t) => t.title)).toEqual(["StarCraft: Remastered has not got some of this map's terrain"]);
+    expect(toasts(store).map((t) => t.title)).toEqual(["StarCraft: Remastered does not have some of this map's terrain"]);
   });
 
   it("counts Remastered's additions beside a mod's tiles over a 1.16 copy, since both are hatched", async () => {
@@ -249,7 +249,7 @@ describe("the notice when the data set in use lacks a map's terrain", () => {
     const scn = modMap();
     scn.tiles.fill(1600 << 4, 20, 23);
     await updateMissingTerrain(store, scn, 1578);
-    expect(toasts(store)[0].detail).toBe("1 tile of this Jungle World map is terrain neither StarCraft 1.16.1 nor Remastered has, and 3 more are from what Remastered added: the map was made for a mod, and here those tiles are drawn hatched. Choose the mod's folder to draw from its files now, with nothing installed, or add the mod as a data set (Help ▸ Game Data…).");
+    expect(toasts(store)[0].detail).toBe("1 tile of this Jungle World map is terrain that neither StarCraft 1.16.1 nor Remastered has, and 3 more are from Remastered's additions to the tileset. The map was made for a mod, and those tiles are drawn hatched. Choose the mod's folder to draw from its files now, with nothing installed, or add the mod as a data set (Help ▸ Game Data…).");
   });
 
   it("goes with the map: another map in front takes it down, and coming back does not repeat it", async () => {
@@ -294,7 +294,7 @@ describe("the notice when the data set in use lacks a map's terrain", () => {
     const scn = createScenario({ width: 64, height: 64, era: DESERT, name: "r" });
     scn.tiles.fill(800 << 4, 0, 3);
     await updateMissingTerrain(store, scn, 1520);
-    expect(toasts(store)[0].detail).toBe("3 tiles of this Desert map are from what StarCraft: Remastered added, which the files in use have not got, so here they are drawn hatched. Help ▸ Game Data… adds StarCraft: Remastered from your installation.");
+    expect(toasts(store)[0].detail).toBe("3 tiles of this Desert map are from StarCraft: Remastered's additions to the tileset. The game files in use do not have them, so they are drawn hatched. Help ▸ Game Data… adds StarCraft: Remastered from your installation.");
     expect(toasts(store)[0].actions?.map((a) => a.label)).toEqual(["Game Data…"]);
     // A map of the game's own tiles says nothing.
     const plain = createScenario({ width: 64, height: 64, era: DESERT, name: "p" });

@@ -241,7 +241,7 @@ export function UnitSettingsDialog({ entry }: DialogProps) {
       showApply
       onOk={apply}
       guard={guard}
-      footerLeft={<div className="row"><Button size="sm" onClick={resetAll} title={t("Every type back to its dat defaults, every player back to the global availability")}><RotateCcw size={11} /> {" "}{t("Reset all to defaults")}</Button><span className="mono hint">{t("writes {sections}", { sections })}</span></div>}
+      footerLeft={<div className="row"><Button size="sm" onClick={resetAll} title={t("Reset every unit type to its units.dat defaults, and every player to the global availability")}><RotateCcw size={11} /> {" "}{t("Reset all to defaults")}</Button><span className="mono hint">{t("writes {sections}", { sections })}</span></div>}
     >
       <div className="split" style={{ ["--split" as string]: "260px" }}>
         <UnitList selected={sel} onSelect={setSel} dataSet={dataSet} />
@@ -417,7 +417,7 @@ export function UpgradeSettingsDialog({ entry }: DialogProps) {
       showApply
       onOk={apply}
       guard={guard}
-      footerLeft={<div className="row"><Button size="sm" onClick={resetAll} title={t("Every upgrade back to its dat costs, every player back to the default levels")}><RotateCcw size={11} /> {" "}{t("Reset all to defaults")}</Button><span className="mono hint">{t("writes {sections}", { sections })}</span></div>}
+      footerLeft={<div className="row"><Button size="sm" onClick={resetAll} title={t("Reset every upgrade to its upgrades.dat costs, and every player to the default levels")}><RotateCcw size={11} /> {" "}{t("Reset all to defaults")}</Button><span className="mono hint">{t("writes {sections}", { sections })}</span></div>}
     >
       <div className="split" style={{ ["--split" as string]: "260px" }}>
         <CatalogueList items={upgradeItems(dataSet)} selected={sel} onSelect={setSel} placeholder={t("Find upgrade… (name or id)")} />
@@ -563,7 +563,7 @@ export function TechSettingsDialog({ entry }: DialogProps) {
       showApply
       onOk={apply}
       guard={guard}
-      footerLeft={<div className="row"><Button size="sm" onClick={resetAll} title={t("Every ability back to its dat costs, every player back to the default availability")}><RotateCcw size={11} /> {" "}{t("Reset all to defaults")}</Button><span className="mono hint">{t("writes {sections}", { sections })}</span></div>}
+      footerLeft={<div className="row"><Button size="sm" onClick={resetAll} title={t("Reset every ability to its techdata.dat costs, and every player to the default availability")}><RotateCcw size={11} /> {" "}{t("Reset all to defaults")}</Button><span className="mono hint">{t("writes {sections}", { sections })}</span></div>}
     >
       <div className="split" style={{ ["--split" as string]: "260px" }}>
         <CatalogueList items={techItems(dataSet)} selected={sel} onSelect={setSel} placeholder={t("Find technology… (name or id)")} />

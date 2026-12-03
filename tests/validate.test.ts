@@ -29,7 +29,7 @@ describe("validateScenario", () => {
 
   it("reports missing required sections by revision and game type", () => {
     const missing = (scn: ReturnType<typeof fresh>) => texts(scn).filter((t) => /^(error|warn): Missing/.test(t));
-    const UMS = "— a Use Map Settings game of this map stops as it starts. Melee and the other game types do not need them.";
+    const UMS = ". A Use Map Settings game of this map ends as soon as it starts. Melee and the other game types do not need them.";
     // A Brood War map needs only the `x` settings layouts, like Blizzard's own, and only
     // for Use Map Settings: a melee game never reads them.
     const bw = fresh();
@@ -37,9 +37,9 @@ describe("validateScenario", () => {
     expect(missing(bw)).toEqual([]);
     bw.dirty.delete("UNIx");
     bw.dirty.delete("MASK");
-    expect(missing(bw)).toEqual([`warn: Missing MASK, UNIx ${UMS}`]);
+    expect(missing(bw)).toEqual([`warn: Missing MASK, UNIx${UMS}`]);
     bw.triggers.push(newTrigger());
-    expect(missing(bw)).toEqual([`error: Missing MASK, UNIx ${UMS}`]);
+    expect(missing(bw)).toEqual([`error: Missing MASK, UNIx${UMS}`]);
     // And COLR, which every game of a Brood War file reads, and TRIG, which Remastered's map list needs.
     const colr = fresh();
     colr.dirty.delete("COLR");
@@ -53,10 +53,10 @@ describe("validateScenario", () => {
     expect(missing(hybrid)).toEqual([]);
     hybrid.dirty.delete("UPGS");
     hybrid.dirty.delete("PUPx");
-    expect(missing(hybrid)).toEqual([`warn: Missing UPGS ${UMS}`]);
+    expect(missing(hybrid)).toEqual([`warn: Missing UPGS${UMS}`]);
     const orig = fresh();
     orig.fileVersion = 59;
-    expect(missing(orig)).toEqual([`warn: Missing UNIS, UPGS, TECS, UPGR, PTEC ${UMS}`]);
+    expect(missing(orig)).toEqual([`warn: Missing UNIS, UPGS, TECS, UPGR, PTEC${UMS}`]);
     for (const n of ORIGINAL) orig.dirty.add(n);
     for (const n of ["UNIx", "UPGx", "TECx", "PUPx", "PTEx", "COLR"]) orig.dirty.delete(n);
     expect(missing(orig)).toEqual([]);
@@ -86,7 +86,7 @@ describe("validateScenario", () => {
     scn.units.push(makeUnit(null, START_LOCATION, 9, 600, 600, 5));
     const ums = texts(scn);
     expect(ums).toContain("info: No start location for Player 3 (slot is Computer): in a Use Map Settings game the view starts at the top-left corner.");
-    expect(ums.some((t) => t.startsWith("error: Player 10 has a start location. Only Players 1–8 can"))).toBe(true);
+    expect(ums.some((t) => t.startsWith("error: Player 10 has a start location, but only Players 1–8 can"))).toBe(true);
   });
 
   it("says once that several players have no start location", () => {
@@ -125,7 +125,7 @@ describe("validateScenario", () => {
     scn.locations[1] = { left: 0, top: 0, right: 32, bottom: 32, nameIndex: 1, elevationFlags: 0 };
     const out = texts(scn);
     expect(out.some((t) => t.startsWith("error: Terran Marine (Player 1) is outside the map"))).toBe(true);
-    expect(out.some((t) => t.startsWith("warn: Location 63 'Anywhere' is not the whole map"))).toBe(true);
+    expect(out.some((t) => t.startsWith("warn: Location 63, 'Anywhere', does not cover the whole map"))).toBe(true);
     expect(out).toContain("info: Locations 0 and 1 are both named 'v'.");
     const empty = fresh();
     empty.units = [];
@@ -133,7 +133,7 @@ describe("validateScenario", () => {
     expect(texts(empty)).toContain("info: The map has no units.");
     const many = fresh();
     for (let i = 0; i < UNIT_LIMIT + 1; i++) many.units.push(makeUnit(null, 0, 0, 100, 100, 10 + i));
-    expect(texts(many).some((t) => t.includes("the game holds at most 1700"))).toBe(true);
+    expect(texts(many).some((t) => t.includes("The game holds at most 1700"))).toBe(true);
   });
 
   it("checks what triggers refer to", () => {
@@ -186,12 +186,12 @@ describe("validateScenario", () => {
 
   it("reports ISOM health when given", () => {
     const scn = fresh();
-    expect(texts(scn, { isom: { kind: "missing" } }).some((t) => t.includes("no ISOM section"))).toBe(true);
+    expect(texts(scn, { isom: { kind: "missing" } }).some((t) => t.includes("no isometric terrain data (ISOM)"))).toBe(true);
     // Only what a rebuild would recover is warned about: 25 mismatched of which 5 no
     // lattice can describe is a 20% repair, and the 5 are nobody's to fix.
     const ready = (stale: boolean, mismatched: number, inherent: number) =>
       ({ isom: { kind: "ready", report: { rects: 100, mismatched, inherent, stale } } }) as const;
-    expect(texts(scn, ready(true, 25, 5))).toContain("warn: ISOM is behind the tiles on 20% of the map (the Repair plugin rebuilds it: Tools ▸ Repair Map…).");
+    expect(texts(scn, ready(true, 25, 5))).toContain("warn: The isometric terrain data (ISOM) does not match the tiles on 20% of the map. The Repair plugin can rebuild it (Tools ▸ Repair Map…).");
     expect(texts(scn, ready(false, 14, 14)).some((t) => t.includes("ISOM"))).toBe(false);
     expect(texts(scn, ready(false, 0, 0)).some((t) => t.includes("ISOM"))).toBe(false);
   });
@@ -210,10 +210,10 @@ describe("scenario (UMS) checks", () => {
     const scn = fresh();
     scn.triggers.push(trigger([PlayerGroup.Player1], [action(ActionType.Victory)]));
     let out = texts(scn);
-    expect(out).toContain("warn: No trigger gives Player 2 Victory; in a scenario a player wins only when a trigger says so.");
+    expect(out).toContain("warn: No trigger gives Player 2 Victory. In a scenario, a player wins only when a trigger says so.");
     // Player 1's Victory defeats Player 2; nothing makes Player 1 lose.
     expect(out).toContain("warn: Nothing makes Player 1 lose: no Defeat, and no Victory or Draw for another player. A scenario does not end when a player's units are gone.");
-    expect(out.some((t) => t.startsWith("info: No Set Mission Objectives for Player 1, Player 2"))).toBe(true);
+    expect(out.some((t) => t.startsWith("info: No Set Mission Objectives action for Player 1, Player 2"))).toBe(true);
     // All Players covers everyone; a force covers its members.
     scn.triggers.push(trigger([PlayerGroup.AllPlayers], [action(ActionType.Defeat)]));
     scn.forces.playerForce[1] = 2;
@@ -299,7 +299,7 @@ describe("terrain made for a mod", () => {
     palette: new Uint8Array(1024), minitiles: new Uint8Array(0), megatileRefs: new Uint32Array(0), megatileCount: 0,
     extended: false, megatileFlags: new Uint16Array(0), groups: decodeCv5(new Uint8Array(groups * 52)),
   });
-  const terrain = (scn: ReturnType<typeof fresh>, ctx = {}) => texts(scn, ctx).filter((line) => /StarCraft has not got|Remastered added|does not have/.test(line));
+  const terrain = (scn: ReturnType<typeof fresh>, ctx = {}) => texts(scn, ctx).filter((line) => /StarCraft does not have|Remastered added|does not have/.test(line));
   /** Jungle: 1,578 groups in 1.16, 2,046 in Remastered, 4,095 in Cosmonarchy. */
   const jungle = () => {
     const scn = createScenario({ width: 64, height: 64, era: 4, name: "j" });
@@ -311,16 +311,16 @@ describe("terrain made for a mod", () => {
 
   it("takes a group past Remastered's table for a mod's, by all twelve bits", () => {
     expect(terrain(jungle())).toEqual([
-      expect.stringMatching(/^warn: 2 tiles are terrain StarCraft has not got, in 1\.16\.1 or Remastered \(the first at 4, 3\)\. The map was made for a mod, and it draws and plays as made only with that mod's files\.$/),
+      expect.stringMatching(/^warn: 2 tiles are terrain that StarCraft does not have, in either 1\.16\.1 or Remastered \(the first at 4, 3\)\. The map was made for a mod, and it draws and plays as intended only with that mod's files\.$/),
       expect.stringMatching(/^info: 1 tile is from what StarCraft: Remastered added to this tileset \(the first at 0, 6\)/),
     ]);
-    expect(validateScenario(jungle()).find((i) => i.text.includes("StarCraft has not got"))?.target).toEqual({ kind: "dialog", id: "gameData" });
+    expect(validateScenario(jungle()).find((i) => i.text.includes("StarCraft does not have"))?.target).toEqual({ kind: "dialog", id: "gameData" });
   });
 
   it("says the same over the game's own tilesets, 1.16's or Remastered's", () => {
     for (const groups of [1578, 2046]) {
       expect(terrain(jungle(), { tileset: tilesetOf(groups) }).map((line) => line.slice(0, 30)), `${groups} groups`).toEqual([
-        "warn: 2 tiles are terrain Star",
+        "warn: 2 tiles are terrain that",
         "info: 1 tile is from what Star",
       ]);
     }
@@ -330,6 +330,6 @@ describe("terrain made for a mod", () => {
     // The mod is the data set: its tiles are its own, including those numbered among Remastered's additions.
     expect(terrain(jungle(), { tileset: tilesetOf(4095) })).toEqual([]);
     // A mod's tileset that stops short of group 3,734.
-    expect(terrain(jungle(), { tileset: tilesetOf(3000) })).toEqual([expect.stringMatching(/^warn: 1 tile is terrain StarCraft has not got, .*\(the first at 4, 3\)/)]);
+    expect(terrain(jungle(), { tileset: tilesetOf(3000) })).toEqual([expect.stringMatching(/^warn: 1 tile is terrain that StarCraft does not have, .*\(the first at 4, 3\)/)]);
   });
 });

@@ -393,7 +393,7 @@ export async function watchReplay(input: Input, replay: Replay, o: WatchOptions 
   if (!first || first.kind !== "start") {
     await r.exit();
     if (first?.kind === "error") throw new CliError(plainRunnerError(first.message), WATCH_HINT(), 2);
-    throw new CliError(`${t("The game did not start: it stopped without a word.")}${debug() && r.stderr.trim() ? `\n${r.stderr.trim().split("\n").slice(-6).join("\n")}` : ""}`, WATCH_HINT(), 2);
+    throw new CliError(`${t("The game did not start: it stopped without saying why.")}${debug() && r.stderr.trim() ? `\n${r.stderr.trim().split("\n").slice(-6).join("\n")}` : ""}`, WATCH_HINT(), 2);
   }
   const start = first;
   // (the runner names the map by the replay's file: the map's own name is the replay's)
@@ -508,7 +508,7 @@ export function watchValues(replay: Replay, o: { speed: string; from?: string; c
 /** The line after the picture: how far it went, and how the game kept to the replay. */
 export function watchSummary(input: Input, r: WatchOutcome): string {
   const where = `${clock(r.frame)} ${pc.dim(t("(frame {frame} of {frames})", { frame: num(r.frame), frames: num(r.start.frames) }))}`;
-  const kept = r.end?.check.parted !== null && r.end?.check.parted !== undefined ? `${dot}${pc.yellow(t("the game parted from the replay at {clock}", { clock: clock(r.end.check.parted) }))}` : "";
+  const kept = r.end?.check.parted !== null && r.end?.check.parted !== undefined ? `${dot}${pc.yellow(t("the game went out of step with the replay at {clock}", { clock: clock(r.end.check.parted) }))}` : "";
   const how = r.stopped ? t("stopped at {where}", { where }) : r.end?.ended ? t("watched to the end, {where}", { where }) : t("watched to {where}", { where });
   return `${r.stopped ? mark.info : mark.ok} ${pc.bold(input.name)}: ${how}${kept}${r.stopped ? "" : endedBy(r)}${r.end ? `${dot}${pc.dim(`${(r.end.ms.total / 1000).toFixed(1)} s`)}` : ""}`;
 }

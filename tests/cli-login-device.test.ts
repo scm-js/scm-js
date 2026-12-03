@@ -81,11 +81,11 @@ describe("scmjs login --device", () => {
     expect([no.message, no.hint]).toEqual(["The sign-in was denied on the page", "Nothing was signed in. scmjs login --device starts again."]);
     answers = [{ status: 200, body: { status: "expired" } }];
     const gone = await caught(loginByCode({ server: base, file }));
-    expect([gone.message, gone.hint]).toEqual(["The code expired before it was allowed", "scmjs login --device gives a new one."]);
+    expect([gone.message, gone.hint]).toEqual(["The code expired before you allowed it", "scmjs login --device gives a new one."]);
     answers = [pending];
     expiresIn = 0.5;
     const late = await caught(loginByCode({ server: base, file }));
-    expect(late.message).toBe("The code expired before it was allowed");
+    expect(late.message).toBe("The code expired before you allowed it");
     expect(readSession(file)).toBeNull();
   });
 
@@ -112,7 +112,7 @@ describe("scmjs login --device", () => {
     const t0 = Date.now();
     setTimeout(() => stop.abort(), 300);
     const e = await caught(loginByCode({ server: base, file, signal: stop.signal }));
-    expect([e.message, e.exitCode]).toEqual(["Cancelled; nothing was signed in", 130]);
+    expect([e.message, e.exitCode]).toEqual(["Cancelled: you are not signed in", 130]);
     expect(Date.now() - t0).toBeLessThan(2000);
     expect(readSession(file)).toBeNull();
   });

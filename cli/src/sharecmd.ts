@@ -24,7 +24,7 @@ their own StarCraft files and no account. Waits up to five minutes for the page.
       // With --json, standard output is the JSON alone: the hand-over's words go to standard error.
       const r = await playInLobby(input, { play: o.play, qr: o.qr, live: o.json ? undefined : (line) => print(line), say: o.json ? (...lines) => printErr(...lines) : undefined });
       if (o.json) { print(JSON.stringify({ file: input.name, ...r }, null, 2)); return; }
-      if (!r.link) throw new CliError(r.error ?? t("The page opened no lobby"), t("Invite Players on the play page opens one by hand."));
+      if (!r.link) throw new CliError(r.error ?? t("The page did not open a lobby"), t("Invite Players on the play page opens one by hand."));
     });
 }
 

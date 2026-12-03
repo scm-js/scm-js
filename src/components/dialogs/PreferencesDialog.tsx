@@ -326,10 +326,10 @@ export function PreferencesDialog({ entry }: DialogProps) {
   const pageResettable = showResults || page === "storage" ? false : page.startsWith("plugin:") ? !!shownPlugin?.spec.reset : true;
   const resetTitle =
     showResults ? t("The list shows settings from several pages. Clear the filter or choose a page to reset one page.")
-    : page === "storage" ? t("Nothing on this page is a setting. Its Clear buttons act at once.")
+    : page === "storage" ? t("This page has no settings to reset. Its Clear buttons take effect immediately.")
     : !pageResettable ? t("This page has nothing to put back.")
-    : narrowing ? t("Puts every hotkey back, the ones the filter hides included. Nothing is written until OK or Apply.")
-    : t("Puts this page's settings back as the editor ships them. Nothing is written until OK or Apply.");
+    : narrowing ? t("Restores every hotkey to its default, including those the filter hides. Nothing changes until you press OK or Apply.")
+    : t("Restores this page's settings to their defaults. Nothing changes until you press OK or Apply.");
   // After a clear the atoms behind these keys are back on their defaults; follow them.
   const reseed = (keys: string[]) => {
     const now = live();
@@ -416,7 +416,7 @@ export function PreferencesDialog({ entry }: DialogProps) {
       ) : undefined}
       footerLeft={asking ? (
         <span className="prefs-reset-ask" role="alert">
-          {t("Put every page back as the editor ships, the language and all hotkeys included? A plugin's settings go back only if its page was opened in this dialog.")}
+          {t("Restore every page to its defaults, including the language and all hotkeys? A plugin's settings are restored only if its page was opened in this dialog.")}
           {countingHere() && <>{" "}{t("Privacy stays as it is.")}</>}
         </span>
       ) : (
@@ -424,7 +424,7 @@ export function PreferencesDialog({ entry }: DialogProps) {
           <Button size="sm" disabled={!pageResettable} onClick={resetPage} title={resetTitle}>
             <RotateCcw size={11} /> {" "}{t("Reset this page")}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setAsking(true)} title={t("Puts every page back as the editor ships, after asking.")}>
+          <Button size="sm" variant="ghost" onClick={() => setAsking(true)} title={t("Restores every page to its defaults. You are asked first.")}>
             {t("Reset everything…")}
           </Button>
         </>
@@ -582,12 +582,12 @@ function GeneralPage({ w, patch }: { w: Working; patch: (p: Partial<Preferences>
             onChange={(v) => patch({ language: v as LanguagePreference })}
           />
         </div>
-        <Hint>{t("The editor's own words. A map's text is the map's, whatever language this is.")}</Hint>
+        <Hint>{t("The language of the editor's menus, dialogs and messages. A map's own text is never translated.")}</Hint>
       </Section>
       <Section title={t("Startup")}>
         <Check label={t("Show the splash screen while the game data loads")} checked={p.splash} onChange={(e) => patch({ splash: e.target.checked })} />
         <Check label={t("Reopen the last map")} checked={p.startup.reopenLast} onChange={(e) => startup({ reopenLast: e.target.checked })} />
-        <Hint>{hostTerms().desktop ? t("The most recent file comes back in place of the blank map.") : t("The most recent file comes back in place of the blank map; a browser that has to ask first offers it in a notice.")}</Hint>
+        <Hint>{hostTerms().desktop ? t("The editor opens the most recent file instead of a blank map.") : t("The editor opens the most recent file instead of a blank map. If the browser has to ask for permission first, a notice offers the file instead.")}</Hint>
         <div className="form wide">
           <Field label={t("Recent files")}>
             <NumberInput value={p.startup.recents} min={PREFERENCE_LIMITS.recents.min} max={PREFERENCE_LIMITS.recents.max} width={90} onChange={(v) => startup({ recents: v })} />
@@ -597,16 +597,16 @@ function GeneralPage({ w, patch }: { w: Working; patch: (p: Partial<Preferences>
           <>
             <Check label={t("Check for updates when scmJS starts")} checked={p.updates.checkOnStart} onChange={(e) => updates({ checkOnStart: e.target.checked })} />
             <Check label={t("Include nightly builds")} checked={p.updates.nightly} onChange={(e) => updates({ nightly: e.target.checked })} />
-            <Hint>{t("A new version is offered in a notice, never installed on its own. Nightly builds are untested, and the updater will not offer an older version afterwards.")}</Hint>
+            <Hint>{t("A notice offers each new version; nothing is installed automatically. Nightly builds are untested, and once you install one the updater will not offer an older version.")}</Hint>
           </>
         )}
       </Section>
       {/* "Maps" alone is also the game's folder of that name, which stays as it is. */}
       <Section title={tc("preferences", "Maps")}>
         <Check label={t("Open each map in its own tab, keeping the others open")} checked={p.multipleMaps} onChange={(e) => patch({ multipleMaps: e.target.checked })} />
-        <Hint>{t("Off opens a map in place of the one that is open, as StarEdit does.")}</Hint>
+        <Hint>{t("When this is off, opening a map replaces the one that is open, as in StarEdit.")}</Hint>
         <Check label={t("Ask before closing or replacing a map with unsaved changes")} checked={p.confirmClose} onChange={(e) => patch({ confirmClose: e.target.checked })} />
-        <Hint>{t("Covers closing a tab or the editor, and New, Open or a dropped file replacing the open map.")}</Hint>
+        <Hint>{t("This applies to closing a tab or the editor, and to New, Open or a dropped file replacing the open map.")}</Hint>
       </Section>
       {countingHere() && (
         <Section title={t("Privacy")}>
@@ -662,7 +662,7 @@ function FilesPage({ w, patch }: { w: Working; patch: (p: Partial<Preferences>) 
             />
           </Field>
         </div>
-        <Hint>{t("What File ▸ New starts with, and the map the editor opens on. Brood War files play on every build; Remastered's 32-bit strings need 1.21 or later.")}</Hint>
+        <Hint>{t("The revision used by File ▸ New and by the blank map the editor starts with. Brood War files play on every build. Remastered's 32-bit strings need 1.21 or later.")}</Hint>
       </Section>
       <Section title={t("Saving")}>
         <div className="form wide">
@@ -681,7 +681,7 @@ function FilesPage({ w, patch }: { w: Working; patch: (p: Partial<Preferences>) 
             />
           </Field>
         </div>
-        <Hint>{t("A map already saved in this session starts from its last options either way. New maps means a map with no file yet, or one opened from a bare .chk.")}</Hint>
+        <Hint>{t("A map already saved in this session keeps the options it was last saved with. “New maps” means a map with no file yet, or one opened from a bare .chk.")}</Hint>
         <Check
           label={hostTerms().desktop ? t("Keep the file a save replaces as a .bak beside it") : t("Keep the version a save replaces")}
           checked={p.save.backup}
@@ -772,7 +772,7 @@ function EditingPage({ w, setW }: { w: Working; setW: (w: Working) => void }) {
             <NumberInput value={w.prefs.undoLevels} min={PREFERENCE_LIMITS.undoLevels.min} max={PREFERENCE_LIMITS.undoLevels.max} step={10} width={90} onChange={(v) => setW({ ...w, prefs: { ...w.prefs, undoLevels: v } })} />
           </Field>
         </div>
-        <Hint>{t("Edits kept per map; a whole-map stroke is a few hundred kB each.")}</Hint>
+        <Hint>{t("The number of edits kept for each map. A stroke that covers the whole map takes a few hundred KB.")}</Hint>
       </Section>
     </div>
   );
@@ -832,13 +832,13 @@ function ViewPage({ w, patch }: { w: Working; patch: (p: Partial<Preferences>) =
       </Section>
       <Section title={t("Notices")}>
         <Check label={t("Keep notices until I close them")} checked={p.keepNotices} onChange={(e) => patch({ keepNotices: e.target.checked })} />
-        <Hint>{t("Otherwise a notice leaves after 6 seconds, and an error after 12.")}</Hint>
+        <Hint>{t("Otherwise a notice closes after 6 seconds, and an error after 12.")}</Hint>
       </Section>
       <Section title={t("Mouse wheel")}>
         <Check radio name={`wheel-${group}`} label={t("Scrolls the map; Ctrl+wheel zooms")} checked={p.view.wheel === "scroll"} onChange={() => view({ wheel: "scroll" })} />
         <Check radio name={`wheel-${group}`} label={t("Zooms; Shift+wheel scrolls sideways")} checked={p.view.wheel === "zoom"} onChange={() => view({ wheel: "zoom" })} />
         <Check label={t("Zoom toward the pointer")} checked={p.view.zoomToCursor} onChange={(e) => view({ zoomToCursor: e.target.checked })} />
-        <Hint>{t("Keeps the tile under the pointer in place when the wheel zooms; the menu and keyboard zoom on the centre.")}</Hint>
+        <Hint>{t("When you zoom with the wheel, the tile under the pointer stays in place. The menu and keyboard zoom on the centre of the view.")}</Hint>
       </Section>
       <Section title={t("Animation")}>
         <div className="form wide">
@@ -871,7 +871,7 @@ function ViewPage({ w, patch }: { w: Working; patch: (p: Partial<Preferences>) =
             <Check key={k} label={translate(label)} checked={p.statusBar[k]} onChange={(e) => patch({ statusBar: { ...p.statusBar, [k]: e.target.checked } })} />
           ))}
         </div>
-        <Hint>{t("The message, the symmetry mode while one is on, and what plugins add always show.")}</Hint>
+        <Hint>{t("The message, the symmetry mode (when one is on) and anything plugins add are always shown.")}</Hint>
       </Section>
       <Section title={t("Text colours")}>
         <Check radio name={`classicText-${group}`} label={t("Preview strings as Remastered draws them: a colour carries onto the next line")} checked={!p.classicText} onChange={() => patch({ classicText: false })} />
@@ -946,7 +946,7 @@ function TestingPage({ w, patch, targetSettings, rows, reread, onClose }: { w: W
       {choice}
       <Section title={targets.length > 0 ? t("StarCraft: Maps folder") : t("Maps folder")}>
         <TestFolderRow folder={folder} onFolder={setFolder} />
-        <Hint>{t("Where Test Map writes for StarCraft; the choice is kept at once. A browser tab cannot start the game, so open the map under Single Player ▸ Custom Game.")}</Hint>
+        <Hint>{t("Where Test Map saves the map for StarCraft. The choice is saved immediately. A browser tab cannot start the game, so open the map yourself under Single Player ▸ Custom Game.")}</Hint>
       </Section>
       {others}
     </div>
@@ -988,9 +988,9 @@ function TestTargetSettings({ entry, title, registry, onClose }: { entry: Plugin
 /* ── Plugins ────────────────────────────────────────────── */
 
 const UPDATE_HINTS: Record<PluginUpdateMode, string> = {
-  notify: msg("Looks a few seconds after the plugins start and raises a notice with a button to the rows offering the update."),
+  notify: msg("Checks a few seconds after the plugins start. When an update is found, a notice opens with a button that shows the plugins that have one."),
   manual: msg("Asks only when Check for update is pressed on a plugin's row."),
-  auto: msg("Installs what it finds for the plugins you added; a default moves with scmJS's own releases and is only named in the notice."),
+  auto: msg("Installs updates for the plugins you added. A default plugin is updated with scmJS's own releases, so the notice only names it."),
 };
 
 /** `rows`: in the filter's results, the plugins' own pages that matched by name. */
@@ -1012,7 +1012,7 @@ function PluginsPage({ w, patch, onManage, rows }: { w: Working; patch: (p: Part
       </Section>
       <Section title={t("Installed")}>
         <div className="row">
-          <span className="grow hint">{t("Installing, enabling and updating plugins happens in the Plugins dialog.")}</span>
+          <span className="grow hint">{t("Install, enable and update plugins in the Plugins dialog.")}</span>
           <Button size="sm" onClick={onManage}><Puzzle size={11} /> {" "}{t("Manage plugins…")}</Button>
         </div>
       </Section>
@@ -1037,7 +1037,7 @@ function GameDataSection() {
         </Button>
       </div>
       <Hint>
-        {source?.kind === "none" ? t("The editor is drawing flat terrain colours and marker units. Game Data… installs StarCraft's graphics.") : t("Where the terrain and unit graphics are coming from. Game Data… is where to change it.")}
+        {source?.kind === "none" ? t("The editor is drawing flat terrain colours and marker units. Game Data… installs StarCraft's graphics.") : t("Where the terrain and unit graphics come from. Use Game Data… to change it.")}
       </Hint>
     </Section>
   );
@@ -1229,7 +1229,7 @@ function RecoverySection({ onShow }: { onShow: () => void }) {
       <div className="row">
         {asking ? (
           <>
-            <span className="hint grow">{t("Discard {n, plural, one {the copy} other {all # copies}} left by earlier sessions? The maps in them cannot be got back afterwards.", { n: state?.left.length ?? 0 })}</span>
+            <span className="hint grow">{t("Discard {n, plural, one {the copy} other {all # copies}} left by earlier sessions? The maps in them cannot be recovered afterwards.", { n: state?.left.length ?? 0 })}</span>
             <Button size="sm" onClick={() => setAsking(false)}>{t("Cancel")}</Button>
             <Button size="sm" variant="danger" onClick={() => { void discard(); }}><Trash2 size={11} /> {" "}{t("Discard")}</Button>
           </>
@@ -1245,8 +1245,8 @@ function RecoverySection({ onShow }: { onShow: () => void }) {
           </>
         )}
       </div>
-      {state !== null && state.ours > 0 && <Hint>{t("{n, plural, one {# map open now has a copy} other {# maps open now have copies}}; each goes when its map is saved or closed.", { n: state.ours })}</Hint>}
-      {!recoveryPersists() && <Hint>{t("{Here} is not letting the editor store anything, so the copies would not outlive this page.", { Here: hostTerms().Here })}</Hint>}
+      {state !== null && state.ours > 0 && <Hint>{t("{n, plural, one {# map open now has a copy} other {# maps open now have copies}}. Each copy is removed when its map is saved or closed.", { n: state.ours })}</Hint>}
+      {!recoveryPersists() && <Hint>{t("{Here} does not let the editor store anything, so the copies would be lost when this page closes.", { Here: hostTerms().Here })}</Hint>}
     </Section>
   );
 }
@@ -1319,7 +1319,7 @@ function TransferSection({ onImported }: { onImported: () => void }) {
   return (
     <Section title={t("Preferences file")}>
       <div className="row">
-        <span className="grow hint">{note ?? t("Every setting above and the plugins' own, as one file; caches and the recent files stay behind.")}</span>
+        <span className="grow hint">{note ?? t("Every setting above and the plugins' own settings, in one file. Caches and the recent files list are not included.")}</span>
         <Button size="sm" onClick={() => { void doExport(); }}><Download size={11} /> {" "}{t("Export…")}</Button>
         <Button size="sm" onClick={doImport}><Upload size={11} /> {" "}{t("Import…")}</Button>
       </div>
@@ -1418,7 +1418,7 @@ function HotkeysPage({ w, patch, filter = "", inResults = false }: { w: Working;
                         <Plus size={11} />
                       </Button>
                       {" "}
-                      <Button size="sm" disabled={!(c.id in overrides)} aria-label={t("Put back the keys {command} ships with", { command: translate(c.label) })} title={t("Back to the default")} onClick={() => setKeys(c.id, null)}>
+                      <Button size="sm" disabled={!(c.id in overrides)} aria-label={t("Restore the default keys for {command}", { command: translate(c.label) })} title={t("Back to the default")} onClick={() => setKeys(c.id, null)}>
                         <RotateCcw size={11} />
                       </Button>
                     </td>
@@ -1451,7 +1451,7 @@ function HotkeysPage({ w, patch, filter = "", inResults = false }: { w: Working;
   return (
     <div className="stack" style={{ height: "100%" }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <Hint>{t("Add a key to a command with +, then press the keys. A plugin's keys are tried before the editor's.")}</Hint>
+        <Hint>{t("To add a key to a command, press + and then the keys. A plugin's keys take priority over the editor's.")}</Hint>
         <Button size="sm" disabled={Object.keys(overrides).length === 0} onClick={() => { setCapturing(null); patch(resetPreferences(w.prefs, ["hotkeys"])); }}>
           <RotateCcw size={11} /> {" "}{t("Reset all hotkeys")}
         </Button>

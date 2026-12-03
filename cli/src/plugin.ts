@@ -275,7 +275,7 @@ export function checkPlugin(dirArg = "."): PluginCheck {
   try { m = validateManifest(raw, "plugin.json"); } catch (e) { add("error", (e as Error).message); return out; }
   out.name = m.name; out.id = m.id ? editorId(m.id) : pluginId(m.name); out.version = m.version ?? null;
   // The editor keeps the id it makes of what is written: storage keys and commands go under that one.
-  if (m.id && editorId(m.id) !== m.id) add("warn", t("The id \"{id}\" is kept by the editor as \"{as}\"", { id: m.id, as: editorId(m.id) }), t("Write it so in plugin.json: lowercase letters, digits and dashes."));
+  if (m.id && editorId(m.id) !== m.id) add("warn", t("The id \"{id}\" is kept by the editor as \"{as}\"", { id: m.id, as: editorId(m.id) }), t("Write it that way in plugin.json: lowercase letters, digits and dashes."));
   if (m.version && !/^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(m.version)) add("info", t("The version \"{version}\" is not three numbers (1.2.0)", { version: m.version }), t("Updates are found by release tags v1.2.0, compared with this version."));
 
   if (m.api === undefined) add("warn", t("plugin.json names no \"api\""), t("Add \"api\": {version}, so an older editor says it is too old instead of failing.", { version: PLUGIN_API_VERSION }));
@@ -296,7 +296,7 @@ export function checkPlugin(dirArg = "."): PluginCheck {
     const built = join(dir, m.build);
     out.loads = m.build;
     if (!existsSync(built)) add("error", entry ? t("The build {build} is not there, and the editor loads it instead of {entry}", { build: m.build, entry }) : t("The build {build} is not there, and the editor loads it instead of the source", { build: m.build }), existsSync(join(dir, "package.json")) ? t("Run npm run build (scmjs plugin dev builds it for you).") : t("Build it, or take \"build\" out of plugin.json."));
-    else if (newest(dir, new Set([built])) > statSync(built).mtimeMs + 1000) add("warn", t("{build} is older than the source", { build: m.build }), t("Run npm run build, or the editor loads what it was."));
+    else if (newest(dir, new Set([built])) > statSync(built).mtimeMs + 1000) add("warn", t("{build} is older than the source", { build: m.build }), t("Run npm run build, or the editor loads the old build."));
   } else if (entryFile && existsSync(entryFile)) {
     out.loads = entry!;
     // Without a build the editor compiles the source file by file: relative imports must be there, packages cannot be.

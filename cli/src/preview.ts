@@ -338,7 +338,7 @@ export async function previewMap(input: Input, map: OpenedMap, o: PreviewOptions
   const t0 = performance.now();
   const scn = map.scenario;
   const png = o.out !== undefined;
-  if (png && o.width !== undefined) throw new CliError(t("--width is the terminal picture's; a PNG's size is --scale pixels a tile"), null, 2);
+  if (png && o.width !== undefined) throw new CliError(t("--width is for the terminal picture; a PNG's size is set by --scale, in pixels per tile"), null, 2);
   if (o.width !== undefined && o.scale !== undefined) throw new CliError(t("--width or --scale, not both"), null, 2);
   const scale = positive(o.scale, "scale", png ? (n) => (PNG_SCALES as readonly number[]).includes(n) : (n) => n > 0 && n <= 32, png ? PNG_SCALES.join(", ") : t("a number of pixels a tile, above 0 and up to 32"));
   const width = positive(o.width, "width", (n) => Number.isInteger(n) && n >= 8, t("a number of columns, 8 or more"));

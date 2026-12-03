@@ -1031,7 +1031,7 @@ export async function runMerge(inputs: { base: Input; ours: Input; theirs: Input
     try {
       return await openMapBytes(input.bytes, input.name);
     } catch (e) {
-      throw new CliError(t("{name} is not a map this can read: {error}", { name: input.name, error: e instanceof Error ? e.message : String(e) }));
+      throw new CliError(t("{name} is not a map scmjs can read: {error}", { name: input.name, error: e instanceof Error ? e.message : String(e) }));
     }
   };
   const [b, x, th, out] = await Promise.all([open(base), open(ours), open(theirs), open(ours)]);

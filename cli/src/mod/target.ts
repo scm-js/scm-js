@@ -38,7 +38,7 @@ export async function modTarget(dir: string, o: { force?: boolean; source?: stri
   } catch (e) {
     if (e instanceof CliError) throw e;
     const code = (e as NodeJS.ErrnoException).code;
-    if (code === "ENOTDIR") throw new CliError(t("{folder} cannot be made: a file is in its path.", { folder: dir }), t("Name a folder for the mod: a new one, or an empty one."), 2);
+    if (code === "ENOTDIR") throw new CliError(t("{folder} cannot be created: a file is in the way.", { folder: dir }), t("Name a folder for the mod: a new one, or an empty one."), 2);
     if (code !== "ENOENT") throw new CliError(t("{folder} could not be read ({code}).", { folder: dir, code: code ?? String(e) }), null, 2);
   }
   if (o.source && within(o.source, out) && entries !== null) throw new CliError(t("The mod is inside {folder}, the folder to write.", { folder: dir }), t("Name another folder."), 2);
@@ -48,14 +48,14 @@ export async function modTarget(dir: string, o: { force?: boolean; source?: stri
     let text: string | null = null;
     try { text = await readFile(join(out, MOD_MANIFEST), "utf8"); } catch { text = null; }
     try { earlier = text === null ? null : readManifest(text); } catch { earlier = null; }
-    if (!earlier) throw new CliError(t("{folder} is there and is not a mod folder.", { folder: dir }), t("Name a new folder, or an empty one."), 2);
+    if (!earlier) throw new CliError(t("{folder} already exists and is not a mod folder.", { folder: dir }), t("Name a new folder, or an empty one."), 2);
     if (!o.force) throw new CliError(t("{folder} is a mod folder already: writing into it would replace what you changed there.", { folder: dir }), t("--force replaces it (its dot files, such as .git, are kept); name a new folder to keep both."), 2);
     try { earlierTerrain = await readFile(join(out, TERRAIN_FILE), "utf8"); } catch { earlierTerrain = null; }
     for (const name of entries) if (!name.startsWith(".")) await rm(join(out, name), { recursive: true, force: true });
   }
   try { await mkdir(out, { recursive: true }); } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
-    throw new CliError(code === "ENOTDIR" || code === "EEXIST" ? t("{folder} cannot be made: a file is in its path.", { folder: dir }) : t("{folder} could not be made ({code}).", { folder: dir, code: code ?? String(e) }), null, 2);
+    throw new CliError(code === "ENOTDIR" || code === "EEXIST" ? t("{folder} cannot be created: a file is in the way.", { folder: dir }) : t("{folder} could not be created ({code}).", { folder: dir, code: code ?? String(e) }), null, 2);
   }
   return { out, earlier, earlierTerrain };
 }

@@ -64,13 +64,14 @@ scmjs about
 
 However it is installed, `scmjs` runs every command, and the package manager and download
 versions bring their own copy of Node. The one thing they leave out is TypeScript, which
-`map build` and plugins written in TypeScript need. Install it with npm, in the map's
-project (`npm install typescript@6`) or globally; `scmjs` looks in both places, and
-[`scmjs doctor`](#checking-your-setup) says whether it found it. A map's script compiles
-with TypeScript 6. TypeScript 7 is a different kind of program that `scmjs` cannot drive,
-and TypeScript 5 refuses the settings a script is checked with, so either is passed over
-and `doctor` says "too new" or "too old". The [extension for Claude Desktop](ai-tools.md)
-carries its own copy.
+`map build` and plugins written in TypeScript need. Install it with npm, either in the
+map's project (`npm install typescript@6`) or globally. `scmjs` looks in both places, and
+[`scmjs doctor`](#checking-your-setup) says whether it found it.
+
+A map's script compiles with TypeScript 6 only. TypeScript 7 is a different kind of
+program that `scmjs` cannot drive, and TypeScript 5 refuses the settings a script is
+checked with. `scmjs` skips either one, and `doctor` reports it as "too new" or "too old".
+The [extension for Claude Desktop](ai-tools.md) carries its own copy.
 
 ### A first look
 
@@ -148,14 +149,14 @@ $ scmjs map trace ums.scx
 
   Never fired (2 of 3)
   ▸ #2  Bring("Player 1", "Terran Marine", "Middle", At least, 1) → …
-      Bring (condition 1) said no last, at frame 2,389
+      Bring (condition 1) was the last to fail, at frame 2,389
   ▸ #3  Switch("Alarm raised", set) → Victory()
-      Switch (condition 1) said no last, at frame 2,389
+      Switch (condition 1) was the last to fail, at frame 2,389
 ```
 
-The first, second and fourth need nothing but the command. The picture and the trace read
-your copy of StarCraft, and the trace fetches the game engine the first time ([Commands
-that need StarCraft](#commands-that-need-starcraft)).
+The first, second and fourth commands need nothing else installed. The picture and the
+trace read your copy of StarCraft, and the trace fetches the game engine the first time
+([Commands that need StarCraft](#commands-that-need-starcraft)).
 
 Where to go from here:
 
@@ -230,12 +231,14 @@ A command that takes several files takes as many as you name, so a shell pattern
 scmjs map check maps/*.scx
 ```
 
-A file that cannot be read is reported and the others carry on. The Windows Command Prompt
-and PowerShell do not expand `*.scx` for a program, so there you name the files.
+If a file cannot be read, the command reports it and carries on with the others. The
+Windows Command Prompt and PowerShell do not expand `*.scx` for a program, so there you
+name the files.
 
 ## Your setup
 
-What a few commands need beyond `scmjs` itself, and how to keep it up to date.
+This part covers what a few commands need beyond `scmjs` itself, and how to keep `scmjs`
+up to date.
 
 ### Downloading the program
 
@@ -322,22 +325,23 @@ What it looks for:
 | StarCraft | `map preview`, `map analyze`, `map generate` and every command that runs the game |
 | Game engine | `map trace`, `map cost`, `map coverage`, `map rush`, `map test`, `map heatmap`, `map balance`, `replay watch`, `replay export`, `bot run`, `bot ladder` |
 
-A dot instead of a tick means the thing is not there and nothing is wrong: ffmpeg, the
+A dot instead of a tick means the thing is missing but nothing is wrong: ffmpeg, the
 desktop app, Claude Code and a scmjs.dev sign-in are all optional. Only a missing thing
-has lines under it. The Claude Code line looks for `scmjs mcp` among the servers Claude
-Code knows, for every folder or for this one, and says so when Claude Code is not
-installed.
+has lines under it: what it is for and how to get it. The Claude Code line looks for
+`scmjs mcp` among the servers Claude Code knows, for every folder or for this one, and
+says so when Claude Code is not installed.
 
 The game engine line names the engine's build. Each command that plays the game drives the
-engine with a runner of its own; an engine fetched before the play page had a runner lacks
-that one, and the line says which it holds. The next command that needs a missing runner
-fetches it. Before anything is fetched the line says "not fetched yet".
+engine with a runner of its own. An engine fetched before the play page added a runner
+does not have that runner, so the line lists the runners it has. The next command that
+needs a missing runner fetches it. Until anything is fetched, the line says "not fetched
+yet".
 
-The first line says which `scmjs` this is: the npm package says nothing more, and the
-single program says "single executable", with the package manager it came from. `--json`
-prints the checks, how this copy was installed and the list of ready commands as JSON. The
-doctor changes nothing, and exits with 1 only when Node itself is too old (the single
-program carries its own).
+The first line says which kind of `scmjs` this is. The npm package shows only its version;
+the single program adds "single executable" and the package manager it came from. `--json`
+prints the checks, how this copy was installed and the list of ready commands as JSON.
+`doctor` changes nothing. It exits with 1 only when Node itself is too old, which cannot
+happen with the single program, since it carries its own Node.
 
 ### Commands that need StarCraft
 
@@ -347,45 +351,47 @@ walkable from the game's tilesets, and `map generate` lays its ground with them.
 `map edit` paints terrain and places doodads with it (on [a map linked to the
 editor](#keeping-a-map-linked-to-the-editor), with the editor's own game data instead).
 `map set --settings` fills in a unit's, upgrade's or technology's numbers from the game's
-tables. `map run` gives a plugin the game's data when a copy is there, and runs without
-when it is not. `map trace`, `map cost`, `map coverage`, `map rush`, `map test`,
+tables. `map run` gives a plugin the game's data when a copy is there, and runs without it
+when there is none. `map trace`, `map cost`, `map coverage`, `map rush`, `map test`,
 `map heatmap`, `map balance`, `replay watch`, `replay export`, `bot run` and `bot ladder`
 run the game itself. They need two things on your computer:
 
-- Your copy of StarCraft, Remastered or 1.16.1. It is found in the usual places; otherwise
-  name its folder with `--starcraft <folder>` or the `SCMJS_STARCRAFT` setting. When
-  `SCMJS_STARCRAFT` names a folder that is not a copy of the game, the command tells you,
-  and names the copy it used instead. A 1.16.1 folder holds `StarDat.mpq`, `BrooDat.mpq`
-  and `patch_rt.mpq`. Without the patch the two hold the game's tables from before its
-  patches, so the commands that run the game refuse such a folder, and the others draw the
-  terrain and leave out what comes from those tables (unit sizes, walking speeds). Nothing
-  of the game is fetched or carried by the command.
+- Your copy of StarCraft, Remastered or 1.16.1. The commands look for it in the usual
+  places; if yours is elsewhere, name its folder with `--starcraft <folder>` or the
+  `SCMJS_STARCRAFT` setting. When `SCMJS_STARCRAFT` names a folder that is not a copy of
+  the game, the command tells you, and names the copy it used instead. A 1.16.1 folder
+  holds `StarDat.mpq`, `BrooDat.mpq` and `patch_rt.mpq`. Without the patch, the two
+  archives hold the game's tables as they were before its patches. The commands that run
+  the game refuse such a folder; the others draw the terrain but leave out what comes from
+  those tables (unit sizes, walking speeds). `scmjs` never downloads or carries any of the
+  game's own files.
 - The game engine, for the commands that run the game. It is the engine of
   [scmjs.dev/play](https://scmjs.dev/play/), about 25 MB to download (105 MB once on
   disk), fetched the first time a command needs it and kept in your cache folder
   (`~/.cache/scmjs` on Linux, the usual place on other systems; `SCMJS_CACHE` moves it).
-  The line that says so goes to standard error, so a `--json` command's output stays JSON.
-  When the play page has newer runners, the next command fetches them and removes the old
-  ones.
+  The message about the download goes to standard error, so a `--json` command's output
+  stays JSON. When the play page has newer runners, the next command fetches them and
+  removes the old ones.
 
-None of these run on a build server such as GitHub's, which has no copy of the game.
-`map diff --picture` uses your copy when it finds one and draws the ground in plain greys
-when it does not, so it runs there too.
+None of these commands can run on a build server such as GitHub's, which has no copy of
+the game. `map diff --picture` uses your copy when it finds one and draws the ground in
+plain greys when it does not, so it runs there too.
 
 ### Updating
 
 `scmjs -v` (or `scmjs --version`) prints the version alone, for a script. `scmjs about`
 prints this version, whether a newer one is out and the line that installs it, how this
 copy was installed, the desktop app and Docker if they are installed, and the addresses of
-the editor, the docs and the source. Update the way you installed. With Homebrew:
+the editor, the docs and the source. To update, use the same tool you installed with. With
+Homebrew:
 
 ```sh
 brew update && brew upgrade scmjs
 ```
 
-`brew upgrade` on its own refreshes the tap at most once a day, so it can report that the
-version you have is the newest for up to a day after a release. `brew update` fetches the
-tap first.
+`brew upgrade` on its own refreshes the tap at most once a day, so for up to a day after a
+release it can report that the version you have is the newest. Run `brew update` first to
+fetch the tap.
 
 With Scoop:
 
@@ -407,15 +413,16 @@ npm install -g @scm-js/cli@latest
 
 For a downloaded program, download the newer file from the [releases
 page](https://github.com/scm-js/scm-js/releases/latest) and put it over the old one. Every
-way of installing gets each version on the same day.
+way of installing gets a new version on the same day.
 
 ### Shell completion
 
 `scmjs completion bash`, `zsh` or `fish` prints a completion script with every command and
 option in it. An option that takes one of a few values completes them (`--lang` gives
-`en ko`), an option or argument that names a file completes files, and the script is made
-again from the commands themselves, so it is regenerated, not edited, after an update.
-Install it once, for the shell you use. For bash, add this line to `~/.bashrc`:
+`en ko`), and an option or argument that names a file completes file names. The script is
+generated from the commands themselves, so after an update, generate it again rather than
+editing it. Install it once, for the shell you use. For bash, add this line to
+`~/.bashrc`:
 
 ```sh
 eval "$(scmjs completion bash)"
@@ -467,10 +474,9 @@ same in every language:
 - `scmjs mcp` and `scmjs lsp`. The MCP server's tools are read by an AI model, and the
   language server passes on the TrigScript compiler's messages, which are English.
 
-A few of the help's own words are left as they are: the usage line's `[options]` and
-`[command]`, which are syntax, and any error the command line library raises that the
-translation does not know. The Korean was not written by a native speaker; a review is
-welcome.
+A few words in the help stay in English: the usage line's `[options]` and `[command]`,
+which are syntax, and any error from the command line library that the translation does
+not cover. The Korean was not written by a native speaker; a review is welcome.
 
 ## Looking inside a map
 
@@ -480,24 +486,25 @@ These commands read a map and change nothing.
 
 `scmjs map info` (or `scmjs info`) prints a map's summary: its size, tileset and version,
 the players, units, resources, triggers and strings, and what Check Map makes of it. A map
-that keeps a TrigScript script has a Script line. Strings are counted as those with text
-in them, of the slots the table has; locations as those placed on the map, without
-Anywhere. `map dump` counts them the same way.
+that keeps a TrigScript script has a Script line. The string count is the number of slots
+with text in them, out of the slots the table has. The location count is the number of
+locations placed on the map, not counting Anywhere. `map dump` counts them the same way.
 
 A file with a map's extension that holds no scenario (a text file renamed, an empty or
 cut-off download) is not a map: every command says so and exits with 2, and none writes
 over it. The editor refuses it too.
 
-With `--json`, `name` is the map's name as text, its colour codes and line breaks taken
-out, as the summary shows it; `rawName` is the name as the map holds it, codes and all.
+With `--json`, `name` is the map's name as plain text, with its colour codes and line
+breaks removed, as the summary shows it; `rawName` is the name as the map holds it, codes
+and all.
 
 ![map info on a test map: the summary, the players and the units placed most](images/cli-map-info.webp)
 
 *`scmjs map info ums.scx`. The name and description keep their colours in a terminal with
 full colour.*
 
-`--table` prints one row per map instead, for a folder of them (it cannot be had with
-`--json`):
+`--table` prints one row per map instead, which suits a folder of maps (it cannot be
+combined with `--json`):
 
 ```
 $ scmjs map info --table *.scx
@@ -513,16 +520,17 @@ ums.scx         Test Scenario             64 × 64  Badlands      Brood War 1.04
 warnings, each with the part of the map it is in. `--all` adds the notes. The command
 exits with 1 when a map has errors, so it can stop a build; `--strict` fails a map on
 warnings too. An error is something the game refuses or the file loses, such as a missing
-section or a unit outside the map. A warning is a map the game accepts but that will not
-play as meant, such as a melee map whose players have no start location, so a build that
-should stop on those needs `--strict`.
+section or a unit outside the map. A warning is something the game accepts but that will
+not play as intended, such as a melee map whose players have no start location. If a build
+should stop on warnings too, add `--strict`.
 
 ![map check over several maps: one with no problems, others with warnings](images/cli-map-check.webp)
 
 *`scmjs map check` over three of the test maps.*
 
-A few checks need the game's graphics or unit data, such as units placed where they cannot
-walk. The command does not run those. The editor does, once it has the game data.
+A few checks need the game's graphics or unit data, such as the check for units placed
+where they cannot walk. The command does not run those; open the map in the editor, which
+runs them once it has the game data.
 
 For CI, `--format` writes the findings in a form other tools read (`--json` is
 `--format json`, and is refused beside another format):
@@ -534,10 +542,10 @@ For CI, `--format` writes the findings in a form other tools read (`--json` is
 | `sarif` | SARIF 2.1.0, for code scanning tools such as GitHub's `upload-sarif` action |
 
 The exit code is the same whatever the format. A file that could not be read as a map is
-said on standard error in every format, and is in the report too: an `::error` annotation
-for `github`, a test case in error for `junit`, a notification of the run for `sarif`. The
-closing count, in text, counts the maps that were read and says how many files were not. A
-step in a GitHub workflow that checks a pull request's maps:
+reported on standard error in every format, and appears in the report too: an `::error`
+annotation for `github`, a test case in error for `junit`, a notification of the run for
+`sarif`. In the text format, the closing line counts the maps that were read and the files
+that could not be. Here is a step in a GitHub workflow that checks a pull request's maps:
 
 ```yaml
 - run: npx @scm-js/cli map check maps/*.scx --strict --format github
@@ -549,9 +557,9 @@ push.
 ### A baseline for old maps
 
 A map made years ago, or by other tools, can have hundreds of findings, so `--strict`
-would fail it on every push. A baseline lets you start from where the map is.
-`--write-baseline` keeps the findings the maps have now in a file, and `--baseline` then
-reports and fails only on findings that file does not hold:
+would fail it on every push. A baseline records the findings the map has today, so that
+only new ones fail. `--write-baseline` keeps the findings the maps have now in a file, and
+`--baseline` then reports and fails only on findings that file does not hold:
 
 ```sh
 scmjs map check maps/*.scx --write-baseline            # once: today's findings, in .scmjs-baseline.json
@@ -572,23 +580,23 @@ wakka.scm  ▲ 1 new warning · 72 known
 *A trigger was added at the top of `wakka.scm`, and a Defeat to `ridge.scx`. The 72 known
 findings of the triggers below the new one still match.*
 
-Without a file name both options use `.scmjs-baseline.json` in the current folder; give
-one to keep it elsewhere; a folder in its path that is not there yet is made. The file is
-JSON (version 1; a version this scmjs does not know is refused), one list of findings for
-each map, keyed by the map's path from the file's folder, so one file serves a whole
-folder of maps. Commit it beside the maps.
+Without a file name, both options use `.scmjs-baseline.json` in the current folder. Give a
+file name to keep it elsewhere; any missing folders in its path are created. The file is
+JSON (version 1; `scmjs` refuses a version it does not know) and holds one list of
+findings for each map, keyed by the map's path relative to the file's folder, so one file
+serves a whole folder of maps. Commit it beside the maps.
 
-A finding is matched by the part of the map it is in and its text, with the parts that
-move taken out. A trigger is known by its text, not by its number, so adding a trigger
-above it, or renumbering the strings, does not make its findings new. Counts are left out
-too: one more unit in a slot that is not in the game is the same finding as before.
-Editing the trigger itself, or renaming a location it uses, makes its findings new again,
-so look at them again.
+A finding is matched by the part of the map it is in and by its text, leaving out the
+details that shift when other things change. A trigger is known by its text, not by its
+number, so adding a trigger above it, or renumbering the strings, does not make its
+findings new. Counts are left out too: one more unit in a slot that is not in the game is
+the same finding as before. Editing the trigger itself, or renaming a location it uses,
+makes its findings count as new again, so you review them again.
 
-Findings the baseline holds that are gone are counted as fixed since the baseline. They do
-not fail anything, and `--write-baseline` drops them. Run it again whenever you accept the
-findings as they are. `--format github`, `junit` and `sarif` list only the new findings,
-so the CI step is one line:
+Findings in the baseline that the map no longer has are counted as fixed. They do not fail
+anything, and the next `--write-baseline` drops them. Run `--write-baseline` again
+whenever you accept the current findings. `--format github`, `junit` and `sarif` list only
+the new findings, so the CI step is one line:
 
 ```yaml
 - run: npx @scm-js/cli map check maps/*.scx --baseline --strict --format github
@@ -607,8 +615,8 @@ scenario's sections with their sizes and hashes. Nothing is cut. The same file a
 gives the same text, and the file's name is not in it, so the same map under another name
 reads the same. You can search it with `grep`, keep it beside the map, or have git show a
 map's changes with it ([Reading maps in git diff](#reading-maps-in-git-diff)). Terrain is
-not written out tile by tile; an edit to it changes its section's hash, so it still shows
-as a changed line.
+not written out tile by tile, but an edit to it changes its section's hash, so it still
+shows up as a changed line.
 
 ```
 # scmjs map dump 2
@@ -629,11 +637,11 @@ Conditions:
 …
 ```
 
-The settings part lists a unit, upgrade or technology the map customises with its values,
-an entry whose availability or levels differ for everyone or for one player, and, when the
-map customises any unit, the weapons' damage. A location is numbered as triggers number
-it, from 1. The first line carries the form's number (2 since 0.13.4); a later form that
-reads differently gets the next number.
+The settings part lists each unit, upgrade or technology the map customises, with its
+values; each one whose availability or levels differ, for everyone or for one player; and,
+when the map customises any unit, the weapons' damage. Locations are numbered from 1, as
+triggers number them. The first line gives the version of the text form (2 since 0.13.4);
+a later change to the form gets the next number.
 
 `--json` gives the same data as JSON, with the units, sprites, doodads and triggers as the
 records the editor holds.
@@ -641,10 +649,11 @@ records the editor holds.
 ### Searching maps
 
 `scmjs map find <text> <maps…>` is Edit ▸ Find over any number of maps. It finds units,
-locations, sprites and doodads whose name holds the text, strings whose text does, and
-triggers whose text, as [`map triggers export`](#triggers-and-strings-as-text) writes it,
-does: a condition's or an action's unit, location or player as well as its text. A number
-also matches a unit id, a location's slot, a string's number or a trigger's number.
+locations, sprites and doodads whose name contains the text, strings that contain it, and
+triggers whose text form (as [`map triggers export`](#triggers-and-strings-as-text) writes
+it) contains it. A trigger matches on a condition's or an action's unit, location or
+player as well as on its text. A number also matches a unit id, a location's slot, a
+string's number or a trigger's number.
 
 ```
 $ scmjs map find Marine maps/*.scx
@@ -657,17 +666,17 @@ ums.scx  5 matches
 ```
 
 `--in strings,triggers` searches only those kinds: units, locations, sprites, doodads,
-strings, triggers and briefing (`--in` given twice takes both). `--case` matches case. A
-map with no match prints nothing. With `--json`, a trigger, location or string hit has a
-`number` counted from 1, as the text shows it, beside its `index`. Like `grep`, the
-command exits with 1 when nothing matched in any map, so a script can ask whether any map
-still says something.
+strings, triggers and briefing (`--in` given twice takes both). `--case` makes the search
+case-sensitive. A map with no match prints nothing. With `--json`, a trigger, location or
+string hit has a `number` counted from 1, as the text shows it, beside its `index`. Like
+`grep`, the command exits with 1 when nothing matched in any map, so a script can check
+whether any map still contains a piece of text.
 
 ### A picture of a map
 
 `scmjs map preview` draws the map with the game's tileset graphics, read from your copy of
 StarCraft. Only the map's own tileset is read, which takes a fraction of a second. Without
-a copy of the game there is no picture, and the command says how to name one.
+a copy of the game it draws nothing, and says how to tell it where your copy is.
 
 ![map preview of a generated two-player jungle map, drawn in the terminal](images/cli-map-preview.webp)
 
@@ -678,21 +687,21 @@ Over the terrain go the things the minimap shows: a box for each unit in its own
 colour, as big as the unit, mineral fields in blue, geysers in green, and the start
 locations framed in their player's colour. `--no-units` draws the terrain alone.
 
-In the terminal the picture fills the terminal's width, at most two columns a tile, and a
-tall map is drawn no more rows high than half the terminal's columns. `--width 60` sets
-the number of columns, or `--scale 0.5` gives half a column a tile. Each character is two
-pixels, one above the other, in 24-bit colour where the terminal has it
+In the terminal the picture fills the terminal's width, at most two columns a tile. A tall
+map is drawn no more rows high than half the terminal's width in columns. `--width 60`
+sets the number of columns, or `--scale 0.5` gives half a column a tile. Each character is
+two pixels, one above the other, in 24-bit colour where the terminal has it
 (`COLORTERM=truecolor`) and in the nearest of 256 colours where it does not. A start
 location is drawn as its player's number.
 
 A terminal without colour, or without the block characters (the old Windows console), gets
 letters: shades for the ground, `#` for a building, `o` for a unit, `$` for a mineral
-field or geyser. kitty and iTerm2 can show a picture themselves and are sent a PNG;
-`--blocks` asks for characters there too.
+field or geyser. kitty and iTerm2 can show pictures themselves, so they are sent a PNG;
+`--blocks` draws with characters there too.
 
 `--out ridge.png` writes a PNG at `--scale` pixels a tile: 1, 2, 4 (the default, so a 128
 × 128 map is 512 pixels square), 8, 16 or 32, the game's own size. `--out -` writes the
-PNG to standard output, and `-` as the map reads it from a pipe:
+PNG to standard output, and `-` in place of the map's file name reads the map from a pipe:
 
 ```sh
 scmjs map preview ridge.scx --out ridge.png --scale 8
@@ -722,9 +731,9 @@ ums.scx · 1 sound, 11 KB
 
 `scmjs map sounds export ridge.scx` writes them into a folder, `ridge-sounds` beside the
 map unless `--out` names another. Each sound comes out as the file that went into the map:
-the compression StarEdit and the game use for sounds in an archive is undone, and a WAV or
-Ogg file is otherwise written as it is. Two sounds with the same file name get `-2`, `-3`
-after it.
+the compression StarEdit and the game use for sounds in an archive is undone, and
+otherwise a WAV or Ogg file is written unchanged. When several sounds have the same file
+name, the second gets `-2` added to its name, the third `-3`, and so on.
 
 A name in the WAV table that the map does not carry is listed and not written. That is not
 an error. A name under `sound\` is one of the game's own sounds, which plays from the
@@ -735,8 +744,8 @@ each sound went to, with `number` the slot as the list shows it, from 1.
 
 [scmscx.com](https://scmscx.com) is the community's map database: years of maps people
 have shared, searchable by name, description and file name. `scmjs map fetch` searches it
-and downloads from it. The maps belong to their makers and the site; the command asks the
-site the way its own pages do.
+and downloads from it. The maps belong to their makers and the site; the command queries
+the site the same way the site's own pages do.
 
 ```
 $ scmjs map fetch lost temple
@@ -750,9 +759,9 @@ scmscx.com · 2,918 files match "lost temple" · the best 10 maps
 ```
 
 The list is in the site's order of best match, and lists a map once however many file
-names it was uploaded under. `--limit 25` lists more, up to 50; each map's details are a
-request of their own, which is why the list stops there. `--json` gives the list to a
-script. When nothing matches, the command says so and exits with 1.
+names it was uploaded under. `--limit 25` lists more, up to 50. The limit is there because
+each map's details take a request of their own. `--json` gives the list to a script. When
+nothing matches, the command says so and exits with 1.
 
 To download a map, give its id or its address on the site with `--id`, or add `--first` to
 take the best match:
@@ -780,8 +789,8 @@ PGT - Lost Temple 2.4 [02]
 
 Anything the site sends that is not a map is refused, and nothing is written. `--open`
 opens the map in scmJS once it is written. The command waits at most ten seconds for the
-site, and says so (exit 1) when the site does not answer or turns the request down.
-Nothing is kept between runs.
+site. If the site does not answer or turns the request down, the command says so and exits
+with 1. Nothing is cached between runs.
 
 ### Opening a map in scmJS
 
@@ -833,8 +842,10 @@ selection is cleared; the view stays where it is.
 - **Your own edits are safe.** If you edit the map while a command is working on it, the
   command stops with "The map changed in the editor while the command ran" and changes
   nothing. Run it again.
-- **A change waits for you to finish.** With a stroke under way or a dialog open that
-  holds the map, such as the Trigger Editor, a command waits up to twenty seconds.
+- **A change waits for you to finish.** If you are partway through a brush stroke, or have
+  a dialog open that holds the map (such as the Trigger Editor), a command waits up to
+  twenty seconds. If you have not finished by then, the command stops and asks you to
+  finish or close the edit and run it again.
 - **Ending the link.** Close the map or its tab, close the small scmjs tab that opened
   beside it, or press Ctrl+C in the terminal. The map stays open in the editor.
 - **The small tab carries the messages** between the command and the editor. Keep it open.
@@ -842,16 +853,18 @@ selection is cleared; the view stays where it is.
   places doodads or sets a unit's numbers on a linked map reads the tileset and the tables
   from the editor, so it lays the ground with what you are looking at, a mod's tileset
   included, and needs no copy of StarCraft of its own. When the editor has no game data,
-  or `--starcraft` names a folder, your installation is used as for a file.
-- **Nothing leaves your computer.** The command listens on 127.0.0.1 only, and the editor
-  answers only the page that opened it, for the one map that page handed it and the game's
-  tables a change to that map takes. It hands over no pictures of units and no sounds.
+  or `--starcraft` names a folder, the command uses your own copy of StarCraft, as it does
+  for a file.
+- **Nothing leaves your computer.** The command listens on 127.0.0.1 only. The editor
+  answers only the page that opened it, and only about the map that page handed it and the
+  game tables a change to that map needs. It hands over no pictures of units and no
+  sounds.
 - **The browser, not the app.** `--live` opens the editor in your browser even when the
-  desktop app is installed, which does not link yet.
+  desktop app is installed, because the desktop app cannot be linked yet.
 - **An editor older than this command** opens the map as a copy, and the command says it
   cannot link.
 
-An AI tool links a map the same way and can also see what you have selected: see [Working
+An AI tool links a map the same way, and can also see what you have selected. See [Working
 in the editor](ai-tools.md#working-in-the-editor).
 
 ## Making a map
@@ -947,11 +960,11 @@ the command says so and writes nothing.
 
 Each main is a plateau with the start location, nine mineral fields of 1,500 and a geyser
 of 5,000 behind the town hall, away from the ramp. The ramp leads down to the natural:
-seven fields and a geyser, placed so the mineral line is out of the way up the ramp and
-the way to the middle. Free bases have six fields and a geyser. Resources are placed the
-way the Melee Wizard plugin places them: each field three tiles from the town hall, the
-closest the game allows, the line wrapping round the hall's corners and the geyser past
-one end. Cliffs and shores are drawn as StarEdit draws them, and each ramp goes where
+seven fields and a geyser, placed so the mineral line blocks neither the way up the ramp
+nor the way to the middle. Free bases have six fields and a geyser. Resources are placed
+the way the Melee Wizard plugin places them: each field three tiles from the town hall,
+the closest the game allows, the line wrapping round the hall's corners and the geyser
+past one end. Cliffs and shores are drawn as StarEdit draws them, and each ramp goes where
 StarEdit's own rule places it, and is kept only if a unit can walk up it.
 
 What it does not place: trees, rocks and other doodads besides the ramps, a third level of
@@ -981,8 +994,9 @@ twelve at most. When none is within 8%, the closest is written, its balance is m
 "unbalanced" and the first line has a warning instead of a tick. When no layout passes,
 nothing is written and the command exits with 1.
 
-The distances in the summary are the command's own walk, in tiles: to the middle of the
-map for each player, and start to start beside the straight line.
+The distances in the summary come from the command's own walk, in tiles: from each
+player's start to the middle of the map, and from start to start, with the straight-line
+distance beside the walk.
 
 ## Changing a map
 
@@ -990,14 +1004,15 @@ Each command here writes the map back over itself, or to another file with
 `--out other.scx`, and keeps everything else in the file as it was: its sounds and other
 files, and the way the scenario was compressed, as Save does in the editor. A sound
 StarEdit stored with the game's own sound compression stays stored that way while it is
-unchanged, so the file does not grow. A folder in the `--out` path that is not there yet
-is made. When the command succeeds, a file `--out` names is always written, changed or
-not, so the next step of a script finds it; `--out -` sends the map to standard output.
+unchanged, so the file does not grow. Any missing folders in the `--out` path are created.
+When the command succeeds, it always writes the file `--out` names, even if nothing
+changed, so the next step of a script finds it; `--out -` sends the map to standard
+output.
 
 ### Name, description and revision
 
-`scmjs map set` is Map Properties. It sets what you give and leaves the rest, and writes
-nothing when nothing changed.
+`scmjs map set` does what Map Properties does in the editor. It sets only what you give
+it, leaves the rest alone, and writes nothing when nothing changed.
 
 ```sh
 scmjs map set ridge.scx --name "Ridge <04>2.1" --description "Final for the tournament."
@@ -1014,9 +1029,9 @@ In a name or description, `<XX>` is one of the game's colour codes, as in the st
 files. `--revision` is one of original, hybrid, broodwar, remastered and remasteredHybrid,
 and does what the editor's revision change does. `--encoding` is how the map's text is
 stored for 1.16.1: utf-8, euc-kr (CP949), shift_jis, gbk, big5, windows-1251 or
-windows-1252. Remastered reads UTF-8. Both take any case. Text that is plain ASCII is the
-same in every encoding, and a map does not record which one it was written in, so on such
-a map `--encoding` has nothing to change; the command says so and writes nothing.
+windows-1252. Remastered reads UTF-8. Both options ignore case. Text that is plain ASCII
+is the same in every encoding, and a map does not record which one it was written in, so
+on such a map `--encoding` has nothing to change; the command says so and writes nothing.
 `--dry-run` says what would change and writes nothing.
 
 ### Players, forces and other settings
@@ -1101,15 +1116,16 @@ $ scmjs map set ums.scx --settings settings.json
   own. An `available` entry has `value` (true, false, or `"default"` to follow that column
   again), a `levels` entry `start` and `max`, a `state` entry `available` and
   `researched`.
-- **A number** for a unit, upgrade or technology takes it off the game's own numbers, as
-  unticking "use default" does in the editor, and the rest of its row is filled in from
-  the game's tables. Those settings read [your copy of
+- **A number** for a unit, upgrade or technology stops it following the game's own
+  numbers, as unticking "use default" does in the editor, and the rest of its row is
+  filled in from the game's tables. Those settings read [your copy of
   StarCraft](#commands-that-need-starcraft); names, availability, levels, players, forces
   and switches need none. `"useDefault": true` puts a row back on the game's numbers.
-- **A weapon** is one the unit fights with: the Zergling's is Claws. Another is refused.
+- **A weapon** must be one the unit fights with (the Zergling's is Claws). Any other
+  weapon is refused.
 
-Every name is checked before anything is set. One the map or the game does not have stops
-the command with the entry's place, and nothing is written:
+Every name is checked before anything is set. A name the map or the game does not have
+stops the command, which reports the entry's place in the file and writes nothing:
 
 ```
 $ scmjs map set ums.scx --settings bad.json
@@ -1119,7 +1135,7 @@ $ scmjs map set ums.scx --settings bad.json
 
 `--settings` goes with `--name` and the other options in one command, `--settings -` reads
 the JSON from standard input, and `--dry-run` lists the changes and writes nothing. Sounds
-and the Create Unit with Properties slots are not set from here; the editor has them.
+and the Create Unit with Properties slots cannot be set here; use the editor for those.
 
 ### Resizing
 
@@ -1134,8 +1150,8 @@ top, top-right, left, right, bottom-left, bottom or bottom-right. Units and othe
 that fall outside the new edge are dropped, and the command lists them, twenty at most
 unless you pass `--all`; a start location that is dropped is always named, on a line of
 its own. Locations that hang over the edge are pulled inside unless you pass `--no-clamp`;
-the command names a location that came out of that with no width or height, or, with
-`--no-clamp`, one left past the edge. New ground is the tileset's base terrain.
+the command names any location that ends up with no width or height, or, with
+`--no-clamp`, any location left past the edge. New ground is the tileset's base terrain.
 `--dry-run` says what would happen and writes nothing.
 
 ### Listing units and locations
@@ -1175,11 +1191,11 @@ ums.scx  3 locations, and Anywhere
 | `--json` | The rows as data, never cut |
 
 A unit's index is its place in the file, counted from 0. A location's number is the one
-triggers and `map dump` use, counted from 1. A unit is inside an area when its centre is,
-and the right and bottom edges of a rectangle are just outside it. The last column holds
-what the unit's record sets: resources, hit points, shields and energy in percent, the
-hangar, and the states cloaked, burrowed, lifted, hallucinated and invincible. With
-several filters, a unit must pass all of them. `map locations` has no options but
+triggers and `map dump` use, counted from 1. A unit is inside an area when its centre is
+inside it; a rectangle's right and bottom edges count as just outside it. The last column
+holds what the unit's record sets: resources, hit points, shields and energy in percent,
+the hangar, and the states cloaked, burrowed, lifted, hallucinated and invincible. With
+several filters, a unit must pass all of them. `map locations` takes no option other than
 `--json`; its last column counts the units inside each location.
 
 ### Listing terrain and doodads
@@ -1217,10 +1233,10 @@ ridge.scx  64 × 64 · Jungle World
 ```
 
 A terrain's height is low, mid or high, and a cliff forms where two heights meet. Its
-letter is lower case for low ground and upper case above it. In the grid each character is
-the terrain most of its cell is; `#` is the edge between two terrains, a cliff or a shore,
-and `*` a doodad. The grid is kept to 64 columns, so a 128-tile map is drawn a character
-every 2 tiles; `--cell 1` with an area draws every tile of it.
+letter is lower case for low ground and upper case above it. In the grid, each character
+shows the terrain that covers most of its cell; `#` is the edge between two terrains, a
+cliff or a shore, and `*` a doodad. The grid is kept to 64 columns, so a 128-tile map is
+drawn a character every 2 tiles; `--cell 1` with an area draws every tile of it.
 
 | Option of `map terrain` | What it does |
 | --- | --- |
@@ -1243,13 +1259,14 @@ ridge.scx  1 of 23 doodads · Jungle World
   …
 ```
 
-A doodad has no name of its own: it is its category and its id, "Cliff #13". Its index is
-its place in the file, counted from 0, and its tile is its top-left corner. Without an
-option the command lists the doodads on the map and the tileset's categories.
-`--category <name>` narrows the list to one category and adds the doodads of it that can
-be placed, each with its size and the ground it goes on; `--category ramp` is the ramps of
-every category. `--palette` lists every doodad the tileset has. The area options keep the
-placed doodads whose centre is inside, and `--all` lifts the cut at 40 rows.
+A doodad has no name of its own; it is known by its category and its id, such as "Cliff
+#13". Its index is its place in the file, counted from 0, and its tile is its top-left
+corner. Without an option the command lists the doodads on the map and the tileset's
+categories. `--category <name>` narrows the list to one category and adds the doodads of
+it that can be placed, each with its size and the ground it goes on; `--category ramp`
+lists the ramps of every category. `--palette` lists every doodad the tileset has. The
+area options list only the placed doodads whose centre is inside the area, and `--all`
+removes the 40-row limit.
 
 ### Editing units, locations, sprites and fog
 
@@ -1335,8 +1352,8 @@ $ scmjs map edit ums.scx --edits bad.json
 Edits that are refused include a unit or location name the map does not have, an index
 past the end or already removed by an earlier edit, a position or rectangle off the map, a
 field the kind of edit does not take, a second location with a name already in use, and
-any change to Anywhere. A file that is not JSON, or an entry that is not an edit, exits 2;
-an edit the map refuses exits 1.
+any change to Anywhere. A file that is not JSON, or an entry that is not an edit, makes
+the command exit with 2; an edit the map refuses makes it exit with 1.
 
 A unit's position is used as given, and nothing is checked against the terrain or other
 units, unless the edit asks. Both of these read the unit tables and the tileset from [your
@@ -1391,8 +1408,8 @@ $ scmjs map edit ridge.scx --edits terrain.json
 **Terrain** is a name or id that [`map terrain`](#listing-terrain-and-doodads) lists. It
 is painted with the editor's isometric brush, so the edge forms on its own: a cliff where
 the height changes, a shore beside water. A plateau is high ground painted on low ground.
-The brush works on diamonds four tiles wide and two high, so an area is painted to the
-nearest diamond and its outline is the brush's.
+The brush works on diamonds four tiles wide and two high, so an area is rounded to the
+nearest diamonds and takes the brush's outline.
 
 | Field of `paint_terrain` | What it does |
 | --- | --- |
@@ -1405,10 +1422,10 @@ nearest diamond and its outline is the brush's.
 **A doodad** is an id, a name such as "Jungle #180", a category's name for any one of its
 doodads, or `ramp` for whichever of the tileset's ramps fits. `place_doodad` is refused
 where StarEdit would refuse it: a doodad goes on the ground it is drawn for, and a ramp
-only on the cliff shape it was drawn for. `within` says how many tiles around to look for
-a place where one fits, which is the way to place a ramp: paint the plateau, then ask for
-`ramp` within a few tiles of its edge. `force` places one doodad, named by its id,
-whatever is under it.
+only on the cliff shape it was drawn for. `within` says how many tiles around to search
+for a place where the doodad fits. That is the way to place a ramp: paint the plateau,
+then ask for `ramp` within a few tiles of its edge. `force` places one doodad, named by
+its id, whatever is under it.
 
 `scatter_doodads` places `count` doodads, or as many as cover the `density` share of the
 area's tiles (0.1 without either), each where it fits and whole inside the area. A
@@ -1417,11 +1434,11 @@ says so. `remove_doodads` puts the ground under a doodad back.
 
 Painting terrain does not move what stands on it: a unit can end up in a lake, or a start
 location on a cliff. Look at the result with [`map preview`](#a-picture-of-a-map) and run
-[`map check`](#checking-a-map). A map without the isometric lattice, as some older editors
-leave it, cannot be painted by type until the editor's Terrain palette rebuilds it;
-`map terrain` says when that is so. Repeating a list paints the same terrains in the same
-places, but the tiles can differ, since the brush picks among a terrain's variations at
-random.
+[`map check`](#checking-a-map). Some older editors save a map without the isometric
+terrain data the brush paints with. Such a map cannot be painted by terrain type until the
+editor's Terrain palette rebuilds that data; `map terrain` tells you when that is the
+case. Repeating a list paints the same terrains in the same places, but the tiles can
+differ, since the brush picks among a terrain's variations at random.
 
 ### Triggers and strings as text
 
@@ -1443,11 +1460,12 @@ briefing's triggers.
 `triggers import` replaces the map's triggers with the file's, or adds them after the
 map's own with `--append`. Text the map cannot resolve, such as a condition it does not
 know or a location it does not have, is refused with its line number, and nothing is
-written. A file with no triggers in it is refused too (exit 2), since importing it would
-take every trigger out of the map, as an export that failed and left an empty file would;
-`--allow-empty` imports it when that is what you mean. A `.trg` of a mission briefing is
-refused as triggers, and one of triggers with `--briefing`. `-` as the file reads the text
-from standard input, so one map's triggers can go straight into another:
+written. A file with no triggers in it is refused too (exit 2), because importing it would
+remove every trigger from the map; an export that failed and left an empty file would do
+exactly that. `--allow-empty` imports it when that is what you mean. A `.trg` of mission
+briefing triggers is refused as ordinary triggers, and a `.trg` of ordinary triggers is
+refused with `--briefing`. `-` as the file reads the text from standard input, so one
+map's triggers can go straight into another:
 
 ```sh
 scmjs map triggers export a.scx | scmjs map triggers import b.scx -
@@ -1502,13 +1520,13 @@ script or a pipe), rather than waiting for keys that never come.
 trigger, location, name, force, sound or setting refers to is blanked, and the blank slots
 at the end of the table are dropped. Nothing is renumbered, so the triggers still point at
 the right strings. `--dry-run` lists what would go and writes nothing; with `--out`, the
-map is written there even when nothing went.
+map is written there even when nothing was removed.
 
 ### Making a map smaller
 
-`scmjs map optimize` takes out of a map what the game never uses and stores the rest as
-small as the game still reads it. It writes over the map unless `--out` names another
-file; `--dry-run` says what would go and writes nothing. A table says what each step
+`scmjs map optimize` removes from a map what the game never uses, and compresses the rest
+as tightly as the game can still read. It writes over the map unless `--out` names another
+file; `--dry-run` says what would go and writes nothing. A table shows what each step
 saved:
 
 ```
@@ -1538,20 +1556,21 @@ In order, the steps are:
 - With `--strip-editor`, the sections only editors read (below).
 - Every file compressed again. PKWARE is the default, since every version of the game
   reads it. A map that was already in zlib, which only Remastered reads, gets the smaller
-  of the two. `--compression zlib` or `--compression pkware` chooses, and the map is then
-  written in it even when that comes out larger: that is what the file is for.
+  of the two. `--compression zlib` or `--compression pkware` chooses one, and the map is
+  then written with it even when that comes out larger, since the option is there to
+  decide which versions of the game can read the map.
 
-Some files stay whatever refers to them. The game itself opens a few files by name:
-`(attributes)`, `(signature)` and the marks Blizzard's own maps and the ladder maps carry,
-such as `blizzard_2.cnd`. TrigScript's, Magenta's and the editor's build files stay
-(`trigscript\`, `magenta\`, `scmjs\`), as do files the archive holds without a name. A
-sound StarEdit imported is stored with the game's own sound compression, which loses a
-little quality to be about four times smaller; the editor reads it but cannot write it,
-and writing it any other way would make the map larger, so such a file is kept exactly as
-it is stored. A file stored in zlib is not kept that way in a map written with PKWARE,
-since 1.16.1 could not read it. `--keep` names another file to keep, once per file:
-`--keep "notes\"` keeps a folder. The command tells you when the map has no file of a name
-`--keep` gives.
+Some files are kept whether or not anything refers to them. The game itself opens a few
+files by name: `(attributes)`, `(signature)` and the marks Blizzard's own maps and the
+ladder maps carry, such as `blizzard_2.cnd`. TrigScript's, Magenta's and the editor's
+build files stay (`trigscript\`, `magenta\`, `scmjs\`), as do files the archive holds
+without a name. A sound StarEdit imported is stored with the game's own sound compression,
+which gives up a little quality to make the file about four times smaller. The editor can
+read that compression but cannot write it, and storing the sound any other way would make
+the map larger, so such a file is kept exactly as it is stored. A file stored in zlib is
+recompressed in a map written with PKWARE, because 1.16.1 could not read it otherwise.
+`--keep` names another file to keep, once per file: `--keep "notes\"` keeps a folder. The
+command tells you when the map has no file by a name `--keep` gives.
 
 A map built from a TrigScript script keeps its scenario as it was built, so the editor
 still opens the map you were editing; only its stray files and its compression change. A
@@ -1565,10 +1584,11 @@ opens it has no isometric terrain to paint, no doodads to select, no sound list 
 switch names. It is the Save dialog's *Smallest that plays* for these sections; keep the
 original to go on editing.
 
-The result is opened again as the editor opens a map before anything is written, and when
-the editor cannot write the map any smaller, nothing is written over it; `--out`, or
-standard output when the map came from a pipe, still gets the map, as it was, and the list
-is headed *Would go*. `scmjs map diff` between the two shows only what went.
+Before anything is written, the result is opened again as the editor would open it. When
+the map cannot be made any smaller, nothing is written over it; `--out`, or standard
+output when the map came from a pipe, still gets the map unchanged, and the list is headed
+*Would go*. `scmjs map diff` between the original and the result shows only what was
+removed.
 
 ### The archive as a folder
 
@@ -1590,11 +1610,11 @@ byte. `pack` writes the archive as `archive.json` says, so an unpacked and repac
 reads the same in the editor and the game.
 
 A sound StarEdit stored with the game's own sound compression comes out as a plain WAV,
-with its stored form kept under `stored/` beside it; `pack` puts back the stored form
-while the WAV is the one `unpack` wrote, so the map does not grow. A sound you changed
-goes in as plain PCM, which is larger, and `pack` says so; `map optimize` cannot make it
-smaller again. A folder with such sounds has `archive.json` version 3, which scmjs before
-0.13.4 refuses rather than packing wrongly.
+with its stored form kept under `stored/` beside it; as long as the WAV is unchanged from
+what `unpack` wrote, `pack` puts back the stored form, so the map does not grow. A sound
+you changed goes in as plain PCM, which is larger, and `pack` says so; `map optimize`
+cannot make it smaller again. A folder with such sounds has `archive.json` version 3,
+which versions of scmjs before 0.13.4 refuse rather than pack wrongly.
 
 A file you add to the folder goes into the map at its path: a sound dropped into
 `staredit/wav/`, a script's file under `trigscript/`. `--compression none|pkware|zlib`
@@ -1605,15 +1625,15 @@ and writes nothing.
 `unpack` never mixes two maps in one folder. Unpacking a map again over its own earlier
 unpack replaces it, and a file the map no longer has is removed. A folder that holds
 another map's unpack, or files changed or added since the unpack, is refused unless you
-pass `--force`, so an edit is not thrown away without a word; a folder that holds other
-files altogether is refused even then. `--out -` is refused, since `unpack` writes a
-folder.
+pass `--force`, so your edits are never thrown away silently. A folder that holds
+unrelated files is refused even with `--force`. `--out -` is refused, since `unpack`
+writes a folder.
 
-Nothing is parsed or restored on the way: the folder is the file as it is. A map the
-editor built from a TrigScript script unpacks into its built scenario and the `scmjs/`
-files holding the source, and packs back into the same built map. The packed file is
-opened as a map before it is written, so a folder whose scenario is not a scenario is
-refused (exit 2).
+Nothing is parsed or rebuilt along the way: the folder holds the archive's files exactly
+as they are. A map the editor built from a TrigScript script unpacks into its built
+scenario and the `scmjs/` files holding the source, and packs back into the same built
+map. The packed file is opened as a map before it is written, so a folder whose
+`scenario.chk` is not a valid scenario is refused (exit 2).
 
 With `--text`, the scenario itself is written as text files under `scenario/` instead of
 the one binary `staredit/scenario.chk`, so the map can be kept in git and read and merged
@@ -1634,10 +1654,10 @@ $ scmjs map build maps/ridge.scx --test
 
 The line ends with the versions of TrigScript and TypeScript that built the map.
 
-The script is the one the map keeps, with the copies of libraries the map keeps. It is
-compiled against the map's names, settings and placed units, as the editor compiles it.
-The built file opens in the editor as the map you were editing, with the build kept beside
-it, as a saved one does.
+The command builds the script stored in the map, with the copies of libraries stored
+beside it. It is compiled against the map's names, settings and placed units, as the
+editor compiles it. The built file opens in the editor as the map you were editing, with
+the build kept beside it, just as a map saved in the editor does.
 
 | Option | What it does |
 | --- | --- |
@@ -1645,8 +1665,8 @@ it, as a saved one does.
 | `--test` | Runs the script's tests first, in the simulator; a failing test stops the build. A map whose script settings make tests guard the build runs them without the flag |
 | `--check` | Compiles (and tests, with `--test`) and writes nothing: the check for a pull request |
 
-An error in the script is printed as `main.ts:12:5 error …`, a failing test with its name
-and line, and the command exits with 1 with nothing written.
+An error in the script is printed as `main.ts:12:5 error …`, and a failing test with its
+name and line. The command then exits with 1 and writes nothing.
 
 The compiler is TrigScript's own, the version this release of the editor ships, so the
 command and the editor build the same map. It compiles with TypeScript 6, which is not
@@ -1659,8 +1679,8 @@ Two things differ from the editor. In the tests, a unit type's hit points come o
 the map's own unit settings: the editor falls back on the game's unit data for a type the
 map leaves at its defaults, and the command does not have that data. A test that counts on
 a Marine's 40 hit points should set them in the map. And programs that other plugins add
-to a build are not built here: a map with Magenta's triggers is refused, and is built by
-saving it in the editor.
+to a build are not built here: a map with Magenta's triggers is refused; build it by
+saving it in the editor instead.
 
 ### A map's script as files
 
@@ -1689,17 +1709,18 @@ The map's triggers are as they were: scmjs map build applies the script.
 Importing never changes the map's triggers.
 [`scmjs map build`](#building-a-trigscript-map) makes them from the script.
 
-A file goes in under its own name, so `script/main.ts` is `main.ts`. A folder gives every
-`.ts` and `.tsx` file in it at its path inside the folder, so `script/quests/shop.ts` is
-`quests/shop.ts`; declaration files and `node_modules` are passed over. `-` reads
+A file goes in under its own name, so `script/main.ts` is `main.ts`. A folder adds every
+`.ts` and `.tsx` file in it, at its path inside the folder, so `script/quests/shop.ts`
+becomes `quests/shop.ts`; declaration files and `node_modules` are skipped. `-` reads
 `main.ts` from standard input. A script starts at `main.ts`, and the other files are
 imported from it. Files that are not named stay as they are; `--remove quests/old.ts`
 takes one out. The command exits with 1 when the script does not compile, and `--out`
 writes the map to another file.
 
 `export` gives the files back. With no folder it prints them, each under a line with its
-name when there is more than one, and says on standard error how the script stands to the
-map's triggers. Naming files prints only those, and `--out` writes them into a folder:
+name when there is more than one, and says on standard error whether the map's triggers
+are built from the current script. Naming files prints only those, and `--out` writes them
+into a folder:
 
 ```
 $ scmjs map script export ridge.scx --out script
@@ -1712,9 +1733,9 @@ $ scmjs map script export ridge.scx --out script
 files changed since the last build, or were never built.
 
 `api` looks up what a script can call. With no words it lists every function, type and
-table by name; with words it prints the declarations that hold all of them, each with its
-documentation. `--map` uses that map's own names, so its locations, switches and sounds
-are there as a script writes them:
+table by name; with words, it prints the declarations that contain all of them, each with
+its documentation. `--map` uses that map's own names, so its locations, switches and
+sounds are there as a script writes them:
 
 ```
 $ scmjs map script api bring --map ridge.scx
@@ -1765,20 +1786,20 @@ $ scmjs map run gate.mjs ridge.scx --dry-run
 ```
 
 What the plugin would show is printed as it happens: its status line, its toasts, and the
-warnings and errors in its log. Dialogs and panels register and show nothing, and a
-request for a file gets none. What the plugin writes to the console goes to standard
+warnings and errors in its log. Dialogs and panels are registered but show nothing, and a
+request for a file gets no file. What the plugin writes to the console goes to standard
 error, an error as one line, so standard output holds only the command's own result.
 `--command <id>` runs one of the commands the plugin registered, with `--arg` values as
 its arguments (`--arg` without `--command` is refused); `--json` includes what the command
-returned. A command that starts its work and returns without waiting for it is waited for:
-the command line waits until the timers and file reads the plugin set off are done, ten
-seconds at most. A plugin that shows its findings only in a dialog, as Repair's Repair
-Map… does, shows nothing here.
+returned. If a plugin's command starts work and returns without waiting for it, the
+command line waits for that work: until the timers and file reads the plugin started are
+done, for ten seconds at most. A plugin that shows its findings only in a dialog, as
+Repair's Repair Map… does, shows nothing here; run it in the editor instead.
 
 A folder whose `plugin.json` names a build that is not there yet (a plugin cloned and not
-built) is run from its source, as `scmjs plugin dev` serves it. A path that is not there,
-a file that is not a plugin and a folder without a `plugin.json` are each said in one line
-(exit 2).
+built) is run from its source, as `scmjs plugin dev` serves it. A path that does not
+exist, a file that is not a plugin, or a folder without a `plugin.json` is reported in one
+line (exit 2).
 
 The map is written back only when the plugin changed it (`--out` writes it elsewhere, even
 unchanged, and a map read from `-` always goes on to standard output), and the last line
@@ -1884,20 +1905,21 @@ What it writes:
   so `git diff` and `git log -p` show what changed inside a map, and merge them through
   `scmjs map merge`, so two branches that changed one map in different places merge.
 - The git settings (`diff.scmjs.textconv`, `.xfuncname` and `.cachetextconv`, and
-  `merge.scmjs.name` and `.driver`) tell git what those lines mean. Settings belong to a
-  clone rather than to the repository, so they are set in the repository the folder is in,
-  and everyone who clones it runs `scmjs init` once too; it writes nothing that is already
-  there. `git diff` and `git merge` run `scmjs` by name, so it has to be installed
-  (`npm install -g @scm-js/cli`); `init` says so when it is not.
+  `merge.scmjs.name` and `.driver`) tell git what those lines mean. Git settings belong to
+  a clone rather than to the repository. `init` sets them in the clone the folder is in,
+  and everyone who clones the repository runs `scmjs init` once too; it writes nothing
+  that is already there. `git diff` and `git merge` run `scmjs` by name, so it has to be
+  installed (`npm install -g @scm-js/cli`); `init` says so when it is not.
 - `.github/workflows/maps.yml` runs the [scmjs action](#checking-maps-on-github) on every
   push and pull request. Check Map runs over the folder's maps with `strict` on, so a map
   with errors or warnings fails the run and each finding shows on the pull request beside
   the map. A pull request also gets one comment saying what changed in each map it
   touches, with a picture of where. When a map keeps a TrigScript script, the workflow
-  turns `build` on, which compiles the script and writes nothing. The workflow names this
-  version of the action and of scmjs, so a run gives the same answer until you change the
-  version, as its first lines say. GitHub reads workflows only at a repository's top, so
-  for a folder inside a repository the file goes there and names the folder's maps.
+  turns `build` on, which compiles the script and writes nothing. The workflow pins this
+  version of the action and of scmjs, so runs give the same answers until you change the
+  version; the workflow's first lines explain this. GitHub reads workflows only at the top
+  of a repository, so for a folder inside a repository `init` writes the workflow at the
+  top and points it at the folder's maps.
 - `README.md` lists the maps (name, file, size, tileset, players) and the commands people
   need: `map check`, `map dump`, `map diff --rev HEAD`, settling a merge with `map merge`,
   and the git settings a new clone needs.
@@ -1928,15 +1950,17 @@ kind added later is checked too. Run `scmjs init` on a second folder of the same
 repository and its maps are added to the workflow it wrote for the first; a workflow it
 did not write is left as it is, and the command says which lines to add to it. The
 workflow is strict, so a map that has errors or warnings now would fail every push: `init`
-names those maps and gives the `scmjs map check … --write-baseline` line that starts from
-where they are ([A baseline for old maps](#a-baseline-for-old-maps)).
+names those maps and gives the `scmjs map check … --write-baseline` line that records
+their current findings as a baseline ([A baseline for old
+maps](#a-baseline-for-old-maps)).
 
 `--print` writes nothing and prints every file and the `git config` lines instead, to read
 first or paste by hand. `--json` lists the files and what became of each (`would-write`
 and the like with `--print`), with their text when given `--print` as well. The command
-exits with 2 when the folder does not exist, and when the folder has no maps of its own
-but folders below it do: it names them, since `scmjs init maps` is likely what was meant,
-and `--force` sets the folder up anyway. `scmjs help init` has its help.
+exits with 2 when the folder does not exist. It also exits with 2 when the folder has no
+maps of its own but folders inside it do: it names those folders, since `scmjs init maps`
+is probably what you meant, and `--force` sets up the folder anyway. `scmjs help init`
+shows the command's full help.
 
 ### Checking maps on GitHub
 
@@ -1963,8 +1987,8 @@ What a run does:
 - It installs `scmjs`: the release's single program for the runner, checked against the
   release's `SHA256SUMS` and kept between runs, or `npx @scm-js/cli` with `install: npm`.
   Later steps of the job can run `scmjs` too.
-- It runs Check Map over the maps. Each finding shows on the pull request beside its map,
-  and errors fail the run, warnings too with `strict: true`. A
+- It runs Check Map over the maps. Each finding shows on the pull request beside its map.
+  Errors fail the run, and so do warnings with `strict: true`. A
   [baseline](#a-baseline-for-old-maps) at `.scmjs-baseline.json` (or named with
   `baseline:`) is used when there is one, so only new findings fail. `sarif: true` sends
   the findings to code scanning as well.
@@ -1977,12 +2001,12 @@ What a run does:
   plain greys, a shade for each kind of tile; the changes are marked as usual.
 - With `build: true`, it compiles the TrigScript script of each map that keeps one, as
   `map build --check` does. The script compiles with the repository's own TypeScript when
-  `npm ci` has installed it, else with `typescript@6`, installed for the run.
+  `npm ci` has installed it, and otherwise with `typescript@6`, installed for the run.
 
-`maps:` takes globs from the repository's top, one a line (`maps/*.scx`); by default it
-takes every `.scx`, `.scm` and `.chk` file in the repository. The action's outputs are
-`problems` (the errors and warnings found), `new_problems` (those the baseline does not
-hold) and `changed_maps` (a JSON list of paths). The [action's
+`maps:` takes globs relative to the repository's top, one per line (`maps/*.scx`); by
+default it takes every `.scx`, `.scm` and `.chk` file in the repository. The action's
+outputs are `problems` (the errors and warnings found), `new_problems` (those the baseline
+does not hold) and `changed_maps` (a JSON list of paths). The [action's
 page](https://github.com/scm-js/scm-js/tree/main/action) lists every input, with the
 workflow that uses them all.
 
@@ -1994,8 +2018,8 @@ attach to the run.
 
 ### Reading maps in git diff
 
-Told to read maps through `scmjs map dump`, git shows what changed inside them in
-`git diff`, `git log -p`, `git show`, and the pull requests of tools that honour
+Once git is told to read maps through `scmjs map dump`, it shows what changed inside them
+in `git diff`, `git log -p`, `git show`, and the pull requests of tools that honour
 `.gitattributes`. `scmjs init` sets this up. To do it by hand, once in the repository:
 
 ```sh
@@ -2020,9 +2044,9 @@ under `## Sections`, whose hash changed. The second line makes each hunk's headi
 part of the map it is in, as `## Strings (20)` above. (With the value `"^## "` the heading
 is a bare `##`; `scmjs init` replaces that value where it finds it.)
 `git config diff.scmjs.cachetextconv true` keeps the text of each version, so a long
-`git log -p` does not read every map again. git keeps that text until the setting's
-command changes, not when scmjs does: if a newer scmjs writes `map dump` differently and
-`git diff` still shows the old form, clear the kept text with
+`git log -p` does not read every map again. git throws that text away only when the
+setting's command changes, not when scmjs is updated: if a newer scmjs writes `map dump`
+differently and `git diff` still shows the old form, clear the kept text with
 `git update-ref -d refs/notes/textconv/scmjs`. The `.gitattributes` lines are committed,
 so everyone who clones gets them; the `git config` lines are per clone, or for every
 repository on your computer with `--global`.
@@ -2085,7 +2109,7 @@ stops, so pack the folder first, or pass `--force` to replace the edit.
 compares the result with the map, section by section; an untouched folder packs back into
 the same scenario, byte for byte. A section the editor does not model (`IVE2`, `VCOD`, a
 protected map's extra sections), a section the file has more than one copy of, and any
-section whose text could not hold all of it are kept as bytes under `sections/`, and
+section whose text form cannot hold all of it are kept as bytes under `sections/`, and
 `unpack` lists them:
 
 ```
@@ -2096,32 +2120,33 @@ $ scmjs map unpack ridge.scx --text
 ```
 
 A map StarEdit wrote also keeps its string table and its triggers' records beside their
-text ("Bytes kept beside"). StarEdit lays the string table out its own way and leaves a
-flag clear in conditions and actions that the text form always sets; the kept bytes are
-written for as long as the text says what it said. A changed string table is written the
-way the editor saves one, and a changed trigger is read from its text, while every trigger
-whose text is unchanged keeps its record exactly.
+text ("Bytes kept beside"). StarEdit lays out the string table its own way, and leaves
+clear a flag in conditions and actions that the text form always sets. As long as the text
+still says what it said when the map was unpacked, `pack` writes the kept bytes. A changed
+string table is written the way the editor saves one, and a changed trigger is read from
+its text, while every trigger whose text is unchanged keeps its record exactly.
 
-**Editing the text.** The text decides: `pack` reads each file into the editor's model of
-the map and writes each section as the editor would save it.
+**Editing the text.** The text files are what count: `pack` reads each file into the
+editor's model of the map and writes each section as the editor would save it.
 
 - In the `.tsv` tables the columns are the fields of the record in the order the file
   stores them; positions are in pixels, owners count from 0 (Player 1) to 11 (neutral),
-  and flags are hexadecimal. The `name` column is there to read and is not read back: the
-  number columns decide.
+  and flags are hexadecimal. The `name` column is only there for you to read; `pack`
+  ignores it and uses the number columns.
 - `terrain.txt` holds a tile id per cell in hexadecimal, the tileset's group times 16 plus
   the megatile within it, so a whole tile group shares its first three digits.
 - `strings.txt` and `triggers.txt` are what `map strings export` and `map triggers export`
-  write. A trigger names its text by what it says, so triggers.txt decides a trigger's
-  text: changing a message there adds it to the string table (as `map triggers import`
-  does), and the old one stays until `scmjs map strings prune`. To change a message in
-  place, change it in both files. Triggers name locations by name too, so renaming a
-  location in `strings.txt` alone stops the pack with `Unknown location` at the trigger's
-  line: rename it in `triggers.txt` as well.
+  write. A trigger in `triggers.txt` spells out its text rather than giving a string
+  number, so `triggers.txt` decides what a trigger says: changing a message there adds it
+  to the string table (as `map triggers import` does), and the old one stays until
+  `scmjs map strings prune`. To change a message in place, change it in both files.
+  Triggers name locations by name too, so renaming a location in `strings.txt` alone stops
+  the pack with `Unknown location` at the trigger's line: rename it in `triggers.txt` as
+  well.
 - `map.json` names players' types, races and colours, and the forces' flags, by name;
   `nameString` and the like are numbers in the string table.
 
-A file that does not read stops the pack, with the file and line:
+A file that cannot be read stops the pack, which reports the file and line:
 
 ```
 $ scmjs map pack ridge
@@ -2202,9 +2227,9 @@ ground that did not change:
 | Outline | A location that changed: green when added, red where one was, yellow where it is now |
 | Grey stripes | Tiles only one of the maps has, when one was resized |
 
-Start locations, mineral fields and geysers are drawn to find your way by, with start
-locations and geysers in greys so they do not read as changes. A line under the picture
-counts it all.
+Start locations, mineral fields and geysers are drawn as landmarks, with start locations
+and geysers in greys so they do not look like changes. A line under the picture counts the
+changes.
 
 ![map diff --picture: the second map with the ground that did not change darkened and the changes marked](images/cli-map-diff.webp)
 
@@ -2455,20 +2480,21 @@ Without the setting, git cannot merge a map at all, and a map both branches chan
 always a conflict. As with `git diff`, git runs `scmjs` by name, so it has to be installed
 for each clone.
 
-The merge cannot lay one side's terrain over a map the other side resized, so both
-changing the ground of a map one of them resized is a conflict over the whole map.
-Triggers that a TrigScript script generates are merged as triggers; when both sides
-changed the script, its files conflict, and the map should be built again with
-`scmjs map build` once the script is settled. A built map is merged as the map it was
-built from and written that way, so build it again after merging.
+The merge cannot lay one side's terrain over a map the other side resized, so if one side
+resized the map and both sides changed its ground, the whole map is a conflict. Triggers
+that a TrigScript script generates are merged as triggers; when both sides changed the
+script, its files conflict, and the map should be built again with `scmjs map build` once
+the script is settled. A built map is merged as the map it was built from and written that
+way, so build it again after merging.
 
 ## Triggers in the game
 
 These commands start the map in the game itself, the engine of the play page, with the
 game's files from your copy of StarCraft ([what they
 need](#commands-that-need-starcraft)). Nobody has to play: the game runs as fast as the
-computer can run it. Or the players of a recorded game play it: `--replay` gives the game
-the commands from a replay, so the game in a bug report can be traced and tested.
+computer can run it. Alternatively, the players of a recorded game can play it: `--replay`
+gives the game the commands from a replay, so the game in a bug report can be traced and
+tested.
 
 | Command | Answers |
 | --- | --- |
@@ -2515,7 +2541,7 @@ game](#triggers-in-a-replays-game) says why).
 the computers as the map sets them, runs it for a while, and records every condition the
 game checks and every action it runs. The report has a line per trigger, with how often it
 fired, when first and last, and whose it is. Then come the triggers that never fired, each
-with the condition that last said no.
+with the condition that last failed.
 
 ![map trace on a test map: one trigger fired once, two never fired](images/cli-map-trace.webp)
 
@@ -2523,8 +2549,8 @@ with the condition that last said no.
 for one never fires.*
 
 The game runs the triggers about every two seconds; each run is a pass, and a trigger that
-fires on every pass is a preserved one. A count with `+n` after it is a trigger whose Wait
-held it and then let it go on `n` times.
+fires on every pass is a preserved one. A count followed by `+n` means a Wait action
+paused the trigger and then let it carry on, `n` times.
 
 | Option | What it does |
 | --- | --- |
@@ -2535,19 +2561,21 @@ held it and then let it go on `n` times.
 | `--json` | The same, per trigger, as data: each with its number as the text gives it, its text, and its players from 1 (`playerNumbers`; `players` counts from 0) |
 
 Nobody plays, so nothing a player would do happens. A trigger waiting for a unit to be
-brought somewhere will say so, which is the point. When the map ends the game early, as a
-map that defeats an idle player does, the report says so:
-[`map test`](#testing-a-maps-triggers) plays a scenario with steps. The progress lines go
-to standard error, so the report alone can be sent to a file.
+brought somewhere shows up as never firing, which is exactly what the trace is for. When
+the map ends the game early, as a map that defeats an idle player does, the report says
+so. To play the map with a player's actions, use [`map test`](#testing-a-maps-triggers),
+which plays a scenario with steps. The progress lines go to standard error, so the report
+alone can be sent to a file.
 
 ### What the triggers cost
 
-`scmjs map cost` runs the map the same way and weighs every trigger the game passes and
-every condition and action it runs, as StarCraft: Remastered charges for them. The model
-is the one TrigScript's editor uses, measured on the real game: a Deaths condition costs
-about five nanoseconds, and the game stays smooth up to about fifteen milliseconds of
-triggers a frame. The report says what a frame costs on average where triggers ran and at
-most, how that compares with what a frame can carry, and which triggers cost the most:
+`scmjs map cost` runs the map the same way and measures what every trigger the game
+checks, and every condition and action it runs, costs in StarCraft: Remastered. It uses
+the same cost model as TrigScript's editor, measured on the real game: a Deaths condition
+costs about five nanoseconds, and the game stays smooth up to about fifteen milliseconds
+of triggers a frame. The report gives the average and the highest cost of a frame in which
+triggers ran, how that compares with what a frame can carry, and which triggers cost the
+most:
 
 ```
 ✔ trigscript-frame-cost.scx: triggers cost 0.025 ms a frame on average where they ran (599 of 601 frames), 1.10 ms at the most (frame 2: 83,787 records, 53,192 triggers)
@@ -2556,9 +2584,9 @@ most, how that compares with what a frame can carry, and which triggers cost the
 ```
 
 A TrigScript or eudplib program runs its own records through the EUD trigger chain rather
-than through the map's trigger list. For such a map the cost is in the first lines, and
-the triggers listed are only the ones that start the program. TrigScript's editor shows a
-program's cost line by line.
+than through the map's trigger list. For such a map, the program's cost is in the report's
+first lines, and the triggers listed are only the ones that start the program.
+TrigScript's editor shows a program's cost line by line.
 
 ### Triggers in a replay's game
 
@@ -2571,8 +2599,9 @@ scmjs map trace --replay report.rep --order
 ```
 
 A replay of a mod needs that mod named with `--mod`, and the command checks that the mod's
-data set is the one the replay names before it plays. A game the mod's plugins ran in is
-refused: the engine's runners lay a mod's files over the game's and run no plugin.
+data set is the one the replay names before it plays. A replay of a game in which the
+mod's plugins ran is refused, because the engine's runners lay a mod's files over the
+game's but cannot run its plugins.
 
 The report is the one above, with two differences. The first and last firings are given on
 the game's clock, `m:ss` at Fastest as the replay viewer counts it, and only the triggers
@@ -2594,7 +2623,7 @@ $ scmjs map trace --replay 1631.rep --order
 
   Never fired (1 of 5)
   ▸ #1711  Command("Current Player", "Buildings", At most, 0) → Defeat()
-      Command (condition 1) said no last, at frame 14,634
+      Command (condition 1) was the last to fail, at frame 14,634
 
   In the order they fired (9)
   Clock  Frame   Player          #      Trigger
@@ -2622,13 +2651,13 @@ the players' commands, so a changed map can make the game go out of step. When a
 player clicked is not there, or a building cannot be placed, the game plays on with
 commands meant for another game. Changes to triggers alone usually keep it in step.
 Changes to units, terrain or resources usually do not. The game checks each command
-against what it has, and the report says when and where the game parted from the replay.
-What fired before that point is what happened.
+against what it has, and the report says when and where the game went out of step with the
+replay. What fired before that point is what happened.
 
 `scmjs map cost --replay` weighs the triggers of the replay's game in the same way.
-`--frames` stops the game sooner. Left out, the whole replay is played. In a game that is
-not Use Map Settings, the game runs its own melee triggers rather than the map's, and the
-report says so.
+`--frames` stops the game sooner; without it, the whole replay is played. In a game that
+is not Use Map Settings, the game runs its own melee triggers rather than the map's, and
+the report says so.
 
 ### Testing a map's triggers
 
@@ -2685,14 +2714,14 @@ The test map's own tests file has three scenarios, and the third fails:
 *`scmjs map test ums.scx`, with the tests file kept beside the test map.*
 
 Here the third scenario found something real: the test map has no ground a Marine can
-stand on, so the Marine never appeared and the trigger waiting for it never fired. That is
-why a failed scenario lists the game's own warnings from its start.
+stand on, so the Marine never appeared and the trigger waiting for it never fired. This is
+why a failed scenario also lists the warnings the game gave when it started.
 
 ### The tests file
 
 The tests are read from `<map>.tests.json` beside the map (`ums.tests.json` for
-`ums.scx`), or from the files named after the map on the command line. The file is JSON. A
-fuller one than the first, with a set-up, timed steps and more to expect:
+`ums.scx`), or from the files named after the map on the command line. The file is JSON.
+Here is a fuller one than the first, with a setup, timed steps and more expectations:
 
 ```json
 {
@@ -2731,13 +2760,13 @@ fuller one than the first, with a set-up, timed steps and more to expect:
 
 A scenario has a `name` and an `expect` list, and may have `frames`, `seed`, `setup` and
 `steps`. A scenario that expects nothing would pass whatever the game did, so it is
-refused, as are two scenarios of one name in a file. A key the tests do not know, at any
-level, is refused with where it is and the nearest key they do know
+refused, as are two scenarios with the same name in one file. A key the tests do not know,
+at any level, is refused with where it is and the nearest key they do know
 (`"frams": did you mean "frames"?`), so a misspelt key never goes unnoticed. A key that
 starts with `//` is a comment and is left alone. `frames` is how long to play: a number of
-frames, 24 to a second at Fastest, or `"m:ss"`; 2,400 unless the file or `--frames` says
-otherwise. `frames` and `seed` at the top of the file apply to every scenario that does
-not set its own.
+frames, 24 to a second at Fastest, or `"m:ss"`. The default is 2,400 unless the file or
+`--frames` says otherwise. `frames` and `seed` at the top of the file apply to every
+scenario that does not set its own.
 
 A scenario may name a `replay` instead of `setup` and `steps`. The replay's commands drive
 the game, played on the map being tested, and the scenario plays to the replay's end
@@ -2841,7 +2870,7 @@ the map, or in the folder `--clips` names. `--clips-format webm` makes WebM file
 Each clip gets a line after the summary, `--json` lists them, and `--format github`,
 `junit` and `sarif` name a scenario's clip in its failure. The clips are drawn in a
 browser on your computer, as `replay export` draws, so they need Chrome, Chromium or Edge;
-without one the command says so once and the result of the tests stands. A scenario that
+without one, the command says so once and still reports the test results. A scenario that
 plays a replay has no clip of its own, since its game is that replay.
 
 ```
@@ -2964,8 +2993,8 @@ change you meant to make, `scmjs map test map.scx -u` rewrites the expectations 
 replay-driven scenarios that no longer hold to what the game gives now. Only the values
 change. The expectations you deleted stay deleted, and a comparison such as `">= 3"` that
 still holds is left alone. Scenarios with steps are never rewritten. If the map changed so
-much that the game parted from the replay, the report says when, as `map trace --replay`
-does.
+much that the game went out of step with the replay, the report says when, as
+`map trace --replay` does.
 
 ### Which triggers fired across many games
 
@@ -2983,23 +3012,23 @@ Replays are files or folders, sub-folders included. Only replays of this map cou
 same map, or one with the same name and size, as for
 [`map heatmap`](#where-things-happened-across-many-games). Only Use Map Settings games
 count too, since in the other game types the game runs its own melee triggers. Every
-replay left out is listed with the reason, as for `map heatmap`: a file that cannot be
-read is left out and the rest are counted, and when nothing named can be read, the command
-says so and exits with 2. Several games are played at once: half the processors, at most
-four, or `--parallel`.
+replay left out is listed with the reason, as for `map heatmap`. A file that cannot be
+read is left out and the rest are counted; when none of the files can be read, the command
+says so and exits with 2. Several games are played at once: one for every two processors,
+at most four, or as many as `--parallel` says.
 
 ```
 $ scmjs map coverage fs.scx replays/ --any-map
 fs.scx · 4 triggers · 6 replays to play, 4 at a time
-1/6 ▲ 1570.rep  25:24 · 6 players · 2 triggers fired · parted at 0:00, counted to there · 6.6 s
-2/6 ▲ 1571.rep  31:59 · 6 players · 2 triggers fired · parted at 0:00, counted to there · 7.3 s
-3/6 ▲ 1544.rep  49:11 · 4 players · 2 triggers fired · parted at 1:46, counted to there · 10.7 s
-4/6 ▲ 1631.rep  10:16 · 4 players · 2 triggers fired · parted at 0:34, counted to there · 5.5 s
-5/6 ▲ 1635.rep  37:42 · 3 players · 2 triggers fired · parted at 0:00, counted to there · 8.1 s
+1/6 ▲ 1570.rep  25:24 · 6 players · 2 triggers fired · out of step at 0:00, counted up to there · 6.6 s
+2/6 ▲ 1571.rep  31:59 · 6 players · 2 triggers fired · out of step at 0:00, counted up to there · 7.3 s
+3/6 ▲ 1544.rep  49:11 · 4 players · 2 triggers fired · out of step at 1:46, counted up to there · 10.7 s
+4/6 ▲ 1631.rep  10:16 · 4 players · 2 triggers fired · out of step at 0:34, counted up to there · 5.5 s
+5/6 ▲ 1635.rep  37:42 · 3 players · 2 triggers fired · out of step at 0:00, counted up to there · 8.1 s
 6/6 ✔ 1603.rep  34:08 · 4 players · 3 triggers fired · 30.5 s
 
 ▲ fs.scx: 3 of 4 triggers fired in 6 games; 1 never fired
-▲ 5 games parted from the map: 1544.rep at 1:46, 1570.rep at 0:00, 1571.rep at 0:00 and 2 more. What fired after that is not counted: the players' commands were meant for another game.
+▲ 5 games went out of step with the map: 1544.rep at 1:46, 1570.rep at 0:00, 1571.rep at 0:00 and 2 more. What fired after that is not counted: the players' commands were meant for another game.
 
   #  Games  Fired  First  Players            Trigger
   1  6/6    12     0:00   P1 P2 P3 P4        (no conditions) → Set Resources("Current Player", Set To, …
@@ -3009,16 +3038,16 @@ fs.scx · 4 triggers · 6 replays to play, 4 at a time
 
   Never fired (1 of 4)
   ▸ #3  Command("Current Player", "Buildings", At most, 0) → Defeat()
-      Command (condition 1) said no last, in 1603.rep at 34:08
+      Command (condition 1) was the last to fail, in 1603.rep at 34:08
 ```
 
-*`--any-map` took replays played on other maps, so five of the six games parted from this
-one early. Only the last game ran this map as it was played.*
+*`--any-map` took replays played on other maps, so five of the six games went out of step
+with this one early. Only the last game ran this map as it was played.*
 
 For each trigger the table gives the games it fired in, how often it fired in all of them,
 and its first firing on the game's clock. Only triggers owned by a player in at least one
 of the games are listed. The first line counts the rest separately, and `--all` lists them
-too. A game whose players' commands parted from the map, as [explained
+too. A game whose players' commands went out of step with the map, as [explained
 above](#triggers-in-a-replays-game), counts only what fired before that point, and is
 marked ▲.
 
@@ -3059,9 +3088,9 @@ games](#where-things-happened-across-many-games)).
 ### A map's layout
 
 `scmjs map analyze` reads a melee map's layout without running the game, in about a
-second: where each start is, its main and its natural, how far every pair of starts is
-apart on foot beside the straight line, the narrowest points on the way, and how much of
-the map is walkable, buildable and raised ground. It needs [your copy of
+second: where each start is, its main and its natural, the walking distance between every
+pair of starts with the straight-line distance beside it, the narrowest points on the way,
+and how much of the map is walkable, buildable and raised ground. It needs [your copy of
 StarCraft](#commands-that-need-starcraft) for the map's tileset, which says which ground
 is walkable and at what height, but not the game engine.
 
@@ -3129,7 +3158,8 @@ narrowest point. A patch of unwalkable ground standing on its own and smaller th
 tiles (a rock, a doodad, a lone geyser) is not counted as a wall, since a unit walks round
 it on either side; a cliff, a mineral line against it, or a building is.
 
-**The verdicts** are facts with their numbers, marked ▲ when they pass a line:
+**The verdicts** are facts with their numbers, marked ▲ when a number crosses its
+threshold:
 
 | Verdict | Marked when |
 | --- | --- |
@@ -3142,8 +3172,8 @@ it on either side; a cliff, a mineral line against it, or a building is.
 | Height | A start has 15 points more or less raised ground round it than the starts' middle |
 
 **The picture.** `--out` writes the map as [`map preview`](#a-picture-of-a-map) draws it,
-at `--scale` pixels a tile (4 by default), with the analysis over it. It has no words, so
-here is what it shows:
+at `--scale` pixels a tile (4 by default), with the analysis over it. The picture has no
+labels, so here is what it shows:
 
 | Drawn | Means |
 | --- | --- |
@@ -3211,17 +3241,18 @@ an island map or where the terrain walls one off, are reported as having no way;
 where no two starts are joined, the report says so under a warning and lists the straight
 lines instead. On a map that places units of its own for player 1, the game walks those
 beside the unit asked for, and only the unit asked for is reported; where the game did not
-walk it at all, the pair is reported as not walked, with why. A unit that stops short (at
-a wall of minerals or buildings the map places, say), gets stuck, or is still walking
-after seven minutes of game time is named with how far from the base it ended.
+walk it at all, the pair is reported as not walked, with the reason. A unit that stops
+short (at a wall of minerals or buildings the map places, say), gets stuck, or is still
+walking after seven minutes of game time is named with how far from the base it ended.
 
 The walks run in one game with nobody else in it: about four seconds for a four-player map
-and fifteen for an eight-player map of 256 × 256. `--seed` changes the game's luck, such
-as a unit stepping round another; the default is the one the editor's Walkability plugin
-uses, so the two agree. `--json` gives every walk and the table as data. A building or a
-flyer is refused (exit 2), as is a map with fewer than two start locations, before the
-game starts. [`map analyze`](#a-maps-layout) gives the same distances in a second without
-the game, within a few percent, beside the map's naturals and narrow points.
+and fifteen for an eight-player map of 256 × 256. `--seed` changes the game's random
+choices, such as which way a unit steps round another; the default is the one the editor's
+Walkability plugin uses, so the two agree. `--json` gives every walk and the table as
+data. A building or a flyer is refused (exit 2), as is a map with fewer than two start
+locations, before the game starts. [`map analyze`](#a-maps-layout) gives the same
+distances in a second without the game, within a few percent, beside the map's naturals
+and narrow points.
 
 ### Is the map fair to every start
 
@@ -3257,8 +3288,8 @@ $ scmjs map balance "(4)Test4.scx" --bots ualbertabot.scmbot:p,ualbertabot.scmbo
 
 The map above was made by `map generate` with its four quarters mirrored, so its starts
 differ only in where they face. Twelve games of one bot against itself are enough to see
-that this bot does worse from the top left; they are not enough to say why. A verdict to
-act on wants more games, and more than one bot.
+that this bot does worse from the top left; they are not enough to say why. Before you act
+on a verdict, play more games, with more than one bot.
 
 | Column | Means |
 | --- | --- |
@@ -3269,13 +3300,14 @@ act on wants more games, and more than one bot.
 | Rush | The average walk to the other starts, as [`map rush`](#rush-distances) measures it; `--no-rush` leaves it out |
 | Minerals, Gas | The main's fields and geysers: those nearest this start and within 12 tiles of it, the amount each holds and their average distance in tiles |
 
-The verdict compares each start's win rate with what was expected. Within 10 points
-everywhere, the map is called balanced within the largest difference. A start further off
-is named, with the number that sets it apart from the others when one does (less gas, a
-mineral line further away, shorter walks to the enemy, earlier fights). When the games are
-too few to tell the difference from chance, the verdict says so and how far chance alone
-would move that start. When one side won every game, the games say nothing about the
-starts, and the verdict asks for two sides of a strength: the same bot twice does that.
+The verdict compares each start's win rate with what was expected. When every start is
+within 10 points, the map is called balanced, and the verdict gives the largest
+difference. A start further off is named, with the number that sets it apart from the
+others when one does (less gas, a mineral line further away, shorter walks to the enemy,
+earlier fights). When the games are too few to tell the difference from chance, the
+verdict says so and how far chance alone would move that start. When one side won every
+game, the games say nothing about the starts, and the verdict asks for two sides of equal
+strength; the same bot on both sides gives that.
 
 The game deals the start locations itself, as it does in any melee game, and there is no
 way yet to ask for a particular one. So each game's replay is played back afterwards to
@@ -3370,11 +3402,11 @@ reads them. The names and costs then come from the mod's tables.
 
 The mod is checked first. [Its hash](mods.md#the-mods-hash), with its plugins or without
 them, must be the one the replay names, or the command stops and prints both (exit 2). A
-replay saved while the hash was worked out by an earlier rule is matched by the hash the
-mod had then; [Replays of modded games](mods.md#replays-of-modded-games) has the rules.
-With a replay that names no mod, `--mod` warns that the names may not be the game's and
-uses them. The `Names` line then says only where they are from, since nothing in the
-replay says whether it is the same data set.
+replay saved when the hash was calculated by an earlier rule is matched against the hash
+the mod had then; [Replays of modded games](mods.md#replays-of-modded-games) has the
+rules. With a replay that names no mod, `--mod` warns that its names may not match the
+game in the replay, and uses them anyway. The `Names` line then says only where they are
+from, since nothing in the replay says whether it is the same data set.
 
 ```sh
 scmjs replay info game.rep --builds --mod "Cosmonarchy BW"
@@ -3386,10 +3418,10 @@ scmjs replay info game.rep --builds --mod "Cosmonarchy BW"
 the whole scenario the game loaded, so the map is there whether or not you still have the
 file. It goes beside the replay with the replay's name and `.scx`, or to `--out`, as a
 bare `.chk` or as an archive like a new map's, and opens in the editor like any map.
-`--out` takes a name ending in `.scx`, `.scm` or `.chk` and makes its folder when it is
-not there; a file that is there is refused unless `--force`. Only the scenario is in a
-replay, not the map's sounds or other files, so Check Map may say a sound is missing.
-`--out -` writes it to a pipe:
+`--out` takes a name ending in `.scx`, `.scm` or `.chk` and creates its folder if needed;
+a file that is there is refused unless `--force`. Only the scenario is in a replay, not
+the map's sounds or other files, so Check Map may say a sound is missing. `--out -` writes
+it to a pipe:
 
 ```sh
 scmjs replay map game.rep --out - | scmjs map info -
@@ -3409,8 +3441,8 @@ units alive and APM so far, and the last three lines of chat.
 *`scmjs replay watch` on a replay from a bot ladder, stopped at 3:33.*
 
 A replay of a mod (one whose `replay info` names a mod) is refused, with the mod's name
-and link: the engine here plays it with the game's own files, which would be another game.
-`replay export` refuses one for the same reason.
+and link: the engine here plays only with the game's own files, so the replay would play
+out as a different game. `replay export` refuses one for the same reason.
 
 Space pauses, `+` and `-` double and halve the speed, and `q` stops and leaves the last
 picture on screen.
@@ -3423,11 +3455,11 @@ picture on screen.
 | `--every 300` | Into a pipe or a file: the frames between lines, `0` for none. By default a line at each minute of the game's clock |
 | `--json` | Into a pipe or a file, JSON lines: the start, a line at each minute (or each `--every` frames) with every player's figures and every unit's place, and the end, for a script or a plot |
 
-Into a pipe or a file there is no picture: a line at each minute of the game's clock,
-1:00, 2:00 and on, holding every player's figures, with the chat between them. It then
-goes as fast as the game plays, so `--speed` and `--cells` do nothing there. The players'
-names, colours, chat and APM come from the replay file, read as `replay info` reads it;
-the figures and the picture come from the game.
+When the output goes to a pipe or a file there is no picture. Instead, a line at each
+minute of the game's clock (1:00, 2:00 and so on) gives every player's figures, with the
+chat between them. The replay then plays as fast as the engine can, so `--speed` and
+`--cells` do nothing there. The players' names, colours, chat and APM come from the replay
+file, read as `replay info` reads it; the figures and the picture come from the game.
 
 A player who leaves shows as `left at 10:05` on their line from then on, instead of the
 zeros the game keeps for them. When the replay has played to its end, the last line says
@@ -3441,8 +3473,7 @@ of StarCraft and the engine](#commands-that-need-starcraft).
 `scmjs map heatmap map.scx replays/` plays every replay on that map in the game and draws
 where things happened as heat over the map's picture. By default that is where units died.
 It can also be where units were killed, where buildings went up, or where the armies
-walked. Name the replays one by one or give folders, and the `.rep` files in a folder are
-taken.
+walked. Name the replays one by one, or give folders to take every `.rep` file in them.
 
 ```sh
 scmjs map heatmap "Fighting Spirit.scx" replays/
@@ -3520,7 +3551,7 @@ scmjs replay export game.rep --out game.gif --whole-map --speed 16 --to 6:00
 1280 × 720: the camera has followed the bot's Zealots into the computer's base.*
 
 The game is stepped picture by picture rather than played and filmed, so the clip plays at
-the speed you ask whatever your computer's pace, with no picture dropped. A 720p clip
+the speed you ask for, however fast your computer is, with no frames dropped. A 720p clip
 takes about as long to make as it lasts, less for a quiet part of the game and more for a
 big fight. Before that, the game has to run on to `--from`, which takes about two seconds
 for each minute of the game, some forty seconds to reach twenty minutes in.
@@ -3600,8 +3631,8 @@ too, with the session `scmjs login` keeps, and asks you before it uploads or del
 
 `scmjs login` opens a page in your browser, which opens Discord's sign-in as the editor
 does (`--provider google` or `battlenet` for the others). The command says who signed in
-once you have approved it. It waits two minutes. With `BROWSER=none` it prints the page's
-address for you to open.
+once you have approved it. It waits two minutes for you. With `BROWSER=none` it prints the
+page's address for you to open.
 
 Over SSH, in a container, or anywhere else the browser cannot reach the computer the
 command runs on, sign in by code instead with `scmjs login --device`. The command prints
@@ -3617,7 +3648,7 @@ $ scmjs login --device
 ```
 
 Open the address on your phone or another computer, enter the code, and sign in there with
-Discord, Google or Battle.net. The page then shows which computer asks
+Discord, Google or Battle.net. The page then shows which computer is asking
 (`scmjs on <its name>`) and the code again: check that it is the one in your terminal and
 press **Allow**, and the command says who signed in. **Deny** tells the command no. Allow
 only a code you started yourself: whoever holds the session can use your account's maps,
@@ -3625,7 +3656,7 @@ replays and links, and its balance for AI features. The code expires after ten m
 `--qr` also draws the address with the code filled in as a [QR code](#qr-codes), so a
 phone can open it without typing.
 
-You often need not ask: in an SSH session with no display, or in a container,
+You often do not need the option: in an SSH session with no display, or in a container,
 `scmjs login` signs in by code by itself and says so in one line; `--no-device` keeps the
 browser sign-in, for example when you forward the port yourself. A server that does not
 offer sign-in by code says so, and then you sign in on a computer with a browser.
@@ -3680,8 +3711,8 @@ share the map again.
 
 With a copy of StarCraft on the computer, as for `map preview`, the command draws the
 map's picture for the link's card; without one the map goes up without a picture and the
-card shows its size instead. `-` as the map reads it from a pipe. Account ▸ My Maps… in
-the editor lists the map with its revisions and links, and removes them.
+card shows its size instead. `-` in place of the map reads it from a pipe. Account ▸ My
+Maps… in the editor lists the map with its revisions and links, and can remove them.
 
 ### Editing a map together
 
@@ -3704,7 +3735,7 @@ Anyone with the link edits the map with you in their editor, without signing in.
 
 `scmjs replay share game.rep` stores the replay on your account (My Maps ▸ Replays; up to
 8 MB each, counted with your maps) and prints its link,
-`https://scmjs.dev/replay/<token>`. Anyone opens that link to watch the replay in the
+`https://scmjs.dev/replay/<token>`. Anyone can open that link to watch the replay in the
 editor's analysis, and where links get a card, it shows the map and the players. The map's
 picture on the card is drawn from the map in the replay when your copy of the game is on
 the computer. `--note` adds a note, `--no-picture` leaves the picture out, and `--qr`
@@ -3785,19 +3816,20 @@ Anyone with the link watches it from 6:42 in the editor, without signing in.
 ```
 
 It takes both commands' options. `--name`, `--edit`, `--keep` and `--new` apply to the
-maps and `--at` and `--play` to the replays; one given when none of the files is of its
-kind is refused with exit 2, and so is `--name` with more than one map. A file that fails,
-for instance because your storage is full, is said on standard error and the others go on;
-the command then exits with 1. `--json` prints each file's result with its `link` at the
-top (`null` with `--no-link`), one object for one file and a list for several.
+maps and `--at` and `--play` to the replays; an option given when none of the files is of
+its kind is refused (exit 2), and so is `--name` with more than one map. A file that
+fails, for instance because your storage is full, is reported on standard error and the
+others carry on; the command then exits with 1. `--json` prints each file's result with
+its `link` at the top (`null` with `--no-link`), one object for one file and a list for
+several.
 
 ### Copying the link
 
 `--copy` on `share`, `map share` and `replay share` puts the link on the clipboard as well
 as printing it, one link a line when there are several. It uses the system's own tool:
 `clip.exe` on Windows and in WSL, `pbcopy` on macOS, and on Linux `wl-copy`, `xclip` or
-`xsel`, whichever is installed. Without one the command says so on standard error and goes
-on; the link is printed either way.
+`xsel`, whichever is installed. Without one, the command says so on standard error and
+carries on; the link is still printed.
 
 ### Keeping a file without a link
 
@@ -3809,11 +3841,12 @@ nothing was linked:
 ```
 $ scmjs share ridge.scx --no-link
 Ridge · 128 × 128 · 61 KB · revision 2, a new revision of Ridge
-Not linked: nothing was made for anyone to open. scmjs map share gives it a link.
+Not linked: nobody else can open it yet. scmjs map share gives it a link.
 ```
 
 Sharing the file later makes its link then, without storing it again. `--no-link` cannot
-go with what only a link has: `--edit`, `--keep`, `--at`, `--play`, `--copy` and `--qr`.
+be combined with the options that only make sense for a link: `--edit`, `--keep`, `--at`,
+`--play`, `--copy` and `--qr`.
 
 ### Your library
 
@@ -3853,10 +3886,10 @@ or a replay's file name. Names are matched without regard to case. When a name f
 than one, the command lists them with their ids and you name one by its id.
 
 `scmjs library get Ridge` downloads the map's newest revision into the current folder,
-under the file name it has on the account; `--revision 1` an older one, `-o` another file,
-`-o -` standard output. It does not write over a file that is there unless you add
-`--force`. Given a map or replay link, it downloads that, whoever's it is and whether or
-not you are signed in:
+under the file name it has on the account; `--revision 1` downloads an older one, `-o`
+names another file, and `-o -` writes to standard output. It does not write over a file
+that is there unless you add `--force`. Given a link to a map or a replay, it downloads
+that file, whoever it belongs to and whether or not you are signed in:
 
 ```
 $ scmjs library get Ridge --revision 1 -o ridge-1.scx
@@ -3888,11 +3921,11 @@ Delete it? [y/N]
 
 Then it asks. Where there is no terminal to ask on, in a script or a pipe, the command
 stops with exit code 2 unless you add `--yes`. `--dry-run` says what would go and changes
-nothing. A map keeps its last revision: delete the map instead. Deleting the newest
-revision makes the links to "the newest revision" open the one before it. Unlinking a map
-shared for editing ends the sharing: the people in it are sent out, and a map kept open
-stays on your account as it was last edited, while one shared until everyone leaves is not
-kept anywhere.
+nothing. You cannot delete a map's last revision; delete the map instead. Deleting the
+newest revision makes the links to "the newest revision" open the one before it. Unlinking
+a map shared for editing ends the sharing: the people in it are sent out, and a map kept
+open stays on your account as it was last edited, while one shared until everyone leaves
+is not kept anywhere.
 
 ### Links in place of files
 
@@ -3944,17 +3977,17 @@ replays:
   `StarCraft\Maps\Replays`. Games saved by name are at the top, the copies saved
   automatically are in `AutoSave`, in a folder for each day, and the last game is always
   `LastReplay.rep`. When Windows keeps Documents in OneDrive, the folder is under
-  `OneDrive\Documents` instead, and that is looked at too.
+  `OneDrive\Documents` instead, and the command looks there too.
 - StarCraft 1.16.1 keeps them in its installation's `maps\replays` folder.
 
 From WSL the command looks in the Windows users' Documents under `/mnt/c/Users`. Every
 `.rep` file in the folders and their sub-folders counts. Name the folders yourself, as in
 `scmjs replay sync D:\Replays`, to look somewhere else.
 
-**The first sync.** The first time you sync, the replays already in the folders are left
-where they are, so years of games do not fill your storage at once. In a terminal the
-command asks first, with how many there are and their size. From then on, every game saved
-after that first sync is stored. `--since 2026-11-01` takes the replays from that date on,
+**The first sync.** The first time you sync, the replays already in the folders are not
+uploaded, so years of games do not fill your storage at once. In a terminal the command
+asks first, with how many there are and their size. From then on, every game saved after
+that first sync is stored. `--since 2026-11-01` takes the replays from that date on,
 `--since 7d` those of the last week, and `--all` every one; `--dry-run` lists what would
 be stored without storing anything.
 
@@ -3966,16 +3999,15 @@ instead. The command remembers what it has read in `replay-sync.json`, next to y
 session file, so a second run reads only the replays that are new or changed.
 
 A file that is not a replay, or is larger than the 8 MB scmjs.dev takes, is skipped and
-named in the summary. A replay StarCraft is still writing is taken once it stops changing.
-When your storage is full, or the account has as many replays as it may keep, the command
-stops with scmjs.dev's message. Delete replays or old map revisions in My Maps, then run
-it again.
+named in the summary. A replay StarCraft is still writing is stored once it stops
+changing. When your storage is full, or the account has as many replays as it may keep,
+the command stops with scmjs.dev's message. Delete replays or old map revisions in My
+Maps, then run it again.
 
 **Links.** The replays are stored, not shared: nobody sees them until you share one.
-`scmjs replay share` on a stored replay gives it a link, since the same replay is not
-stored twice. `--link` makes a link for each replay as it is stored, printed in place of
-`stored`, with the map's picture for its card when your copy of the game is on the
-computer.
+Running `scmjs replay share` on a stored replay gives it a link without storing it again.
+`--link` makes a link for each replay as it is stored, printed in place of `stored`, with
+the map's picture for its card when your copy of the game is on the computer.
 
 | Option | What it does |
 | --- | --- |
@@ -4107,22 +4139,22 @@ interface: a `.js`, `.mjs` or `.ts` file whose default export has a `name` and e
 (`game.want("Marine", 40)`, `game.army.attack(game.enemyBase())`), or `create`, for a bot
 that keeps its own books from the plain view. Nothing is built:
 `scmjs bot run mybot.js "(2)Jungle Duel.scx"` plays the file as it is, on the same game
-and with the same options, BWAPI telling it the game and carrying out its orders. With
-`--mod`, the bot is told the mod's name and hash and given its tables, every unit called
-by the mod's name ([a bot made for a mod](mods.md#a-bot-for-your-mod)). A TypeScript file
-needs Node 22.18 or newer, which reads TypeScript itself; with an older Node, compile it
-to JavaScript first. `--data` is for BWAPI bots only. [The bot guide](bots.md) has a first
-bot to start from and everything `game` offers.
+and with the same options; BWAPI tells the bot about the game and carries out its orders.
+With `--mod`, the bot is told the mod's name and hash and given its tables, every unit
+called by the mod's name ([a bot made for a mod](mods.md#a-bot-for-your-mod)). A
+TypeScript file needs Node 22.18 or newer, which reads TypeScript itself; with an older
+Node, compile it to JavaScript first. `--data` is for BWAPI bots only. [The bot
+guide](bots.md) has a first bot to start from and everything `game` offers.
 
 The bot's own text is printed as it comes. A loss is a result, not a failure: the command
 exits with 0 whoever won, with 1 when the bot printed errors, and with 2 when the game
-could not start. Every value, the bot file and the map are looked at before anything
-starts. A map and a bot the wrong way round, a replay where the map goes and the bot's
-folder where its file goes are each named for what they are, and a map compressed with
-zlib, which only StarCraft: Remastered opens, is refused (the game here plays as 1.16.1;
-`scmjs map optimize --compression pkware` writes a copy it opens). When the game itself
-refuses something, the command gives the game's message without its addresses and stack,
-and `SCMJS_DEBUG=1` shows it whole.
+could not start. Every option value, the bot file and the map are checked before anything
+starts. If the map and the bot are given the wrong way round, or a replay is given in
+place of the map, or the bot's folder in place of its file, the command says what each one
+is. A map compressed with zlib, which only StarCraft: Remastered opens, is refused (the
+game here plays as 1.16.1; `scmjs map optimize --compression pkware` writes a copy it
+opens). When the game itself refuses something, the command gives the game's message
+without its addresses and stack, and `SCMJS_DEBUG=1` shows it whole.
 
 #### A bot on a mod
 
@@ -4138,10 +4170,10 @@ libraries they load) and its FireGraft project, loaded before the game starts, a
 page loads them. The map is played with its own settings, as a mod's maps are meant to be,
 when the mod has plugins or the map looks made for its own settings; a melee map under a
 mod with no plugins (one whose only code is a FireGraft project, say) is played as melee.
-`--melee` and `--ums` choose either way. A game that starts with nobody against the bot,
-the map's own settings seating no other player, says so and names `--melee`. The first
-lines say what the game read of the mod, the mod's name and [hash](mods.md#the-mods-hash),
-the plugins loaded, and how the bot fits the mod:
+`--melee` and `--ums` choose either way. If the map's own settings seat no other player,
+so that nobody plays against the bot, the command says so and suggests `--melee`. The
+first lines say what the game read of the mod, the mod's name and
+[hash](mods.md#the-mods-hash), the plugins loaded, and how the bot fits the mod:
 
 ```
 Cosmonarchy Example on (4)Exodus 1.0.scx 128 × 128, desert · computer terran vs … · seed 7 · 1.16.1 files
@@ -4158,7 +4190,7 @@ and reads the mod's types from the game, but its plans are for the game's own un
 made for another mod, or for another version of this one, plays all the same, with a
 warning that names both. The game's own computer players are the mod's AI. A mod with
 plugins needs a game of 2 GB and the bot's room above it, which the engine makes; a bot
-built before bots could sit beside a mod's plugins is refused with the sentence that says
+built before bots could run beside a mod's plugins is refused, with a message telling you
 to build it again: `scmjs bot update`, then `scmjs bot build` in the bot's folder, since
 an older toolchain builds the same bot again. A mod that is only plugins changes none of
 the game's startup data, so the game does not read it again and nothing is laid under the
@@ -4209,8 +4241,8 @@ more, a head-to-head table follows, with each row's wins and losses against each
 
 Everything goes in a folder of its own, `ladder-<date>-<time>` where you ran the command,
 or the folder `--out` names. A folder an earlier ladder wrote is refused, so that its
-replays and `ladder.json` do not mix with the new run's; `--force` takes them out first
-and keeps the bots' files. A folder holding anything else is refused either way:
+replays and `ladder.json` do not mix with the new run's; `--force` removes them first but
+keeps the bots' files. A folder holding anything else is refused either way:
 
 - a replay of each game, named by the two sides in lobby order, the map, the races and the
   seed (`mybot-vs-computer-t_jungle-duel_PvT_seed1.rep`), so a loss opens with
@@ -4245,11 +4277,11 @@ the replay plays back as the game that was played. A map from the original StarC
 a game takes about 1.5 GB for each bot in it. With games running side by side, a bot's
 files from one game are not always there for the next.
 
-A bot that fails has left the game, and the other side wins. A bot fails when it throws,
-runs out of memory, or takes longer than `--timeout` seconds over one frame: 60 by
-default, and at least five minutes for its first frame, where it reads the map. The
-command exits with 1 when a game could not be played or a bot failed, so a script can tell
-a broken bot from a losing one.
+A bot that fails is treated as having left the game, and the other side wins. A bot fails
+when it throws, runs out of memory, or takes longer than `--timeout` seconds over one
+frame: 60 by default, and at least five minutes for its first frame, where it reads the
+map. The command exits with 1 when a game could not be played or a bot failed, so a script
+can tell a broken bot from a losing one.
 
 ## AI tools
 
@@ -4257,8 +4289,8 @@ a broken bot from a losing one.
 Desktop, the commands of this guide as tools. You ask in words, and the model reads,
 checks, changes and runs your maps. It serves the map tools unless `--tools` adds the
 other sets: `mods`, `replays` and `account` (sharing and what your scmjs.dev account
-keeps, once you have signed in), or `--tools all` for every one. With Claude Code, once,
-in the folder your maps are in:
+keeps, once you have signed in), or `--tools all` for every one. To add it to Claude Code,
+run this once in the folder your maps are in:
 
 ```sh
 claude mcp add scmjs -- npx -y @scm-js/cli mcp
@@ -4314,8 +4346,8 @@ CI step. The [plugin guide](plugins.md) covers the rest, and
 
 `scmjs lsp` is a language server for [TrigScript](trigscript.md). It speaks the Language
 Server Protocol on standard input and output, so VS Code, Neovim, Helix or any editor with
-an LSP client can check a script as you type, outside scmJS's TrigScript window. It gives
-what that window gives:
+an LSP client can check a script as you type, outside scmJS's TrigScript window. It offers
+what that window offers:
 
 - The errors `scmjs map build` would stop on, TypeScript's and TrigScript's own, checked
   against the map's names, as you type and when you save.
@@ -4345,7 +4377,7 @@ Any other folder called `trigscript` is a script too, checked against the names 
 has. For a script kept somewhere else, `--map` names the map whose names it uses, as a map
 file or an unpacked map's folder. With a map file, a `.ts` file belongs to the nearest
 folder above it that has a `main.ts`. Files that are not part of a script get nothing from
-the server, so the server can be on for every TypeScript file.
+the server, so it is safe to run the server for every TypeScript file.
 
 The server needs TypeScript, as `map build` does, either in the maps folder's project or
 installed globally. Install the command once rather than running it through `npx`, so the
@@ -4405,8 +4437,8 @@ language-servers = ["scmjs"]
 ```
 
 Typed at a terminal, `scmjs lsp` says what it is and exits with 2, since it would only
-wait for an editor's messages. When the input ends before an editor has spoken to it, the
-server says so on standard error, which an editor shows as the server's log.
+wait for an editor's messages. When the input ends before an editor has sent it anything,
+the server says so on standard error, which an editor shows as the server's log.
 
 **Other editors** take the same three things: the command `scmjs lsp` (`--stdio`, which
 some editors add, changes nothing), standard input and output, and the TypeScript file
@@ -4432,15 +4464,16 @@ cat ridge.scx | scmjs map resize - --size 128x96 --out - > ridge-wide.scx
 ```
 
 While a map is on standard output, what the command says goes to standard error, and
-`--json` is refused, since both want the pipe. A map from a pipe has no name: it is
-`stdin.scx` or `stdin.chk` by its contents, and is written back in the same form.
+`--json` is refused, since both would need the pipe. A map from a pipe has no name: it is
+called `stdin.scx` or `stdin.chk`, depending on its contents, and is written back in the
+same form.
 
 Colour is off when the output is not a terminal, when `NO_COLOR` is set, and with
 `--no-color`. The language is chosen by `--lang` or `SCMJS_LANG` ([In
 Korean](#in-korean)); `--json` keys are English in every language.
 
-Settings the commands read from the environment, each for every command that has the
-option beside it:
+These settings are read from the environment. Each applies to every command that has the
+option shown beside it:
 
 | Setting | What it does | Option |
 | --- | --- | --- |
@@ -4459,8 +4492,9 @@ option beside it:
 | `NO_COLOR`, `FORCE_COLOR` | No colour, or colour even into a pipe | `--no-color` |
 | `BROWSER` | `none` opens no browser: the commands that would open one print its address instead | |
 
-For what the commands do not do, such as a script that edits maps or a check of your own,
-the same functions are the [`@scm-js/core` library](core.md); the command is built on it.
+For anything the commands do not do, such as a script that edits maps or a check of your
+own, use the [`@scm-js/core` library](core.md). It holds the same functions, and the
+command is built on it.
 
 ### Exit codes
 
@@ -4470,11 +4504,11 @@ the same functions are the [`@scm-js/core` library](core.md); the command is bui
 | 1 | A map failed its check, two maps or two mods differed, a merge had conflicts it was not told how to settle, nothing matched a search, a build did not go through, a map test or a bot failed, a trigger never fired in `map coverage --strict`, a replay could not be played, or something went wrong |
 | 2 | The command could not start its work: an unknown command or option, a missing argument, a value it does not take, a file or folder that is missing or the wrong kind, a file that could not be written, you need to sign in first, or the game could not start |
 
-A mistake in the command line says what was wrong and which help lists the options, such
-as `(scmjs map info --help lists its options)`. Asking for help — `scmjs map`,
-`scmjs help map diff`, `scmjs map diff --help` — prints it on standard output and exits
-with 0. A command whose output is cut short by a pipe that stops reading (`| head`) ends
-quietly with 0.
+A mistake in the command line gets a message saying what was wrong and which help lists
+the options, such as `(scmjs map info --help lists its options)`. Asking for help —
+`scmjs map`, `scmjs help map diff`, `scmjs map diff --help` — prints it on standard output
+and exits with 0. A command whose output is cut short by a pipe that stops reading
+(`| head`) ends quietly with 0.
 
 ### Renamed options
 

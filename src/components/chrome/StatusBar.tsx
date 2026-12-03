@@ -94,7 +94,7 @@ export default function StatusBar() {
         </span>
       )}
       {symmetry !== "none" && onMap && !mode.viewOnly && (
-        <span className="status-cell" title={symmetryAvailable(symmetry, w, h) ? t("Symmetry is on: brushes, placing, moving and deleting are mirrored (Tools ▸ Symmetry…)") : t("This symmetry mode needs a square map — nothing is mirrored")}>
+        <span className="status-cell" title={symmetryAvailable(symmetry, w, h) ? t("Symmetry is on: brushes, placing, moving and deleting are mirrored (Tools ▸ Symmetry…)") : t("This symmetry mode needs a square map, so nothing is mirrored")}>
           <span className="k">{t("Sym")}</span>
           <span className={`badge ${symmetryAvailable(symmetry, w, h) ? "teal" : "warn"}`}>{symmetryLabel(symmetry)}</span>
         </span>
@@ -125,12 +125,12 @@ export default function StatusBar() {
         </span>
       ))}
       {linked !== null && linked.id === frontId && (
-        <span className="status-cell" title={t("This map is linked to scmjs on this computer: its commands and AI tools change the map here, one undo step each, and Save writes the file. Closing the map ends the link.")}>
+        <span className="status-cell" title={t("This map is linked to scmjs on this computer. Its commands and AI tools change the map here, each as one undo step, and Save writes the file. Closing the map ends the link.")}>
           <span className="badge teal">{t("Linked")}</span>
         </span>
       )}
       {viewOnly && (
-        <span className="status-cell" title={t("This map is open to look at; File ▸ Edit a Copy opens one you can change.")}>
+        <span className="status-cell" title={t("This map is open to view only. File ▸ Edit a Copy opens a copy you can change.")}>
           <span className="badge">{viewOnly.label ? t("{label} · view only", { label: viewOnly.label }) : t("View only")}</span>
         </span>
       )}

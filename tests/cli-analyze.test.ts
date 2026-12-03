@@ -348,7 +348,7 @@ describe("the command", () => {
   it("checks its options and the starts before it looks for the game", async () => {
     const map = { scenario: twoBases(), extras: new Map(), fileName: "wall.scx" };
     const refused = (o: Parameters<typeof analyzeMap>[2], m = map) => analyzeMap(input, m, o).then(() => null, (e: CliError) => [e.exitCode, e.message]);
-    expect(await refused({ scale: "4" })).toEqual([2, expect.stringMatching(/--scale is the picture's/)]);
+    expect(await refused({ scale: "4" })).toEqual([2, expect.stringMatching(/--scale sets the picture's scale/)]);
     expect(await refused({ picture: "a.png", scale: "3" })).toEqual([2, expect.stringMatching(/--scale takes 1, 2, 4/)]);
     const lone = createScenario({ width: 32, height: 32, era: 4, name: "one" });
     expect(await refused({ starcraft: "/nowhere" }, { ...map, scenario: lone })).toEqual([2, "wall.scx has 0 start locations: map analyze compares starts, and needs two or more."]);

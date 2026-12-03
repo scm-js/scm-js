@@ -119,7 +119,7 @@ describe("plugin update notices", () => {
     const done = autoUpdateToast({ installed: [one], skipped: [], failed: [] }, () => {})!;
     expect(done).toMatchObject({ kind: "info", title: "Repair updated to 1.3.0", detail: "Updated Repair 1.2.0 to 1.3.0." });
     const mixed = autoUpdateToast({ installed: [one], skipped: [{ update: two, reason: "a default, which moves with the editor's own releases" }], failed: [] }, () => {})!;
-    expect(mixed.detail).toBe("Updated Repair 1.2.0 to 1.3.0. Paint 2.0.0 is available; it is left to the row's button, being a default, which moves with the editor's own releases.");
+    expect(mixed.detail).toBe("Updated Repair 1.2.0 to 1.3.0. Paint 2.0.0 is available but was not installed automatically (a default, which moves with the editor's own releases). Use the button on its row.");
     const failed = autoUpdateToast({ installed: [], skipped: [], failed: [{ update: one, error: "Failed to fetch." }] }, () => {})!;
     expect(failed).toMatchObject({ kind: "warn", title: "A plugin update failed", detail: "Could not update Repair: Failed to fetch." });
     expect(autoUpdateToast({ installed: [], skipped: [{ update: two, reason: "turned off" }], failed: [] }, () => {})!.title).toBe("Paint 2.0.0 is available");

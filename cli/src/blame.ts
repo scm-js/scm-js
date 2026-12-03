@@ -181,7 +181,7 @@ export async function blameMap(file: string, kinds: readonly BlameKind[], o: { r
   const range = o.rev ? splitRange(o.rev) : { from: null, to: "HEAD" };
   const commits = commitsTouching(f, range.from ? `${range.from}..${range.to}` : range.to, { topo: true });
   const onDisk = !o.rev && existsSync(file);
-  if (!commits.length) throw range.from ? new CliError(t("No commit in {range} changed {path}", { range: String(o.rev), path: f.path }), t("A wider range, or none, goes further back."), 2) : noHistory(f, file, o.rev);
+  if (!commits.length) throw range.from ? new CliError(t("No commit in {range} changed {path}", { range: String(o.rev), path: f.path }), t("Give a wider range, or none, to look further back."), 2) : noHistory(f, file, o.rev);
   const listed = new Map(commits.map((c) => [c.hash, c]));
   // Every version the walk may want, in the order it will want them: one git call for all the blob ids.
   const specs = [`${range.to}:${f.path}`, ...commits.flatMap((c) => [`${c.hash}:${f.path}`, ...c.parents.map((p) => `${p}:${f.path}`)])];

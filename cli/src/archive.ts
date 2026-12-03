@@ -115,7 +115,7 @@ async function clearEarlierUnpack(out: string, dirArg: string, fileName: string,
   if (!there.length) return;
   let earlier: Partial<ArchiveManifest> | null = null;
   try { earlier = JSON.parse(await readFile(join(out, MANIFEST_FILE), "utf8")) as Partial<ArchiveManifest>; } catch { earlier = null; }
-  if (!earlier || !Array.isArray(earlier.members)) throw new CliError(t("{folder} holds other files, not an unpack of a map", { folder: dirArg }), t("Unpack into a new or empty folder; nothing in this one was changed."), 2);
+  if (!earlier || !Array.isArray(earlier.members)) throw new CliError(t("{folder} holds other files and is not an unpacked map", { folder: dirArg }), t("Unpack into a new or empty folder; nothing in this one was changed."), 2);
   // What the earlier unpack wrote: by fingerprint where its manifest kept them, else by its lists (no fingerprint).
   const known = new Map<string, string | null>(Object.entries(earlier.files ?? {}));
   if (!earlier.files) {
@@ -139,7 +139,7 @@ async function clearEarlierUnpack(out: string, dirArg: string, fileName: string,
   const other = typeof earlier.fileName === "string" && earlier.fileName !== fileName;
   if (!force && (other || changed.length || added.length)) {
     const list = (files: string[]) => `${files.slice(0, 5).join(", ")}${files.length > 5 ? t(", … {n} in all", { n: files.length }) : ""}`;
-    const why = other ? t("{folder} holds the unpack of {other}, not of {map}", { folder: dirArg, other: String(earlier.fileName), map: fileName })
+    const why = other ? t("{folder} holds the unpacked {other}, not {map}", { folder: dirArg, other: String(earlier.fileName), map: fileName })
       : changed.length ? t("{folder} has files changed since the unpack: {list}", { folder: dirArg, list: list(changed) })
       : t("{folder} has files added since the unpack: {list}", { folder: dirArg, list: list(added) });
     throw new CliError(why, t("--force replaces them with this unpack; pack the folder first to keep the changes."), 2);
@@ -173,7 +173,7 @@ export async function unpackMap(bytes: Uint8Array, fileName: string, dir: string
   for (const [name, data] of a.extras) {
     let file = fileFor(name);
     if (scenarioText && file.toLowerCase().startsWith(`${TEXT_FOLDER}/`)) {
-      throw new CliError(t("The map has a file {name}, in the folder --text writes the scenario to", { name }), t("Unpack it without --text."));
+      throw new CliError(t("The map has a file {name} inside the folder that --text writes the scenario to", { name }), t("Unpack it without --text."));
     }
     // Two names that differ only in case are two members; a file system may not agree.
     if (taken.has(file.toLowerCase())) { let n = 2; while (taken.has(`${file}.${n}`.toLowerCase())) n++; file = `${file}.${n}`; }
@@ -279,7 +279,7 @@ export async function packMap(dirArg: string, options: PackOptions = {}): Promis
   let manifest: ArchiveManifest | null = null;
   try {
     const raw = JSON.parse(await readFile(join(dir, MANIFEST_FILE), "utf8")) as Partial<ArchiveManifest>;
-    if ((raw.version !== 1 && raw.version !== 2 && raw.version !== 3) || !Array.isArray(raw.members)) throw new Error(typeof raw.version === "number" && raw.version > 3 ? t("version {version}: a newer scmjs wrote it", { version: raw.version }) : t("not an archive.json this reads"));
+    if ((raw.version !== 1 && raw.version !== 2 && raw.version !== 3) || !Array.isArray(raw.members)) throw new Error(typeof raw.version === "number" && raw.version > 3 ? t("version {version}: a newer scmjs wrote it", { version: raw.version }) : t("not an archive.json this version of scmjs can read"));
     const text = raw.version >= 2 && typeof raw.scenario?.text === "string" ? raw.scenario.text : undefined;
     manifest = { version: raw.version, fileName: typeof raw.fileName === "string" ? raw.fileName : null, scenario: { compression: raw.scenario?.compression ?? null, encrypted: raw.scenario?.encrypted === true, sectorSize: raw.scenario?.sectorSize ?? null, ...(text ? { text } : {}) }, listfile: raw.listfile !== false, members: raw.members.filter((m): m is ArchiveManifest["members"][number] => typeof m?.name === "string" && typeof m?.file === "string"), stored: raw.stored ?? null, problems: [] };
   } catch (e) {
@@ -295,7 +295,7 @@ export async function packMap(dirArg: string, options: PackOptions = {}): Promis
   const scenarioFile = byLower.get(fileFor(SCENARIO_PATH).toLowerCase());
   // The scenario as text: the manifest says so, or (with no manifest) the folder has the text and no scenario file.
   const textFolder = manifest?.scenario.text ?? (!scenarioFile && byLower.has(`${TEXT_FOLDER}/${SECTIONS_FILE}`) ? TEXT_FOLDER : null);
-  if (!scenarioFile && !textFolder) throw new CliError(t("{folder} has no {file}", { folder: dirArg, file: fileFor(SCENARIO_PATH) }), t("A map is its scenario; the folder scmjs map unpack writes has one."));
+  if (!scenarioFile && !textFolder) throw new CliError(t("{folder} has no {file}", { folder: dirArg, file: fileFor(SCENARIO_PATH) }), t("A map needs its scenario file, and scmjs map unpack always writes one."));
   const chk = textFolder ? scenarioFromText(await folderSource(join(dir, textFolder))) : new Uint8Array(await readFile(join(dir, scenarioFile!)));
   const used = new Set<string>([MANIFEST_FILE]);
   if (textFolder) for (const f of all) { if (f.toLowerCase().startsWith(`${textFolder.toLowerCase()}/`)) used.add(f.toLowerCase()); }
@@ -348,7 +348,7 @@ export async function packMap(dirArg: string, options: PackOptions = {}): Promis
   try {
     await openMapBytes(bytes, basename(path === STDIO ? manifest?.fileName ?? "stdout.scx" : path));
   } catch (e) {
-    throw new CliError(t("The packed file is not a map the editor reads: {message}", { message: String(e instanceof Error ? e.message : e) }), textFolder ? t("The text in {folder}/ has to make a scenario.", { folder: textFolder }) : t("{file} has to be a scenario.", { file: fileFor(SCENARIO_PATH) }), 2);
+    throw new CliError(t("The packed file is not a map the editor reads: {message}", { message: String(e instanceof Error ? e.message : e) }), textFolder ? t("The text files in {folder}/ must make a valid scenario.", { folder: textFolder }) : t("{file} has to be a scenario.", { file: fileFor(SCENARIO_PATH) }), 2);
   }
   if (!options.dryRun) await writeOutput(bytes, path);
   return { path, file: dirArg, dryRun: !!options.dryRun, bytes: bytes.length, members: extras.size, stored: stored?.members.length ?? 0, added, compression, encrypted, fromText: !!textFolder, keptAsStored, changedSounds };

@@ -8,10 +8,11 @@ Remastered, copies what it needs once, and keeps the copy.
 
 This document is for map makers who want to know where the graphics come from and what is
 kept where, and for mod makers who want the editor to use a mod's files in place of the
-game's. Playing a mod, and keeping one as a folder of text, are in the [mods
-guide](mods.md). It ends with how the pictures are drawn. The steps of the first-run
-dialog are in the [installing guide](installing.md#the-graphics); building the editor from
-source is in [Extracting for a source build](#extracting-for-a-source-build).
+game's. Playing a mod, and keeping one as a folder of text, are covered in the [mods
+guide](mods.md). This document ends with how the editor draws the pictures. The steps of
+the first-run dialog are in the [installing guide](installing.md#the-graphics); building
+the editor from source is in [Extracting for a source
+build](#extracting-for-a-source-build).
 
 Attribution is not permission. Before publishing a fork or hosting a build, read
 [ATTRIBUTION.md](../ATTRIBUTION.md#starcraft-and-brood-war-data).
@@ -29,11 +30,12 @@ source allows. What the files are:
   `patch_rt.mpq` beside them that is applied over both, as the game applies it. Brood
   War's archive is required: its unit table is the layout the editor reads, and the Ice,
   Desert and Twilight tilesets exist only there. The patch is required too, wherever the
-  editor or the command line takes a copy of the game: the two archives alone hold the
+  editor or the command line copies the game's files. The two archives alone hold the
   unit, weapon, upgrade and technology tables from before the game's patches (a Factory at
-  200 minerals, a Dragoon built in 600 frames), and a replay played from them leaves the
-  game that was played within minutes. A copy made from the two alone by an earlier
-  version says so in Help ▸ Game Data…; remove it and choose the folder again.
+  200 minerals, a Dragoon built in 600 frames), so a replay watched with them drifts away
+  from the game that was played within minutes. If an earlier version made your copy from
+  the two archives alone, Help ▸ Game Data… says so; remove the copy and choose the folder
+  again.
 - **A Remastered installation** has no `.mpq` archives. The editor reads the same files
   out of its `Data` folder instead, along with Remastered's own pictures; see [StarCraft:
   Remastered](#starcraft-remastered).
@@ -43,9 +45,9 @@ source allows. What the files are:
   `gamedata.scmjs.dev`, because a web page cannot read Blizzard's download server
   directly. The forwarder stores nothing.
 
-Either way the copy is made on your machine, in a background thread in the browser and in
-the app's own process on the desktop, and only once. Open maps pick the graphics up as
-they arrive.
+Whichever source you use, the copy is made on your machine, and only once: in a background
+thread in the browser, or in the app's own process on the desktop. Open maps pick up the
+graphics as they arrive.
 
 ### Where it looks
 
@@ -81,8 +83,8 @@ what it is, where it came from, how many files and how large, and when it was ma
 ### Removing a copy
 
 **Remove copy** in Help ▸ Game Data… deletes the stored copy. The editor then goes back to
-whatever step of the search above it would have reached without it, which in the browser
-is the dialog's first page again.
+whatever the search above would have found without it. In the browser, that is the Game
+Data dialog's first page again.
 
 ## What is kept
 
@@ -119,9 +121,9 @@ From a classic installation's folder the copy also keeps `Local.dll`, the file b
 `StarCraft.exe` (in no archive) that holds the game's keyboard shortcuts for control
 groups (Ctrl or Alt with a number) and the screen positions on F2–F4. The play page hands
 those keys to the game when it shows the game's own screen (an option of the play page).
-Remastered has no such file, and a copy without it still plays; on the game's own screen
-those keys then do nothing. A copy made before the editor kept it, or from `StarDat.mpq`
-and `BrooDat.mpq` picked on their own, is marked on the [Game Data
+Remastered has no such file. A copy without it still plays, but those keys do nothing on
+the game's own screen. A copy made before the editor kept it, or from `StarDat.mpq` and
+`BrooDat.mpq` picked on their own, is marked on the [Game Data
 page](https://scmjs.dev/editor/data); to add the file, remove the copy and choose the
 StarCraft folder again.
 
@@ -191,12 +193,15 @@ some of them replaced, such as its own `units.dat`, graphics, sounds or `stat_tx
 Remastered installation added beside a classic copy is a data set too.
 
 To add one, open Help ▸ Game Data…, choose **Add a data set…**, give it a name and pick a
-folder. The folder holds the mod's own files, and either the game's archives, which the
-mod's files are laid over, or nothing else, in which case they are laid over the copy you
-are drawing from now. A folder with `StarDat.mpq` and `BrooDat.mpq` but no `patch_rt.mpq`
-is laid over the game's own copy instead, when that has the patch: the two alone hold the
-tables from before the game's patches, and every table the mod does not replace would be
-those. With no such copy the data set is made over the two, and the editor says so:
+folder. The folder holds the mod's own files. If it also holds the game's archives, the
+mod's files are laid over them; if not, they are laid over the copy you are drawing from
+now. A folder with `StarDat.mpq` and `BrooDat.mpq` but no `patch_rt.mpq` is laid over the
+game's own copy instead, if that copy has the patch. The two archives alone hold the
+tables from before the game's patches, and every table the mod does not replace would come
+from them. If there is no such copy, the data set is made over the two archives and the
+editor warns you.
+
+A mod's folder can look like this:
 
 ```
 MyMod/
@@ -216,37 +221,38 @@ where its game paths start, which archives, exes and zips are its, its code, and
 `mod.json`. Where several sources have the same file, the later one wins, as in the game:
 `StarDat.mpq`, then `BrooDat.mpq`, then `patch_rt.mpq`, then the mod's own sources where
 its loader lays them (archives as MPQDraft's patcher takes them, then a FireGraft
-patcher's archive, then loose files over all of them). The game's archives are those of a
-copy of the game in the folder, beside which they lie with `StarDat.mpq`; a `patch_rt.mpq`
-anywhere else is the mod's own. The mod's files under `arr`, `unit`, `tileset`, `game`,
-`scripts` or `rez` are drawn with; its other files (its sounds, say) count for [its
+patcher's archive, then loose files over all of them). A `patch_rt.mpq` counts as the
+game's only when it lies beside `StarDat.mpq`; anywhere else it is the mod's own. The
+editor draws with the mod's files under `arr`, `unit`, `tileset`, `game`, `scripts` and
+`rez`; its other files, such as its sounds, count only toward [its
 hash](#a-map-remembers-its-data-set). A folder whose name starts with a dot (`.git`) is
-never read, and read-mes beside the mod's files are not its. A `terrain.json` beside
-`mod.json` (or in its place) is read with the folder and kept with the data set: its named
-pieces, flat ground and borrowed-terrain tables are in the Tile and Isometric palettes
-while the data set is in use ([Terrain a mod declares](mods.md#terrain-a-mod-declares)).
-Adding the mod again replaces it, and removing the data set forgets it. The same holds for
-a mod's folder chosen for a map whose terrain the data in use lacks.
+never read, and readme files beside the mod's files are not part of the mod. A
+`terrain.json` beside `mod.json` (or in its place) is read with the folder and kept with
+the data set: its named pieces, flat ground and borrowed-terrain tables are in the Tile
+and Isometric palettes while the data set is in use ([Terrain a mod
+declares](mods.md#terrain-a-mod-declares)). Adding the mod again replaces it, and removing
+the data set forgets it. A `terrain.json` is read the same way from a mod's folder chosen
+for a map whose terrain the data in use lacks.
 
 The data set is stored under its own name beside the game's copy, so removing one leaves
 the others alone. The *Data sets* list appears in Help ▸ Game Data… once there is a second
-one, and the choice is remembered. Switching drops everything decoded from the previous
-files, since the same ids now mean different pictures, and loads again; an open map stays
-open and picks the new graphics up as they arrive.
+one, and the choice is remembered. Switching discards everything decoded from the previous
+files, since the same ids now mean different pictures, and loads the new files. An open
+map stays open and picks up the new graphics as they arrive.
 
 A data set laid over a copy holds only what the editor reads. The game's files for playing
 stay in the copy underneath. A copy made with them (see [Files for
-playing](#files-for-playing)) also has every picture the game's image table names; laid
-over an older copy, a new unit type drawn with a picture none of the game's own units uses
-can be missing.
+playing](#files-for-playing)) also has every picture the game's image table names. Laid
+over an older copy, a mod's new unit type can be left without a picture if it uses one
+that none of the game's own units do.
 
 What a data set cannot be:
 
 - **A mod made for Remastered's storage.** A data set is read from `.mpq` archives and
   loose files; a mod packaged in Remastered's own storage format is not supported.
-- **A mod that needs its own code to load its data.** A data set is files. What a mod's
-  plugin does when the game runs, such as new orders or a different interface, is not part
-  of drawing a map.
+- **A mod that needs its own code to load its data.** A data set is only files: what a
+  mod's plugin does while the game runs, such as new orders or a different interface,
+  plays no part in drawing a map. To play such a mod, see the [mods guide](mods.md).
 
 ### Data sets made from a mod
 
@@ -267,14 +273,15 @@ Many mods change more than single files. A data set takes what the larger ones s
   for every entry of the table), those names are shown; otherwise the names come through
   the tables' labels, from `rez\stat_txt.tbl` and, for entries it does not have, the mod's
   `rez\stat.txt`. A label that is a button's tooltip shows only its first line. A data set
-  installed before these lists were read shows the labels' names until it is added again.
+  installed before the editor read these lists shows the labels' names until you add it
+  again.
 - **The palette.** Types past 227 appear under their own heading named for the data set,
   grouped by the race their group flags give and whether they are buildings. With a name
   file, only the types it names are listed (mods leave the rest of a wide table filled
   with copies). The types below 228 keep StarEdit's grouping, except one the data set
   renamed into something StarEdit's group no longer describes (a Zerg unit in the slot of
   a Terran building), which is listed under the data set's heading by its own race. The
-  game's own data, under any name, moves nothing.
+  game's own data, installed as a data set under another name, moves nothing.
 - **Placing, drawing and saving.** A new type is placed, drawn from its own pictures and
   saved in the map's unit list like any other.
 - **Extended tilesets.** A tileset's files are read at any size: more than 1,024 tile
@@ -312,99 +319,101 @@ What does not work yet:
 ### A map remembers its data set
 
 When a map is saved while a data set other than the game's own is in use, it carries a
-small note naming it (a file `scmjs\dataset.json` inside the map's archive, with the data
-set's id, name, a hash of its files, when known where its makers publish it, and the races
-it adds when it names them). The game and other editors ignore it. Opening such a map
-while another data set is in use, the editor asks once: to switch, when that data set is
-installed here, or, when it is not, it says where its makers publish it and offers Help ▸
-Game Data…. Nothing is downloaded.
+small note naming it: a file `scmjs\dataset.json` inside the map's archive, with the data
+set's id, its name, a hash of its files, where its makers publish it if that is known, and
+the races it adds if it names them. The game and other editors ignore it. If you open such
+a map while another data set is in use, the editor asks once. When that data set is
+installed here, it offers to switch to it; when it is not, it says where its makers
+publish it and offers Help ▸ Game Data…. Nothing is downloaded.
 
-The note goes with the map wherever else it leaves the editor too: an export, a map put in
-My Maps or shared, and the file Test Map builds all carry it while a data set other than
-the game's is in use, even for a map that was never saved with it. The map open in the
-editor is changed only by Save. Test Map also passes the data set on, so a test target
+The note also goes with the map wherever else it leaves the editor: an export, a map put
+in My Maps or shared, and the file Test Map builds all carry it while a data set other
+than the game's is in use, even for a map that was never saved with it. The map open in
+the editor is changed only by Save. Test Map also passes the data set on, so a test target
 that plays the map, such as the play page, knows which files the map was made for.
 StarCraft itself, started on its own, plays with the game's own data, and Test Map says
 so.
 
 **Races a data set adds.** A mod can give players races past the game's eight, which none
-of its files name ([Races a mod adds](mods.md#races-a-mod-adds)). They are named for a
-data set by the `races` of the `mod.json` in the folder you add it from or one folder down
-(Help ▸ Game Data… ▸ Add a data set…), or by a plugin, and they are kept with the data
-set, through a new release of the mod. Player Settings and Statistics then show them by
-name and offer them in the race list; without a name such a race shows as *Race* and its
-number, and Player Settings keeps it as the map has it. A map's note carries the races of
-its data set, and opening the map gives them to that data set when the map's data set is
-the one in use and none were named for it here. They are kept in the browser with your
-other settings: Preferences ▸ Storage lists them, and clearing them there takes the names
-away at once.
+of its files name ([Races a mod adds](mods.md#races-a-mod-adds)). A data set gets their
+names from the `races` list in the `mod.json` of the folder you add it from, or one folder
+down (Help ▸ Game Data… ▸ Add a data set…), or from a plugin. The names are kept with the
+data set, even through a new release of the mod. Player Settings and Statistics then show
+them by name and offer them in the race list. Without a name, such a race shows as *Race*
+and its number, and Player Settings keeps it as the map has it. A map's note carries its
+data set's races too: opening the map gives them to that data set if it is the one in use
+and has no race names here yet. The names are kept in the browser with your other
+settings. Preferences ▸ Storage lists them, and clearing them there removes the names at
+once.
 
 ### Terrain the data set has not got
 
-A map made for a mod that carries no such note, because it was made in another editor or
-is the map of a replay, still shows it in its terrain: a mod's tileset can have far more
+A map made for a mod may carry no such note, because it was made in another editor or is
+the map of a replay. Its terrain still gives it away: a mod's tileset can have far more
 tile groups than the game's (Cosmonarchy's Jungle has 4,095, Remastered's 2,046). The same
-goes, on a smaller scale, for a map on the tiles Remastered added, opened over a 1.16
-copy.
+happens, on a smaller scale, when a map that uses the tiles Remastered added is opened
+over a 1.16 copy.
 
 **The tiles are hatched.** Every tile the data set in use has no picture for is drawn as a
 dark plate with thin amber diagonals, in the map at every zoom, in the minimap and in an
-exported image. Nothing of the map changes: it is only how the tile is drawn, and it is
-drawn so on purpose. Left to the game's own rule most of a mod's tiles would not come out
-empty but as *other* tiles, since the game reads a tile's group with one bit fewer than a
-mod's long tileset uses, and a map of wrong terrain looks fine until it is played. The
-elevation and buildability overlays say nothing on a hatched tile, as nothing is known of
-it. (One case reads wrongly: a map of the game's own that sets the creep flag, the top bit
-of a tile value, on a tile by hand has that tile hatched and counted as a mod's, because
-the flag is the bit a mod's tileset uses. Maps do not do this outside of tests.)
+exported image. Nothing in the map changes: only the drawing does, and that is deliberate.
+Left to the game's own rule most of a mod's tiles would not come out empty but as *other*
+tiles, since the game reads a tile's group with one bit fewer than a mod's long tileset
+uses, and a map of wrong terrain looks fine until it is played. The elevation and
+buildability overlays show nothing on a hatched tile, because nothing is known about it.
+(One case reads wrongly: a map of the game's own that sets the creep flag, the top bit of
+a tile value, on a tile by hand has that tile hatched and counted as a mod's, because the
+flag is the bit a mod's tileset uses. Maps do not do this outside of tests.)
 
 **The editor says so**, once for the map while the data set stays the same, in a notice
 that stays until you close it. It names the data set and the tileset, counts the tiles,
-and says whether they are past even Remastered's tables, so the map was made for a mod, or
+and says whether they lie past even Remastered's tables (so the map was made for a mod) or
 are tiles Remastered added. It offers what can be done from where you are:
 
 - **Switch to *name*.** When a data set already installed here has the terrain, the notice
-  names it and the button switches to it. The editor only compares how long each data
-  set's tile table is for the map's tileset with what the map uses, so the offer costs
-  nothing, and it is an offer: a switch changes the units' pictures and names too. When
-  several fit, the one offered is the first in this order: the game's own files,
-  StarCraft: Remastered, then the others by name as the dialog lists them. Help ▸ Game
-  Data… switches to any of the others.
+  names it and the button switches to it. To find it, the editor only compares the length
+  of each data set's tile table for the map's tileset with what the map uses, so the check
+  costs nothing. It is only an offer, because a switch changes the units' pictures and
+  names too. When several fit, the one offered is the first in this order: the game's own
+  files, StarCraft: Remastered, then the others by name as the dialog lists them. Help ▸
+  Game Data… switches to any of the others.
 - **Choose the mod's folder…**, for a mod's terrain. Pick the folder the mod's files are
-  in and the editor draws from it straight away. Nothing is installed or kept: a file is
-  read from the folder when the map needs it, so a mod of thousands of files is in view in
-  seconds, and a reload, or another data set in Help ▸ Game Data…, goes back. It reads the
-  mod's *loose* files, the game's folders (`arr`, `unit`, `tileset`…) in the folder you
-  pick or in one inside it. A folder that holds only archives (`.mpq`, the mod's `.exe`)
-  is turned down with a pointer to Help ▸ Game Data… ▸ Add a data set…, which reads
-  archives, and so is a folder that has not got the map's terrain either: the notice says
-  which, and the data set in use is left alone. A folder that has some of the terrain and
-  not all is taken, and the notice comes back with what is left. The browser's folder
-  picker keeps a few kinds of file back from the editor (`desktop.ini`, shortcuts and, on
-  Windows, `.ini`, `.cfg` and `.dll` files: [what a folder pick leaves
+  in and the editor draws from it straight away. Nothing is installed or kept. A file is
+  read from the folder only when the map needs it, so even a mod of thousands of files
+  shows in seconds. A reload, or choosing another data set in Help ▸ Game Data…, goes back
+  to what you had. Only the mod's *loose* files are read: the game's folders (`arr`,
+  `unit`, `tileset`…) in the folder you pick or in one inside it. The editor turns down a
+  folder that holds only archives (`.mpq`, the mod's `.exe`); add such a mod with Help ▸
+  Game Data… ▸ Add a data set…, which reads archives. It also turns down a folder that
+  does not have the map's terrain either. In both cases the notice says why, and the data
+  set in use is left alone. A folder that has some of the terrain but not all is accepted,
+  and the notice comes back with what is still missing. The browser's folder picker keeps
+  a few kinds of file back from the editor (`desktop.ini`, shortcuts and, on Windows,
+  `.ini`, `.cfg` and `.dll` files: [what a folder pick leaves
   out](plugins.md#what-a-folder-pick-leaves-out)); a tileset's files are not among them,
-  so the terrain is drawn whole. The mod's hash is not worked out this way (it covers
-  every file of the mod), so a map saved meanwhile records the data set by the folder's
-  name alone. To keep the mod, or to work from its hash, install it as a data set; to
+  so the terrain is drawn whole. This route does not work out the mod's hash, which covers
+  every file of the mod, so a map saved meanwhile records the data set by the folder's
+  name alone. To keep the mod, or to have its hash recorded, install it as a data set. To
   change the mod, open it in the [Mod Editor](mods.md#three-ways-in).
 - **Game Data…** opens the dialog.
 
-The notice goes once the data set in use has the terrain, and comes back if you switch to
-one that has not. A map whose note names another data set gets the offer to switch
-instead. Check Map lists the same tiles under Terrain.
+The notice disappears once the data set in use has the terrain, and comes back if you
+switch to one that does not. A map whose note names another data set gets the offer to
+switch instead. Check Map lists the same tiles under Terrain.
 
 The hash is [the mod's hash](mods.md#the-mods-hash): it covers every file of the data
 set's own — its loose files, the members of its archives (a loader `.exe` in the folder is
 read for its archive), every module of its code (its plugins, the plugins its patcher
-`.exe` carries, the libraries they load) and its FireGraft project — and is worked out by
-the same library as the play page and `scmjs mod info` work it out, so the editor, the
-command line and the play page give one mod the same hash. Files of the mod in the game's
-folders that the editor does not read, such as its sounds, count too. Nothing is compared
-with the copy the data set is laid over, so the hash does not depend on which copy that
-is. A data set made before November 2026 keeps the hash it was made with, which counted
-only the files that differ from the copy underneath; one made before 11 November 2026 kept
-a hash with no line for a patcher's own plugins or a library. Installing it again gives
-the hash by this rule.
+`.exe` carries, the libraries they load) and its FireGraft project. The editor works it
+out with the same library as the play page and `scmjs mod info`, so all three give one mod
+the same hash. Files of the mod in the game's folders that the editor does not read, such
+as its sounds, count too. Nothing is compared with the copy the data set is laid over, so
+the hash does not depend on which copy that is.
+
+A data set made before November 2026 keeps the hash it was made with, which counted only
+the files that differ from the copy underneath. One made before 11 November 2026 has a
+hash with no line for a patcher's own plugins or the libraries they load. Install such a
+data set again to get the hash by the current rule.
 
 ### Names
 
@@ -503,9 +512,9 @@ MTXM tile id ──(bits 4–14)──▶ CV5 group ──(bits 0–3)──▶ 
 VX4 megatile ──▶ 16 minitile refs (bit 0 = flipped) ──▶ VR4 8×8 bitmaps ──▶ WPE palette
 ```
 
-Bit 15 of a tile id is not part of the tile. The game files it as a creep flag, but a tile
-with it set plays as the plain tile: no creep shows and no Zerg building can go there. The
-editor draws such a tile as the tile the other bits name.
+Bit 15 of a tile id is not part of the tile. The game treats it as a creep flag, but a
+tile with it set plays as the plain tile: no creep shows and no Zerg building can go
+there. The editor draws such a tile as the tile the other bits name.
 
 A tile is a 32×32 megatile made of sixteen 8×8 minitiles, each an index into the tileset's
 256-colour palette. The CV5 groups megatiles into terrain types with their variations and
@@ -534,8 +543,8 @@ levels, which draw average tile colours, do not animate.
 Remastered's own pictures in place of the classic ones, and switches back at any time. It
 needs game data from a [Remastered installation](#starcraft-remastered); with a 1.16 copy
 the option says so and the classic graphics stay. Installing from Remastered turns the
-option on; from then on it is yours, and the View menu remembers it from one session to
-the next.
+option on. After that the choice is yours, and the View menu remembers it from one session
+to the next.
 
 **Terrain.** Remastered keeps one picture per megatile, 64 pixels square where the classic
 one is 32, numbered as the same installation's tile tables are. So the map is untouched,
@@ -551,10 +560,11 @@ colour. About 780 of the 885 images the editor uses have a Remastered sprite; th
 and any whose file has not arrived yet, are drawn from their GRP, so the two can appear
 side by side.
 
-At 100% zoom both are drawn at half their size, at 200% pixel for pixel, where the classic
-graphics are each pixel doubled. The tile palette, doodad and unit thumbnails, the paste
-preview and an exported map image follow the same option. A plugin that asks for a unit's
-or a sprite's picture is always given the classic one.
+At 100% zoom the Remastered terrain and sprites are drawn at half their size, and at 200%
+pixel for pixel, where the classic graphics have each pixel doubled. The tile palette,
+doodad and unit thumbnails, the paste preview and an exported map image follow the same
+option. A plugin that asks for a unit's or a sprite's picture is always given the classic
+one.
 
 **Water and lava.** Remastered does not rotate the palette. It draws the ground and then
 bends the picture: water is the ground seen through two layers of ripples drifting across
@@ -576,8 +586,8 @@ drawn still. An exported map image is always still.
 
 Three things differ from the game:
 
-- The water's glint comes from the ripples alone; the game places a highlight by the
-  middle of the screen, which in an editor would follow the window about.
+- The water's glint comes from the ripples alone. The game places a highlight near the
+  middle of the screen, which in an editor would move around with the view.
 - The sprites are drawn flat, without the game's lighting.
 - The minimap and the far zoom levels keep the classic average colours.
 

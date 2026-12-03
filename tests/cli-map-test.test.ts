@@ -172,7 +172,7 @@ describe("scmjs map test: judging what the game left", () => {
     const results = judge(p, { frame: 80, ended: true, trace: [line(0, 1), line(1, 1), line(2, 0, { slot: 0, type: 3, frame: 64 }), line(3, 2)], observed });
     expect(results.map((r) => [r.ok, r.actual])).toEqual([
       [true, "it fired once, first at frame 33"],
-      [false, "it never fired: Bring (condition 1) said no last, at frame 64"],
+      [false, "it never fired: Bring (condition 1) was the last to fail, at frame 64"],
       [false, "it fired 2 times, first at frame 33"],
       [true, "it is set"],
       [true, "they are 4"],
@@ -231,7 +231,7 @@ describe("scmjs map test: the runner", () => {
     const copy = classicCopy(tmp()), map = await ums();
     const p = await planScenario(map.chk, { name: "a" }, "t.json", 0, DEFAULTS);
     // The trace's stand-in is such a runner: it ignores --test and starts with no mode.
-    await expect(runTests("ums.scx", [p], map, { out: tmp(), engine: stagedEngine(tmp()).dir, starcraft: copy })).rejects.toThrow(/is from before map test/);
+    await expect(runTests("ums.scx", [p], map, { out: tmp(), engine: stagedEngine(tmp()).dir, starcraft: copy })).rejects.toThrow(/is too old for map test/);
     await expect(runTests("ums.scx", [p], map, { out: tmp(), engine: stagedEngine(tmp(), false).dir, starcraft: copy })).rejects.toThrow(/has no map runner/);
     await expect(runTests("bad.scx", [p], map, { out: tmp(), engine: stagedEngine(tmp(), true, FAKE_TEST_RUNNER).dir, starcraft: copy })).rejects.toThrow(/did not take this map/);
     await expect(runTests("ums.scx", [p], map, { out: tmp(), engine: stagedEngine(tmp(), true, FAKE_TEST_RUNNER).dir, starcraft: tmp() })).rejects.toThrow(/not a copy of StarCraft/);
@@ -270,18 +270,18 @@ describe("scmjs map test: scenarios driven by a replay", () => {
     const bug = run.scenarios[1];
     expect(bug).toMatchObject({ ok: false, playing: join(dir, "bug.rep"), parted: 720, replay: null, updated: [] });
     expect(bug.results.map((x) => [x.ok, x.value])).toEqual([[false, "set"], [true, 80], [false, 8]]);
-    expect(lines.join("\n")).toMatch(/✖ bug .*bug\.rep · 1 of 3 expectations held\n.*▲ the game parted from the replay at 0:30 \(frame 720\)/);
+    expect(lines.join("\n")).toMatch(/✖ bug .*bug\.rep · 1 of 3 expectations held\n.*▲ the game went out of step with the replay at 0:30 \(frame 720\)/);
     // -u: the expectations that no longer hold are taken from this game, and the scenario passes.
     const updating = await runTests("ums.scx", scenarios, map, { out: tmp(), engine: staged.dir, starcraft: copy, update: true });
     expect(updating.scenarios[1]).toMatchObject({ ok: true, updated: [{ expect: 0, kind: "switch", value: "set" }, { expect: 2, kind: "gas", value: 8 }] });
-    expect(scenarioLines(updating.scenarios[1]).map(visible)[1]).toBe("      ✎ 2 expectations written anew from this game:");
+    expect(scenarioLines(updating.scenarios[1]).map(visible)[1]).toBe("      ✎ 2 expectations rewritten from this game:");
     expect(updateTests(updating.scenarios)).toEqual([{ file: tests, expectations: 2 }]);
     const written = JSON.parse(readFileSync(tests, "utf8"));
     expect(written.scenarios[1].expect).toEqual([{ switch: "Alarm raised", is: "set" }, { minerals: ">= 50", player: 1 }, { gas: 8, player: 1 }]);
     expect(written.scenarios[0]).toEqual({ name: "steady", setup: [], expect: [{ ended: true }] });
     // A runner from before --play ran it with nobody playing: said, not judged.
     const old = stagedEngine(tmp(), true, OLD_TEST_RUNNER);
-    await expect(runTests("ums.scx", [scenarios[1]], map, { out: tmp(), engine: old.dir, starcraft: copy })).rejects.toThrow(/is from before tests driven by a replay/);
+    await expect(runTests("ums.scx", [scenarios[1]], map, { out: tmp(), engine: old.dir, starcraft: copy })).rejects.toThrow(/is too old for tests driven by a replay/);
   });
 
   it("makes expectations from the end of a game, in the file's own words", async () => {
@@ -482,13 +482,13 @@ describe("scmjs map test: the forms CI reads", () => {
     map: "maps/ums.scx", name: "Test Scenario",
     cases: [
       { name: "wins", file: "maps/ums.tests.json", line: 4, ok: true, ms: 1500, failures: [], replay: null },
-      { name: "loses, <badly>", file: "maps/ums.tests.json", line: 23, ok: false, ms: 1700, failures: [{ kind: "trigger", what: "trigger #2 fired", actual: "it never fired: Bring (condition 1) said no last, at frame 591" }, { kind: "switch", what: 'switch "Alarm raised" is set', actual: "it is clear" }], replay: "maps/ums.tests/loses.rep" },
+      { name: "loses, <badly>", file: "maps/ums.tests.json", line: 23, ok: false, ms: 1700, failures: [{ kind: "trigger", what: "trigger #2 fired", actual: "it never fired: Bring (condition 1) was the last to fail, at frame 591" }, { kind: "switch", what: 'switch "Alarm raised" is set', actual: "it is clear" }], replay: "maps/ums.tests/loses.rep" },
     ],
   };
   it("writes an annotation per expectation that did not hold, JUnit with a case per scenario, and SARIF at the scenario's line", () => {
     const github = githubTestAnnotations([report]);
     expect(github).toHaveLength(2);
-    expect(github[0]).toBe("::error file=maps/ums.tests.json,line=23,title=Test Scenario · loses%2C <badly>::trigger #2 fired — it never fired: Bring (condition 1) said no last, at frame 591%0Areplay: maps/ums.tests/loses.rep (scmjs replay open maps/ums.tests/loses.rep)");
+    expect(github[0]).toBe("::error file=maps/ums.tests.json,line=23,title=Test Scenario · loses%2C <badly>::trigger #2 fired — it never fired: Bring (condition 1) was the last to fail, at frame 591%0Areplay: maps/ums.tests/loses.rep (scmjs replay open maps/ums.tests/loses.rep)");
     const junit = junitTestXml([report]);
     expect(junit).toContain('<testsuites name="scmjs map test" tests="2" failures="1">');
     expect(junit).toContain('<testcase name="wins" classname="maps/ums.scx" file="maps/ums.tests.json" line="4" time="1.500">');

@@ -245,7 +245,7 @@ export function extractUnits(read: ReadMember, progress?: ExtractProgress): Unit
     } catch {
       // units.dat of no known width is most likely StarDat's alone: say what is wanted.
       if (member === "arr\\units.dat") throw new ExtractError(msg("units.dat is {size} bytes; expected the Brood War layout ({expected}). Is BrooDat.mpq present?"), { size: data.length, expected: 19876 });
-      throw new ExtractError(msg("{member} is {size} bytes, which is no layout of the table the editor reads."), { member, size: data.length });
+      throw new ExtractError(msg("{member} is {size} bytes, which does not match any layout of this table the editor can read."), { member, size: data.length });
     }
   };
   const unitsDat = table("units");

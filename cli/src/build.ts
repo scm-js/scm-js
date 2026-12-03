@@ -102,8 +102,8 @@ export async function loadTypeScript(from = process.cwd(), use: TypeScriptUse = 
   const found = locateTypeScript(from, process.execPath, INSTALL, use);
   if (!found.path) {
     const other = found.unusable[0];
-    if (other && use === "script") throw new CliError(t("TrigScript compiles with TypeScript 6, and the one here is {version} ({path}).", { version: other.version, path: other.path }), t("{install} in the map's project, then build again.", { install: INSTALL_TYPESCRIPT }));
-    if (other) throw new CliError(t("A plugin in TypeScript is compiled with TypeScript 5 or 6, and the one here is {version} ({path}).", { version: other.version, path: other.path }), t("{install} in the map's project.", { install: INSTALL_TYPESCRIPT }));
+    if (other && use === "script") throw new CliError(t("TrigScript compiles with TypeScript 6, but the one installed here is {version} ({path}).", { version: other.version, path: other.path }), t("{install} in the map's project, then build again.", { install: INSTALL_TYPESCRIPT }));
+    if (other) throw new CliError(t("A plugin in TypeScript is compiled with TypeScript 5 or 6, but the one installed here is {version} ({path}).", { version: other.version, path: other.path }), t("{install} in the map's project.", { install: INSTALL_TYPESCRIPT }));
     throw new CliError(t("TrigScript compiles with TypeScript, and none is installed here."), t("{install} in the map's project, or npm install -g typescript@6, then build again.", { install: INSTALL_TYPESCRIPT }));
   }
   const mod = (await import(pathToFileURL(found.path).href)) as { default?: typeof TS } & typeof TS;
@@ -260,7 +260,7 @@ export interface ScriptChange { added: string[]; changed: string[]; removed: str
 export async function changeScript(doc: OpenedMap, changes: Readonly<Record<string, string | null>>): Promise<ScriptChange> {
   const { readFiles, withFiles, FILE_NAME, entryOf }: TrigScript = await trigscript();
   if ([...doc.extras.keys()].some((k) => memberKey(k) === MAGENTA_MEMBER)) {
-    throw new CliError(t("{file} has Magenta's triggers in it, and Magenta writes the script of such a map.", { file: String(doc.fileName) }), t("Change the triggers in Magenta, in the editor."));
+    throw new CliError(t("{file} has Magenta's triggers in it, so Magenta writes its script.", { file: String(doc.fileName) }), t("Change the triggers in Magenta, in the editor."));
   }
   const files = { ...readFiles(doc.extras) };
   const out: ScriptChange = { added: [], changed: [], removed: [], unchanged: [] };
@@ -450,7 +450,7 @@ export async function buildMap(doc: OpenedMap, inputPath: string, typescript: Ty
   const savePlan = planSave(scn, doc.extras, saveOptions, doc.stored ?? null);
   const sourceChk = buildChk(savePlan);
   const own = buildOwnMap({ chk: sourceChk, compiled: { ir: compiled.ir, strings: compiled.strings, input: compiled.input, triggers: [] }, settings: { heapCells: settings.heapCells, stackDepth: settings.stackDepth } });
-  if (isRefused(own)) throw new CliError(t("The programs were not built: TrigScript does not take this yet ({why}).", { why: own.refused }));
+  if (isRefused(own)) throw new CliError(t("The programs were not built: TrigScript cannot build this yet ({why}).", { why: own.refused }));
   outcome.log = own.lines;
   outcome.warnings = own.warnings;
   const kept = savePlan.stored?.kept ? savePlan.stored.members : null;

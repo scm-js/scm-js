@@ -83,7 +83,7 @@ describe("what the game refuses", () => {
     const scn = parseScenario(serializeScenario(fresh()));
     const vcod = scn.chk.sections.find((s) => s.name === "VCOD")!;
     new DataView(vcod.data.buffer, vcod.data.byteOffset).setUint32(6 * 4, 0xdeadbeef, true); // seed 6: Human (6) picks it
-    expect(has(scn, "warn: The map's VCOD fails the game's check")).toBe(true);
+    expect(has(scn, "warn: The map's VCOD section fails the game's check")).toBe(true);
     const saved = parseChk(serializeScenario(scn)).sections.filter((s) => s.name === "VCOD");
     expect(saved).toHaveLength(1);
     expect(saved[0].data).toEqual(defaultVcod());
@@ -102,7 +102,7 @@ describe("what the game refuses", () => {
   it("knows the tilesets and sizes the game refuses", () => {
     const desert = createScenario({ width: 64, height: 64, era: 5, name: "d" });
     setMapVersion(desert, "hybrid");
-    expect(has(desert, "warn: The map is on Desert, a Brood War tileset")).toBe(true);
+    expect(has(desert, "warn: The map uses Desert, a Brood War tileset")).toBe(true);
     const install = fresh();
     install.era = 2;
     expect(has(install, "warn: Installation maps play only as Use Map Settings")).toBe(true);

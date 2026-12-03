@@ -311,7 +311,7 @@ export async function planRemoval(what: string, o: LibraryDeps & { revision?: nu
   const n = o.revision;
   const rev = m.history.find((r) => r.number === n);
   if (!rev) throw new CliError(t("{name} has no revision {n}", { name: m.name, n }), t("Its revisions: {list}.", { list: m.history.map((r) => r.number).join(", ") }), 2);
-  if (m.history.length <= 1) throw new CliError(t("{name} keeps its last revision", { name: m.name }), t("scmjs library rm \"{name}\" deletes the map.", { name: m.name }), 2);
+  if (m.history.length <= 1) throw new CliError(t("{name} has only one revision, which cannot be deleted on its own", { name: m.name }), t("scmjs library rm \"{name}\" deletes the map.", { name: m.name }), 2);
   const newest = n === m.head.number ? m.history.filter((r) => r.number !== n).reduce((a, r) => Math.max(a, r.number), 0) : undefined;
   return {
     kind: "revision", id: m.id, name: m.name, revision: n, links: m.linkList.filter((l) => l.revision === n).map((l) => mapLink(l, server)),
@@ -362,7 +362,7 @@ export async function renameMap(what: string, name: string, o: LibraryDeps = {})
   const { client } = session(o);
   if (!name.trim()) throw new CliError(t("A map needs a name"), null, 2);
   const found = await findInLibrary(what, { ...o, kinds: ["map"] });
-  if (found.kind !== "map") throw new CliError(t("Only a map has a name to change"), null, 2);
+  if (found.kind !== "map") throw new CliError(t("Only a map can be renamed"), null, 2);
   const r = await client.request<{ map: MapDetail }>("PATCH", `/v1/maps/${enc(found.map.id)}`, { name: name.trim() });
   return { id: r.map.id, was: found.map.name, name: r.map.name };
 }

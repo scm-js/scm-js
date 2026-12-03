@@ -58,7 +58,7 @@ describe("the MCP tool table in docs/ai-tools.md", () => {
   });
 
   it("gives the number of tools", () => {
-    expect(/There are (\d+)\./.exec(text)?.[1]).toBe(String(tools.length));
+    expect(/There are (\d+) tools/.exec(text)?.[1]).toBe(String(tools.length));
   });
 });
 

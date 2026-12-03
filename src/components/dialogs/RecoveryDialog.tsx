@@ -97,7 +97,7 @@ export function RecoveryDialog({ entry }: DialogProps) {
       <p>
         {entries === null ? t("Looking for recovery copies…")
           : entries.length === 0 ? t("There are no recovery copies to restore.")
-          : t("scmJS closed before {n, plural, one {this map was} other {these maps were}} saved. A copy was kept of the changes up to the time shown.", { n: entries.length })}
+          : t("scmJS closed before {n, plural, one {this map was} other {these maps were}} saved. A copy of the changes was kept, up to the time shown.", { n: entries.length })}
       </p>
       {entries !== null && entries.length > 0 && (
         <div className="listbox recovery-list">
@@ -120,7 +120,7 @@ export function RecoveryDialog({ entry }: DialogProps) {
       )}
       {entries !== null && entries.length > 0 && (
         <p className="hint">
-          {t("Restore opens each map in its own tab, with its changes unsaved. Later keeps the copies in {here} for the next start; File ▸ Recover Maps… lists them too.", { here: hostTerms().here })}
+          {t("Restore opens each map in its own tab, with its changes not yet saved. Later keeps the copies in {here} until the next start. File ▸ Recover Maps… also lists them.", { here: hostTerms().here })}
         </p>
       )}
     </DialogFrame>

@@ -4,7 +4,7 @@
  * process, a few at once), and its trace is folded into one count a trigger; `--tests` counts the games of the map's
  * own tests (`map test`'s scenarios) as well. Only replays of this map count (the same scenario, or one with the same
  * name and size, as `map heatmap` takes them) and only Use Map Settings games, since in the others the game runs its
- * own melee triggers. A game whose players' commands parted from the map counts what fired before it parted, from the
+ * own melee triggers. A game whose players' commands went out of step with the map counts what fired before it parted, from the
  * firings in order the runner hands back, and is said.
  */
 import { readFileSync, existsSync } from "node:fs";
@@ -169,7 +169,7 @@ export function gameLine(k: number, total: number, g: CoverageGame | null, file:
   const at = pc.dim(`${String(k).padStart(String(total).length)}/${total}`);
   if (!g) return `${at} ${mark.error} ${file}: ${error ?? t("not played")}`;
   const who = gameName(g);
-  const parted = g.parted !== null ? `${dot}${pc.yellow(t("parted at {clock}, counted to there", { clock: gameClock(g.parted) }))}` : "";
+  const parted = g.parted !== null ? `${dot}${pc.yellow(t("out of step at {clock}, counted up to there", { clock: gameClock(g.parted) }))}` : "";
   return `${at} ${g.parted !== null ? mark.warn : mark.ok} ${who}  ${gameClock(g.frames)}${g.players.length ? `${dot}${t("{n, plural, one {# player} other {# players}}", { n: g.players.length })}` : ""}${dot}${t("{n, plural, one {# trigger} other {# triggers}} fired", { n: g.fired })}${parted}${dot}${pc.dim(`${(g.ms / 1000).toFixed(1)} s`)}`;
 }
 
@@ -265,7 +265,7 @@ export async function runCoverage(input: Input, doc: OpenedMap, sources: readonl
           now.end(r.file);
           now.say(gameLine(++done, total, g, r.file));
         } catch (e) {
-          if (e instanceof CliError && /from before/.test(e.message)) { older = e; return; }
+          if (e instanceof CliError && /too old for/.test(e.message)) { older = e; return; }
           if (o.signal?.aborted) throw e;
           errors.set(k, e instanceof Error ? e.message.split("\n")[0] : String(e));
           now.end(r.file);
@@ -297,7 +297,7 @@ export async function runCoverage(input: Input, doc: OpenedMap, sources: readonl
       });
     } finally { removeFolder(out); }
   }
-  if (!games.length) throw new CliError(t("The game played none of the {n, plural, one {# replay} other {# replays}}.", { n: taken.length }), t("Your own copy of StarCraft and replays the game itself plays are what it needs."));
+  if (!games.length) throw new CliError(t("The game played none of the {n, plural, one {# replay} other {# replays}}.", { n: taken.length }), t("It needs your own copy of StarCraft and replays that the game itself plays."));
 
   const all = addGames(games.map((g) => ({ name: gameName(g.game), rows: g.rows })), rows);
   const owned = all.filter((c) => c.players.length);
@@ -316,8 +316,8 @@ const players = (slots: number[]) => (slots.length ? slots.map((p) => `P${p + 1}
 /** Why a trigger never fired, in words. */
 export function neverWhy(c: CoverageRow): string {
   if (!c.players.length) return t("no player in these games owns it");
-  if (c.lastFail) return t("{condition} (condition {slot}) said no last, in {game} at {clock}", { condition: conditionDef(c.lastFail.type)?.name ?? t("condition {type}", { type: c.lastFail.type }), slot: c.lastFail.slot + 1, game: c.lastFail.game, clock: gameClock(c.lastFail.frame) });
-  return t("its conditions said no");
+  if (c.lastFail) return t("{condition} (condition {slot}) was the last to fail, in {game} at {clock}", { condition: conditionDef(c.lastFail.type)?.name ?? t("condition {type}", { type: c.lastFail.type }), slot: c.lastFail.slot + 1, game: c.lastFail.game, clock: gameClock(c.lastFail.frame) });
+  return t("its conditions were not met");
 }
 
 /** The trigger's one line as plain text (for the JSON and CI's annotations), cut to `width`. */
@@ -327,14 +327,14 @@ export const plainRow = (scn: Scenario, row: number, width = 160) => visible(row
 export function coverageSummary(r: CoverageReport, strict = false): string {
   const m = r.never ? (strict ? mark.error : mark.warn) : mark.ok;
   const others = r.triggers - r.owned;
-  return `${m} ${pc.bold(r.file)}: ${t("{fired} of {n, plural, one {# trigger} other {# triggers}} fired in {games, plural, one {# game} other {# games}};", { fired: num(r.fired), n: r.owned, games: r.games.length })} ${r.never ? pc.yellow(t("{n} never fired", { n: num(r.never) })) : pc.green(t("none never fired"))}${others ? pc.dim(`${dot}${t("{n} more owned by no player in these games", { n: num(others) })}`) : ""}`;
+  return `${m} ${pc.bold(r.file)}: ${t("{fired} of {n, plural, one {# trigger} other {# triggers}} fired in {games, plural, one {# game} other {# games}};", { fired: num(r.fired), n: r.owned, games: r.games.length })} ${r.never ? pc.yellow(t("{n} never fired", { n: num(r.never) })) : pc.green(t("every trigger fired"))}${others ? pc.dim(`${dot}${t("{n} more owned by no player in these games", { n: num(others) })}`) : ""}`;
 }
 
 /** The report's lines: the summary, a table of the triggers, then the ones that never fired and why. */
 export function printCoverage(r: CoverageReport, scn: Scenario, { all = false, strict = false, width = process.stdout.columns || 100 } = {}): string[] {
   const out = [coverageSummary(r, strict)];
   const parted = r.games.filter((g) => g.parted !== null);
-  if (parted.length) out.push(`${mark.warn} ${pc.yellow(t("{n, plural, one {# game} other {# games}} parted from the map", { n: parted.length }))}: ${parted.slice(0, 3).map((g) => t("{game} at {clock}", { game: gameName(g), clock: gameClock(g.parted!) })).join(", ")}${parted.length > 3 ? t(" and {n} more", { n: num(parted.length - 3) }) : ""}. ${t("What fired after that is not counted: the players' commands were meant for another game.")}`);
+  if (parted.length) out.push(`${mark.warn} ${pc.yellow(t("{n, plural, one {# game} other {# games}} went out of step with the map", { n: parted.length }))}: ${parted.slice(0, 3).map((g) => t("{game} at {clock}", { game: gameName(g), clock: gameClock(g.parted!) })).join(", ")}${parted.length > 3 ? t(" and {n} more", { n: num(parted.length - 3) }) : ""}. ${t("What fired after that is not counted: the players' commands were meant for another game.")}`);
   const listed = all ? r.rows : r.rows.filter((c) => c.players.length);
   if (!listed.length) return out;
   const shown = listed.slice(0, all ? Infinity : 40);

@@ -80,11 +80,11 @@ export function pickArchives(files: readonly File[], options: { patch?: boolean 
     throw new InstallError(
       archives.length === 0
         ? t("No StarCraft archives among the files picked. The editor needs {first} and {second}.", { first: ARCHIVE_NAMES[0], second: ARCHIVE_NAMES[1] })
-        : t("{names} missing — the editor needs both archives.", { names: missing.join(", ") }),
+        : t("{names} missing. The editor needs both archives.", { names: missing.join(", ") }),
     );
   }
   if (options.patch !== false && !names.includes(PATCH_NAME)) {
-    throw new InstallError(t("{patch} is missing: the editor needs it with {first} and {second}, and an installation keeps the three in one folder. The first two alone hold the game's tables from before its patches, so unit costs and build times would not be the game's and replays would not play as they were played.", { patch: PATCH_NAME, first: ARCHIVE_NAMES[0], second: ARCHIVE_NAMES[1] }));
+    throw new InstallError(t("{patch} is missing. The editor needs it together with {first} and {second}, and an installation keeps all three in one folder. The first two alone hold the unpatched game's tables, so unit costs and build times would not match the game, and replays would not play back as they were played.", { patch: PATCH_NAME, first: ARCHIVE_NAMES[0], second: ARCHIVE_NAMES[1] }));
   }
   return archives;
 }

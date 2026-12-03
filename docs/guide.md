@@ -1594,12 +1594,13 @@ away underneath and can be left alone:
   and which versions of the game play it: a new map is Brood War 1.04, which plays in
   Brood War (1.16.1 included) and in StarCraft: Remastered. Scenario ▸ Map Revision
   changes the revision; the extension does not.
-- **What to keep**: *Everything* writes the whole file, so any editor can open it with
-  nothing lost. *Smallest that plays* leaves out the parts only an editor reads (the
-  isometric record, the editor's copies of the player settings and so on) and compresses
-  the archive as StarEdit does; the map plays the same, but an editor opening the file
-  later has less to work with. *Custom* shows each of those parts with its own tick. The
-  map in the editor is not changed either way.
+- **What to keep**: *Everything* writes the whole file, so any editor can open it and
+  nothing is lost. *Smallest that plays* leaves out the parts only an editor uses and
+  compresses the archive the way StarEdit does. The map plays exactly the same, but an
+  editor that opens the file later loses the isometric brush, the doodads as objects you
+  can select and move, and the switch names. *Custom* gives each of those parts its own
+  tick, with what leaving it out costs written underneath; hover over a tick to see which
+  sections it covers. Only the saved file changes: the map you have open keeps everything.
 - **Archive** (folded): the compression, StarEdit's encryption tick, and the other files
   in the archive. PKWARE is what StarEdit writes, and every StarCraft version reads it;
   zlib is smaller but only Remastered reads it (StarCraft 1.16.1 cannot open such a map);

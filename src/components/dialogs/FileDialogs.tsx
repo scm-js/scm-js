@@ -28,7 +28,7 @@ import {
   DEFAULT_IMAGE_OPTIONS, drawsSprites, exportMapImage, IMAGE_SCALES, imageSize, loadMapImageAssets, renderMapImage,
   type MapImageOptions,
 } from "../../services/mapImage";
-import { Button, Check, Field, Group, ListBox, NumberInput, Select, TextArea, TextInput } from "../ui";
+import { Button, Check, Field, Group, ListBox, NumberInput, Select, TextArea, TextInput, Tip } from "../ui";
 import DialogFrame from "../ui/DialogFrame";
 import type { DialogProps } from "./DialogHost";
 import { msg, t, translate } from "../../i18n";
@@ -306,10 +306,36 @@ function keepModeOf(o: SaveOptions): KeepMode {
 }
 
 const KEEP_CHOICES: { id: KeepMode; label: string; hint: string }[] = [
-  { id: "everything", label: msg("Everything"), hint: msg("The file opens in any editor with nothing lost.") },
-  { id: "smallest", label: msg("Smallest that plays"), hint: msg("Leaves out what only an editor reads and compresses as StarEdit does. It plays the same; an editor opening it later has less to work with.") },
+  { id: "everything", label: msg("Everything"), hint: msg("Any editor can open the file, and nothing is lost.") },
+  { id: "smallest", label: msg("Smallest that plays"), hint: msg("Leaves out everything only an editor uses, and compresses the file the way StarEdit does. The map plays exactly the same, but an editor that opens this file later loses the isometric brush, the doodads as objects, and the switch names.") },
   { id: "custom", label: msg("Custom"), hint: msg("Choose what to leave out.") },
 ];
+
+/** "3 sections", or null when there are none (the tick then has nothing to do). */
+const sectionCount = (n: number) => (n > 0 ? t("{n, plural, one {# section} other {# sections}}", { n }) : null);
+
+/**
+ * One tick under Custom: what it leaves out, what that costs underneath, and how much of it
+ * this map has on the right. The section names are in the tooltip, for those who know them.
+ * A tick with nothing to act on in this map shows unticked and greyed, whatever the option
+ * holds (the Smallest preset turns every one on), so a greyed tick never reads as "on".
+ */
+function LeaveOut({ label, hint, amount, sections, checked, onChange }: {
+  label: string; hint: string; amount: string | null; sections: string; checked: boolean; onChange: (on: boolean) => void;
+}) {
+  const none = amount === null;
+  return (
+    <Tip label={sections} side="right">
+      <label className="check">
+        <input type="checkbox" checked={checked && !none} disabled={none} onChange={(e) => onChange(e.target.checked)} />
+        <span>
+          <span className="save-leave-head"><span>{label}</span><span className="dim">{none ? t("none in this map") : amount}</span></span>
+          <span className="hint">{hint}</span>
+        </span>
+      </label>
+    </Tip>
+  );
+}
 
 /**
  * Save As and Save a Copy. The front is a file name, a format and one choice of what to
@@ -388,6 +414,9 @@ export function SaveMapDialog({ entry }: DialogProps) {
   const archive = opts.format !== "chk";
   const compression = COMPRESSION_OPTIONS.find((c) => c.value === opts.compression) ?? COMPRESSION_OPTIONS[0];
   const counts = plan?.counts;
+  // The names behind the unknown and repeated counts, for those ticks' tooltips.
+  const unknownNames = plan ? [...new Set(plan.sections.filter((x) => !x.what).map((x) => x.name.trim()))] : [];
+  const repeatedNames = plan ? [...new Set(plan.sections.map((x) => x.name.trim()).filter((n, _, all) => all.filter((m) => m === n).length > 1))] : [];
   const kept = plan ? plan.sections.filter((x) => x.fate !== "dropped").length : 0;
   const keptExtras = plan ? plan.extras.filter((e) => e.kept).length : 0;
   // The extension only says which game the file is for; say so when it disagrees with the map's revision.
@@ -479,14 +508,49 @@ export function SaveMapDialog({ entry }: DialogProps) {
             </div>
             {keep === "custom" && (
               <div className="col save-options">
-                <Check label={t("Leave out terrain editing data — ISOM, TILE, DD2 ({terrainEditing})", { terrainEditing: counts.terrainEditing })} checked={opts.stripTerrainEditing} disabled={counts.terrainEditing === 0} onChange={(e) => set("stripTerrainEditing", e.target.checked)} />
-                <Check label={t("Leave out editor bookkeeping — IVER, IVE2, IOWN, UPUS, SWNM, WAV ({bookkeeping})", { bookkeeping: counts.bookkeeping })} checked={opts.stripBookkeeping} disabled={counts.bookkeeping === 0} onChange={(e) => set("stripBookkeeping", e.target.checked)} />
-                <Check label={t("Leave out sections the format reference does not know ({unknown})", { unknown: counts.unknown })} checked={opts.stripUnknown} disabled={counts.unknown === 0} onChange={(e) => set("stripUnknown", e.target.checked)} />
-                <Check label={t("Merge repeated sections into one ({repeated})", { repeated: counts.repeated })} checked={opts.mergeRepeats} disabled={counts.repeated === 0} onChange={(e) => set("mergeRepeats", e.target.checked)} />
-                <Check label={t("Drop bytes after the last section ({formatBytes})", { formatBytes: formatBytes(counts.trailing) })} checked={opts.dropTrailing} disabled={counts.trailing === 0} onChange={(e) => set("dropTrailing", e.target.checked)} />
+                <LeaveOut
+                  label={t("Leave out terrain editing data")}
+                  hint={t("The game never reads it. An editor that opens the file loses the isometric brush and the ground under each doodad, and the doodads become plain tiles that cannot be selected or moved.")}
+                  amount={sectionCount(counts.terrainEditing)}
+                  sections={t("The ISOM, TILE and DD2 sections.")}
+                  checked={opts.stripTerrainEditing}
+                  onChange={(on) => set("stripTerrainEditing", on)}
+                />
+                <LeaveOut
+                  label={t("Leave out editor-only records")}
+                  hint={t("Switch names, the sound list, and the editor's own version and player records. The game never reads them; the sounds stay in the file and triggers still play them.")}
+                  amount={sectionCount(counts.bookkeeping)}
+                  sections={t("The IVER, IVE2, IOWN, UPUS, SWNM and WAV sections.")}
+                  checked={opts.stripBookkeeping}
+                  onChange={(on) => set("stripBookkeeping", on)}
+                />
+                <LeaveOut
+                  label={t("Leave out unrecognised sections")}
+                  hint={t("Sections that are not part of the map format, usually added by another editor or a map protector. The game skips them.")}
+                  amount={sectionCount(counts.unknown)}
+                  sections={unknownNames.length > 0 ? t("In this map: {names}", { names: unknownNames.join(", ") }) : t("This map has none.")}
+                  checked={opts.stripUnknown}
+                  onChange={(on) => set("stripUnknown", on)}
+                />
+                <LeaveOut
+                  label={t("Merge repeated sections")}
+                  hint={t("Some protected maps split a section into several copies. They are combined into one, the same way the game combines them, so the map plays the same.")}
+                  amount={sectionCount(counts.repeated)}
+                  sections={repeatedNames.length > 0 ? t("In this map: {names}", { names: repeatedNames.join(", ") }) : t("This map has none.")}
+                  checked={opts.mergeRepeats}
+                  onChange={(on) => set("mergeRepeats", on)}
+                />
+                <LeaveOut
+                  label={t("Drop extra bytes at the end")}
+                  hint={t("Bytes after the last section are not part of the map.")}
+                  amount={counts.trailing > 0 ? formatBytes(counts.trailing) : null}
+                  sections={counts.trailing > 0 ? t("{size} after the last section.", { size: formatBytes(counts.trailing) }) : t("This map has none.")}
+                  checked={opts.dropTrailing}
+                  onChange={(on) => set("dropTrailing", on)}
+                />
               </div>
             )}
-            {keep !== "everything" && <p className="hint" style={{ marginTop: 6 }}>{t("The open map is not changed, only the file.")}</p>}
+            {keep !== "everything" && <p className="hint" style={{ marginTop: 6 }}>{t("Only the saved file changes. The map you have open keeps everything.")}</p>}
           </Group>
 
           <details className="save-more" open={archiveOpen} onToggle={(e) => setArchiveOpen(e.currentTarget.open)}>
@@ -557,7 +621,8 @@ export function SaveMapDialog({ entry }: DialogProps) {
             </div>
           </details>
 
-          {plan.warnings.map((w) => (
+          {/* Under Custom each tick says what it costs beside it, so those warnings are not repeated here. */}
+          {plan.warnings.slice(keep === "custom" ? plan.tickWarnings : 0).map((w) => (
             <div key={w} className="save-warning"><TriangleAlert size={13} /><span>{w}</span></div>
           ))}
           {issues && issues.count > 0 && (

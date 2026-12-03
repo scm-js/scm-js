@@ -216,6 +216,8 @@ export interface SavePlan {
   counts: { unknown: number; repeated: number; trailing: number; terrainEditing: number; bookkeeping: number };
   /** Consequences worth reading before pressing Save. */
   warnings: string[];
+  /** How many of `warnings`, from the front, repeat what a Custom tick already says beside it. */
+  tickWarnings: number;
 }
 
 /** What an archive member is, from its path. */
@@ -258,7 +260,7 @@ export function planSave(scn: Scenario, extras: Map<string, Uint8Array>, options
     } else if (options.stripBookkeeping && BOOKKEEPING_SECTIONS.includes(s.name)) {
       planned.fate = "dropped"; planned.reason = t("editor bookkeeping");
     } else if (options.stripUnknown && !spec) {
-      planned.fate = "dropped"; planned.reason = t("not in the format reference");
+      planned.fate = "dropped"; planned.reason = t("not part of the map format");
     } else if (options.mergeRepeats && spec && (occurrences.get(s.name) ?? 0) > 1) {
       if (merged.has(s.name)) {
         planned.fate = "dropped"; planned.reason = t("merged into the first occurrence");
@@ -290,14 +292,15 @@ export function planSave(scn: Scenario, extras: Map<string, Uint8Array>, options
 
   const warnings: string[] = [];
   if (options.stripTerrainEditing && counts.terrainEditing > 0) {
-    warnings.push(t("Without ISOM, TILE and DD2 the isometric brush and the Doodads layer have nothing to work with when the file is opened in an editor again. The map plays the same."));
+    warnings.push(t("The terrain editing data (ISOM, TILE, DD2) is left out. The map plays the same, but an editor that opens this file loses the isometric brush and can no longer select or move the doodads."));
   }
   if (options.stripBookkeeping && counts.bookkeeping > 0) {
-    warnings.push(t("Switch names and the sound list are lost to editors; the game does not read them."));
+    warnings.push(t("Switch names and the sound list are left out. The game never reads them, and the sounds themselves stay in the file."));
   }
   if (options.stripUnknown && counts.unknown > 0) {
-    warnings.push(t("{unknown, plural, one {# section} other {# sections}} with names the format reference does not know are left out. Another editor or a protector may have put them there.", { unknown: counts.unknown }));
+    warnings.push(t("{unknown, plural, one {# unrecognised section is} other {# unrecognised sections are}} left out. Another editor or a map protector probably added {unknown, plural, one {it} other {them}}.", { unknown: counts.unknown }));
   }
+  const tickWarnings = warnings.length;
   if (options.format === "chk" && (extras.size > 0 || stored)) {
     warnings.push(t("A bare .chk is the scenario alone: the archive's other files are not written."));
   }
@@ -323,7 +326,7 @@ export function planSave(scn: Scenario, extras: Map<string, Uint8Array>, options
 
   const chkSize = out.reduce((n, s) => n + 8 + s.data.length, 0) + (file.trailing?.length ?? 0);
   const chkSizeBefore = source.sections.reduce((n, s) => n + 8 + s.data.length, 0) + (source.trailing?.length ?? 0);
-  return { file, sections, extras: planned, stored, chkSizeBefore, chkSize, counts, warnings };
+  return { file, sections, extras: planned, stored, chkSizeBefore, chkSize, counts, warnings, tickWarnings };
 }
 
 /** The scenario bytes the plan describes. */

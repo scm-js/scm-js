@@ -183,17 +183,21 @@ changes the map you have open, only the file being written.
 
 | Choice | What the file holds |
 | --- | --- |
-| **Everything** | Every section and archive member. The file opens in any editor with nothing lost. |
-| **Smallest that plays** | All five ticks below, and StarEdit's PKWARE compression with encryption. The map plays the same; an editor opening it later has less to work with. |
+| **Everything** | Every section and archive member. Any editor can open the file, and nothing is lost. |
+| **Smallest that plays** | All five ticks below, and StarEdit's PKWARE compression with encryption. The map plays exactly the same, but an editor that opens the file later loses the isometric brush, the doodads as objects, and the switch names. |
 | **Custom** | The ticks you choose. |
 
-The five ticks under **Custom**:
+The five ticks under **Custom** (hover over one to see the sections it affects):
 
-- Leave out terrain editing data: `ISOM`, `TILE` and `DD2 `.
-- Leave out editor bookkeeping: `IVER`, `IVE2`, `IOWN`, `UPUS`, `SWNM` and `WAV `.
-- Leave out sections the format reference does not know.
-- Merge repeated sections into one, by the game's rules.
-- Drop bytes after the last section.
+- **Leave out terrain editing data**: `ISOM`, `TILE` and `DD2 `.
+- **Leave out editor-only records**: `IVER`, `IVE2`, `IOWN`, `UPUS`, `SWNM` and `WAV `.
+- **Leave out unrecognised sections**: sections whose names are not part of the map
+  format.
+- **Merge repeated sections**: a section that appears more than once is written once,
+  combined the way the game combines it.
+- **Drop extra bytes at the end**: bytes after the last section.
+
+A tick this map has nothing for is greyed out and says *none in this map*.
 
 Each extra archive member also has its own tick in the **Archive** fold.
 

@@ -670,6 +670,27 @@ A `game()` function follows a program's rules, and what it does is shown at its 
 and line. It sees its parameters and what any file sees, not the calling program's
 variables. Calling one outside a program is an error.
 
+Without `game()`, a function called with values known when the script is built, such as
+`price(3)`, runs then, and the value it gives stands where the call is. A function that
+makes actions and does not return them runs in the program instead, whatever it is called
+with: `pay(P2, 4)` below gives Player 2 four ore each time the program reaches it.
+
+```ts
+// shop.ts
+export function price(level: number) { return level * 50; }
+export function pay(p: Player, n: number) { setResources(p, "add", n, "ore"); }
+
+// main.ts
+import { price, pay } from "./shop";
+program(() => {
+  pay(P2, 4);
+  print(`${price(3)}`);   // 150
+});
+```
+
+Import such a function by its name. Through a namespace import
+(`import * as shop from "./shop"`, then `shop.pay(P2, 4)`) it is an error that says so.
+
 ### Functions as values
 
 **A function can be kept** in a variable, an array, a field or a `Map`, and returned by
@@ -1028,6 +1049,19 @@ many orders wait behind the one it is doing, such as those a shift-click adds),
 `acidSpores` (0 to 9), `opticalFlare` (whether it is blinded) and `inTransport`. The game
 keeps these to itself: writing a position ends the game with "EUD not supported", and a
 cloak write shows nothing. The editor marks such a write as you type.
+
+`orderTarget` is gone once the order ends. `moveTarget` stays until the unit's next
+command, so it still names the unit a worker was sent to after the worker has arrived and
+stands there:
+
+```ts
+on.order((u, order) => {
+  const sentTo = u.moveTarget;
+  if (order == orders.Guard && sentTo) {
+    if (sentTo.type == units.TerranRefinery) print("An SCV waits at a Refinery");
+  }
+});
+```
 
 `a.distanceTo(b)` is how far apart two units are, in pixels, as the game measures a
 weapon's or a spell's range: from the edge of one to the edge of the other, 0 when they

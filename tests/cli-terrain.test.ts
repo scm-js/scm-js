@@ -326,7 +326,7 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
         expect(doc.scenario.doodads.length).toBeGreaterThan(0);
         const again = await call("map_generate", { path, seed: 7 });
         expect(again.isError).toBe(true);
-        expect(text(again)).toMatch(/is there already\nforce overwrites it\./);
+        expect(text(again)).toMatch(/already exists\nforce overwrites it\./);
       } finally { await client.close(); }
     }, 60_000);
   });

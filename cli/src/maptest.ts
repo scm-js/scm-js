@@ -306,7 +306,7 @@ const STEP_VERBS = [...ACTION_VERBS, "order", "chat"] as const;
 /** The trigger actions an entry of the setup or of a step stands for. */
 function actionsOf(e: Raw, names: Names, where: string, step = false): ActionRecord[] {
   const verbs = ACTION_VERBS.filter((v) => v in e);
-  if (verbs.length !== 1) throw bad(where, verbs.length ? t("does {verbs} at once: one thing an entry", { verbs: verbs.join(t(" and ")) }) : t("does nothing the tests know ({verbs})", { verbs: ACTION_VERBS.join(", ") }));
+  if (verbs.length !== 1) throw bad(where, verbs.length ? t("does {verbs} at once: give one per entry", { verbs: verbs.join(t(" and ")) }) : t("does nothing the tests know ({verbs})", { verbs: ACTION_VERBS.join(", ") }));
   const verb = verbs[0];
   onlyKnown(e, [verb, ...ENTRY_KEYS[verb], ...(step ? ["at"] : [])], where);
   const loc = () => (e.location === undefined ? 64 : names.location(e.location, `${where}.location`));
@@ -361,7 +361,7 @@ function commandOf(e: Raw, at: number, names: Names, where: string): RunnerStep 
 /** What an entry of `expect` holds the end to. */
 function expectationOf(e: Raw, names: Names, counts: RunnerCount[], where: string): Expectation {
   const kinds = Object.keys(EXPECT_KEYS).filter((k) => k in e);
-  if (kinds.length > 1) throw bad(where, t("expects {kinds} at once: one thing an entry", { kinds: kinds.join(t(" and ")) }));
+  if (kinds.length > 1) throw bad(where, t("expects {kinds} at once: give one per entry", { kinds: kinds.join(t(" and ")) }));
   if (kinds.length) onlyKnown(e, [kinds[0], ...EXPECT_KEYS[kinds[0]]], where);
   if ("trigger" in e) {
     const row = names.trigger(e.trigger, `${where}.trigger`);
@@ -441,7 +441,7 @@ export function planScenario(chk: Uint8Array, raw: Raw, file: string, index: num
     return v;
   };
   const replay = replayOf(raw.replay, file, at);
-  if (replay && (raw.setup !== undefined || raw.steps !== undefined)) throw bad(at, t("is driven by a replay, which takes no setup or steps: the replay's commands are the game, and anything added to it can make the game part from the replay"));
+  if (replay && (raw.setup !== undefined || raw.steps !== undefined)) throw bad(at, t("is driven by a replay, which takes no setup or steps: the replay's commands are the game, and anything added to it can make the game go out of step with the replay"));
   const owner = firstInGame(scenario);
   const setup = list("setup").flatMap((e, i) => actionsOf(e, names, `${at}: setup[${i}]`));
   const before: TriggerRecord[] = [];
@@ -459,7 +459,7 @@ export function planScenario(chk: Uint8Array, raw: Raw, file: string, index: num
     const when = framesOf(e.at, `${w}.at`);
     if (when >= frames) throw bad(`${w}.at`, t("is at frame {at}, and the scenario runs {frames} frames", { at: num(when), frames: num(frames) }));
     const verbs = STEP_VERBS.filter((v) => v in e);
-    if (verbs.length !== 1) throw bad(w, verbs.length ? t("does {verbs} at once: one thing a step", { verbs: verbs.join(t(" and ")) }) : t("does nothing the tests know ({verbs})", { verbs: STEP_VERBS.join(", ") }));
+    if (verbs.length !== 1) throw bad(w, verbs.length ? t("does {verbs} at once: give one per step", { verbs: verbs.join(t(" and ")) }) : t("does nothing the tests know ({verbs})", { verbs: STEP_VERBS.join(", ") }));
     const command = commandOf(e, when, names, w);
     if (command) { steps.push(command); return; }
     const trig = newTrigger([owner]);
@@ -510,7 +510,7 @@ export function readTests(file: string, text: string, chk: Uint8Array, defaults:
     // A scenario that holds the game to nothing passes whatever happens: a mistake, not a test. Handed over, it is
     // run to see what the game does, and the report says what that was.
     if (!p.expect.length && !handed) throw bad(`${label}: "${p.name}"`, t("expects nothing, so it would pass whatever the game did: give it an \"expect\" list"));
-    if (seen.has(p.name.toLowerCase())) throw bad(label, t("has two scenarios named \"{name}\": a name is a scenario's own", { name: p.name }));
+    if (seen.has(p.name.toLowerCase())) throw bad(label, t("has two scenarios named \"{name}\": each scenario needs its own name", { name: p.name }));
     seen.add(p.name.toLowerCase());
   }
   return planned;
@@ -525,7 +525,7 @@ export function planInline(chk: Uint8Array, raws: readonly unknown[], file: stri
   const planned = raws.map((s, i) => planScenario(chk, s as Raw, file, i, defaults));
   const seen = new Set<string>();
   for (const p of planned) {
-    if (seen.has(p.name.toLowerCase())) throw bad(basename(file), t("has two scenarios named \"{name}\": a name is a scenario's own", { name: p.name }));
+    if (seen.has(p.name.toLowerCase())) throw bad(basename(file), t("has two scenarios named \"{name}\": each scenario needs its own name", { name: p.name }));
     seen.add(p.name.toLowerCase());
   }
   return planned;
@@ -587,7 +587,7 @@ export function judge(p: PlannedScenario, end: Pick<TestEndLine, "frame" | "ende
         const s = rows[x.row];
         const ok = holds(x.fired, s.fired);
         if (s.fired) return r(ok, t("it fired {n, plural, one {once} other {# times}}, first at {at}", { n: s.fired, at: at(s.firstFired ?? 0) }), s.fired);
-        const why = !s.players.length ? t("no player in the game owns it") : s.lastFail ? t("{condition} (condition {slot}) said no last, at {at}", { condition: conditionDef(s.lastFail.type)?.name ?? t("condition {type}", { type: s.lastFail.type }), slot: s.lastFail.slot + 1, at: at(s.lastFail.frame) }) : t("it was never asked");
+        const why = !s.players.length ? t("no player in the game owns it") : s.lastFail ? t("{condition} (condition {slot}) was the last to fail, at {at}", { condition: conditionDef(s.lastFail.type)?.name ?? t("condition {type}", { type: s.lastFail.type }), slot: s.lastFail.slot + 1, at: at(s.lastFail.frame) }) : t("it was never asked");
         return r(ok, t("it never fired: {why}", { why }), 0);
       }
       case "switch": { const set = o.switches.includes(x.index); return r(set === x.set, t("it is {state, select, set {set} other {clear}}", { state: set ? "set" : "clear" }), set ? "set" : "clear"); }
@@ -820,8 +820,8 @@ async function runScenario(runner: string, args: string[], engineDir: string, o:
   } finally { o.signal?.removeEventListener("abort", stop); }
   const exitCode = await exited;
   if (o.signal?.aborted) throw cancelled();
-  if (older) throw new CliError(t("The game engine at {dir} is from before {what, select, replay {tests driven by a replay} other {map test}}.", { dir: engineDir, what: played ? "replay" : "test" }), t("A play page deployed since has one; the next run fetches it (or name a newer one with --engine)."));
-  if (error) throw new CliError(error, t("A map StarCraft itself opens, with a slot for a person, and your own copy of the game are what it needs."), 2);
+  if (older) throw new CliError(t("The game engine at {dir} is too old for {what, select, replay {tests driven by a replay} other {map test}}.", { dir: engineDir, what: played ? "replay" : "test" }), t("A play page deployed since has one; the next run fetches it (or name a newer one with --engine)."));
+  if (error) throw new CliError(error, t("It needs a map that StarCraft itself opens, with a slot for a person, and your own copy of the game."), 2);
   if (!start || !end) throw new CliError(`${t("The game did not finish: it stopped without a result (exit {code}).", { code: exitCode })}${stderr.trim() ? `\n${stderr.trim().split("\n").slice(-6).join("\n")}` : ""}`, noResultHint(engineDir));
   return { start, end };
 }
@@ -833,9 +833,9 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 /** A scenario's lines: ✔ or ✖ and its name, then for a failure what did not hold, what the game said, and its replay. */
 export function scenarioLines(r: ScenarioResult): string[] {
   const failed = r.results.filter((x) => !x.ok);
-  const parted = r.parted !== null ? [`      ${mark.warn} ${pc.yellow(t("the game parted from the replay at {clock} (frame {n})", { clock: gameClock(r.parted), n: num(r.parted) }))}${pc.dim(t(": the map has changed too much for this game; what came after is not what was played"))}`] : [];
+  const parted = r.parted !== null ? [`      ${mark.warn} ${pc.yellow(t("the game went out of step with the replay at {clock} (frame {n})", { clock: gameClock(r.parted), n: num(r.parted) }))}${pc.dim(t(": the map has changed too much for this game; what came after is not what was played"))}`] : [];
   const head = `  ${!r.results.length ? mark.info : r.ok ? mark.ok : mark.error} ${r.ok ? r.name : pc.bold(r.name)}  ${pc.dim(`${seconds(r.ms)}${r.playing ? `${dot}${basename(r.playing)}` : ""}${dot}${r.results.length ? t("{held} of {n, plural, one {# expectation} other {# expectations}} held", { held: r.results.length - failed.length, n: r.results.length }) : t("expects nothing")}`)}`;
-  if (r.updated.length) return [head, `      ${pc.cyan("✎")} ${t("{n, plural, one {# expectation} other {# expectations}} written anew from this game:", { n: r.updated.length })}`, ...r.updated.slice(0, 10).map((x) => `        ${x.what} ${pc.dim("→")} ${x.actual}`), ...(r.updated.length > 10 ? [pc.dim(`        ${t("… and {n} more", { n: r.updated.length - 10 })}`)] : []), ...parted];
+  if (r.updated.length) return [head, `      ${pc.cyan("✎")} ${t("{n, plural, one {# expectation} other {# expectations}} rewritten from this game:", { n: r.updated.length })}`, ...r.updated.slice(0, 10).map((x) => `        ${x.what} ${pc.dim("→")} ${x.actual}`), ...(r.updated.length > 10 ? [pc.dim(`        ${t("… and {n} more", { n: r.updated.length - 10 })}`)] : []), ...parted];
   if (r.ok) return [head, ...parted];
   const out = [head, ...parted];
   for (const x of failed) out.push(`      ${mark.error} ${x.what} ${pc.dim("—")} ${x.actual}`);
@@ -1052,11 +1052,11 @@ export function recordLines(r: RecordOutcome): string[] {
   // (An entry's first key is its kind, as snapshotExpect writes it.)
   for (const e of r.expect) { const k = Object.keys(e)[0]; kinds.set(k, (kinds.get(k) ?? 0) + 1); }
   const parts = [...kinds].map(([k, n]) => kindCount(k, n));
-  const out = [`${mark.ok} ${t("{replaced, select, yes {Recorded anew} other {Recorded}} {name} into {file}", { replaced: r.replaced ? "yes" : "no", name: pc.bold(JSON.stringify(r.name)), file: nearPath(r.file) })}${dot}${t("{n} frames", { n: num(r.frame) })} ${pc.dim(`(${gameClock(r.frame)})`)}${dot}${t("{n, plural, one {# expectation} other {# expectations}}", { n: r.expect.length })}${dot}${seconds(r.ms)}`, `  ${pc.dim(parts.join(", "))}`];
-  if (r.parted !== null) out.push(`${mark.warn} ${pc.yellow(t("The game parted from the replay at {clock} (frame {n})", { clock: gameClock(r.parted), n: num(r.parted) }))}${t(": this map is not the one the replay was played on, and what came after is not the game in the replay.")}`);
+  const out = [`${mark.ok} ${t("{replaced, select, yes {Recorded again} other {Recorded}} {name} into {file}", { replaced: r.replaced ? "yes" : "no", name: pc.bold(JSON.stringify(r.name)), file: nearPath(r.file) })}${dot}${t("{n} frames", { n: num(r.frame) })} ${pc.dim(`(${gameClock(r.frame)})`)}${dot}${t("{n, plural, one {# expectation} other {# expectations}}", { n: r.expect.length })}${dot}${seconds(r.ms)}`, `  ${pc.dim(parts.join(", "))}`];
+  if (r.parted !== null) out.push(`${mark.warn} ${pc.yellow(t("The game went out of step with the replay at {clock} (frame {n})", { clock: gameClock(r.parted), n: num(r.parted) }))}${t(": this map is not the one the replay was played on, and what came after is not the game in the replay.")}`);
   // The command that runs it: the map as named, and the tests file when it is not the one beside the map.
   const arg = (p: string) => (/[\s"'()]/.test(p) ? JSON.stringify(p) : p);
   const run = resolve(defaultTests(r.map)) === resolve(r.file) ? arg(r.map) : `${arg(r.map)} ${arg(nearPath(r.file))}`;
-  out.push(pc.dim(`  ${t("Trim what the test need not hold to. scmjs map test {map} runs it; -u writes in what the game gives after a change.", { map: run })}`));
+  out.push(pc.dim(`  ${t("Remove the expectations the test does not need. scmjs map test {map} runs it; after a change, -u writes in what the game gives.", { map: run })}`));
   return out;
 }

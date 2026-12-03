@@ -19,7 +19,7 @@ export const outOption = (value: "map" | "file" | "folder" | "picture.png" | "pa
 /** `-o, --out <map>` of a command that changes a map, which is written over it otherwise. */
 export const mapOutOption = (description = t("write the result here instead of over the map; - for standard output")) => outOption("map", description);
 
-export const forceOption = (description = t("overwrite a file that is there")) => new Option("--force", description);
+export const forceOption = (description = t("overwrite a file that already exists")) => new Option("--force", description);
 export const dryRunOption = (description = t("say what would change and write nothing")) => new Option("--dry-run", description);
 
 /** `--engine`, hidden: the tests', and a staged deploy's. */
@@ -64,7 +64,7 @@ export function refuseBothFromStdin(map: string, other: string | undefined, what
 
 /** A file that is there, refused unless `--force` (or the tool's `force`): exit 2, with how to go on. */
 export function refuseOverwrite(file: string, force: boolean | undefined, hint: string, shown = file): void {
-  if (existsSync(file) && !force) throw new CliError(t("{file} is there already", { file: shown }), hint, 2);
+  if (existsSync(file) && !force) throw new CliError(t("{file} already exists", { file: shown }), hint, 2);
 }
 
 /** `--format`: one of the report forms, or exit 2. */

@@ -86,7 +86,7 @@ won. Exits 1 when the bot printed errors, 2 when the game could not start.`) + "
 (scmjs mod header --bot), plays vanilla data, or was made for another mod, which plays all the same.`) + "\n" + t(`--mod needs a play page whose engine runs a mod's code ("mods": 2 in its engine/current.json); with an older one
 the command stops and says which version it needs.`))
     .action(async (botFile: string, map: string, o: { json?: boolean; race: string; opponents: string; seed?: string; frames: string; every: string; data?: string; mod?: string; ums?: boolean; melee?: boolean; starcraft?: string; engine?: string }) => {
-      if (o.ums && o.melee) throw new CliError(t("--ums and --melee: one kind of game"), null, 2);
+      if (o.ums && o.melee) throw new CliError(t("--ums and --melee choose the kind of game: give one"), null, 2);
       // (every value read before the engine or the game is touched)
       const { race, opponents, seed, frames, every } = await botRunValues(o);
       const overlay = o.mod ? modOverlay(o.mod, () => gameFilesOrNull(o.starcraft), { code: true }) : null;
@@ -130,7 +130,7 @@ ladder's folder for scmjs replay watch. Exits 1 when a game could not be played 
   scmjs bot ladder cosmo.scmbot:t other.scmbot:t --maps "(4)Exodus 1.0.scx" --mod "Cosmonarchy BW"` + "\n\n" + t(`--mod needs a play page whose engine runs a mod's code ("mods": 2 in its engine/current.json); with an older one
 the command stops and says which version it needs.`))
     .action(async (specs: string[], o: { json?: boolean; maps: string[]; races: string; games: string; seeds?: string; frames: string; out?: string; force?: boolean; data?: string; parallel: string; timeout: string; mod?: string; ums?: boolean; melee?: boolean; starcraft?: string; engine?: string }) => {
-      if (o.ums && o.melee) throw new CliError(t("--ums and --melee: one kind of game"), null, 2);
+      if (o.ums && o.melee) throw new CliError(t("--ums and --melee choose the kind of game: give one"), null, 2);
       const races = parseRaces(o.races);
       const { seeds, frames, parallel, timeout } = ladderValues(o);
       const entrants = parseEntrants(specs, races);

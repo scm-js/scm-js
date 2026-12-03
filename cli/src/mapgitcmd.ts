@@ -32,7 +32,7 @@ export function addMapGitCommands(map: Command): void {
       if (o.rev ? b !== undefined : b === undefined) throw new CliError(o.rev ? t("--rev compares one map with its earlier version: give the map alone") : t("Two maps to compare, or one with --rev <revision>"), null, 2);
       const picture = !!o.picture || o.out !== undefined || !!o.sideBySide;
       const pictureOnly = (["scale", "width", "blocks", "starcraft"] as const).find((k) => o[k] !== undefined);
-      if (!picture && pictureOnly) throw new CliError(t("--{flag} is the picture's: add --picture", { flag: pictureOnly }), null, 2);
+      if (!picture && pictureOnly) throw new CliError(t("--{flag} is for the picture: add --picture", { flag: pictureOnly }), null, 2);
       const piped = o.out === STDIO;
       refuseJsonOnPipe(piped, o.json, "picture");
       const fromRev = async () => { const input = revisionInput(o.rev!, a); expectKind(input, "map"); return { input, doc: await loadMapInput(input) }; };
@@ -115,8 +115,8 @@ the file is read as it is, and what is not committed yet says so.`) + `
 
   map.command("merge").description(t("merge two versions of a map with their common ancestor, as git's merge driver")).argument("<base>", t("the common ancestor; with no other map, the map git stopped on")).argument("[ours]", t("your version, written over with the result unless --out")).argument("[theirs]", t("the version merged into yours")).addOption(json)
     .addOption(mapOutOption(t("write the merged map here instead of over <ours>; - for standard output")))
-    .option("--ours", t("settle each conflict with ours's version"))
-    .option("--theirs", t("settle each conflict with theirs's version"))
+    .option("--ours", t("settle each conflict with our version"))
+    .option("--theirs", t("settle each conflict with their version"))
     .option("--name <path>", t("the map's name in what is said (git gives it as %P)"))
     .addOption(dryRunOption(t("say what would merge, and write nothing")))
     .addHelpText("after", "\n" + t(`Part by part: what one side changed is taken, what both changed is merged finer (terrain by tile, units by

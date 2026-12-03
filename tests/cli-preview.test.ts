@@ -278,7 +278,7 @@ describe("a 1.16.1 copy", () => {
     const term = { columns: 80, depth: "none" as const, unicode: true, inline: null };
     const refused = async (o: Parameters<typeof previewMap>[2]) => previewMap(input, map, o, term).then(() => null, (e: CliError) => [e.exitCode, e.message]);
     expect(await refused({ out: "a.png", scale: "3" })).toEqual([2, '--scale takes 1, 2, 4, 8, 16, 32, not "3"']);
-    expect(await refused({ out: "a.png", width: "80" })).toEqual([2, expect.stringMatching(/--width is the terminal/)]);
+    expect(await refused({ out: "a.png", width: "80" })).toEqual([2, expect.stringMatching(/--width is for the terminal/)]);
     expect(await refused({ width: "4" })).toEqual([2, expect.stringMatching(/--width takes/)]);
     expect(await refused({ starcraft: tmp() })).toEqual([2, expect.stringMatching(/is not a copy of StarCraft/)]);
     const ice = { ...map, scenario: createScenario({ width: 64, height: 64, era: 6, name: "t" }) };

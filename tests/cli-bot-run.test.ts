@@ -185,7 +185,7 @@ describe("scmjs bot run", () => {
     mkdirSync(join(dir, "mybot", "out"), { recursive: true });
     writeFileSync(join(dir, "mybot", "out", "mybot.scmbot"), "SCMBOT1\n");
     const cases: [string, string, object, RegExp, RegExp | null][] = [
-      [melee, bot, {}, /melee\.scx is a map, not a bot: the bot comes first/, /scmjs bot run <bot> <map>/],
+      [melee, bot, {}, /melee\.scx is a map, not a bot\. Name the bot first, then the map/, /scmjs bot run <bot> <map>/],
       [bot, rep, {}, /g\.rep is a replay, not a map/, /scmjs replay map/],
       [join(dir, "mybot"), melee, {}, /mybot is a folder: its built bot is .*mybot\.scmbot/, /scmjs bot run .*mybot\.scmbot/],
       [bot, dir, {}, /is a folder, not a map/, null],

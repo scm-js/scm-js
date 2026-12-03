@@ -256,7 +256,7 @@ export function loginPage(p: { providerUrl: string; providerName: string; server
   const js = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
   // The words the page shows, in the reader's language; `{name}` is filled in by the page.
   const said = {
-    signedIn: t("Signed in. Telling the command…"),
+    signedIn: t("Signed in. Passing the sign-in to scmjs…"),
     signedInAs: t("Signed in as {name}. You can close this tab and go back to the terminal.", { name: "{name}" }),
     signedInNoName: t("Signed in. You can close this tab and go back to the terminal."),
     refused: t("The command did not take the sign-in."),
@@ -339,11 +339,11 @@ export async function loginByCode(o: DeviceLoginOptions = {}): Promise<LoginOutc
   const deadline = Date.now() + start.expiresIn * 1000;
   let interval = Math.max(0.2, start.interval);
   let failures = 0;
-  const cancelled = () => new CliError(t("Cancelled; nothing was signed in"), null, 130);
+  const cancelled = () => new CliError(t("Cancelled: you are not signed in"), null, 130);
   for (;;) {
     await waitFor(interval * 1000, deadline, o.tick, o.signal);
     if (o.signal?.aborted) throw cancelled();
-    if (Date.now() >= deadline) throw new CliError(t("The code expired before it was allowed"), t("scmjs login --device gives a new one."));
+    if (Date.now() >= deadline) throw new CliError(t("The code expired before you allowed it"), t("scmjs login --device gives a new one."));
     let r: DevicePoll;
     try {
       r = await client.request<DevicePoll>("POST", "/v1/auth/device/token", { deviceCode: start.deviceCode });
@@ -355,7 +355,7 @@ export async function loginByCode(o: DeviceLoginOptions = {}): Promise<LoginOutc
     }
     if (o.signal?.aborted) throw cancelled();
     if (r.status === "denied") throw new CliError(t("The sign-in was denied on the page"), t("Nothing was signed in. scmjs login --device starts again."));
-    if (r.status === "expired") throw new CliError(t("The code expired before it was allowed"), t("scmjs login --device gives a new one."));
+    if (r.status === "expired") throw new CliError(t("The code expired before you allowed it"), t("scmjs login --device gives a new one."));
     // pending, or slow_down: at the pace the server now asks for.
     if (r.status !== "approved") { interval = Math.max(0.2, r.interval); continue; }
     if (r.account.kind !== "account") throw new CliError(t("The server gave a trial session, not an account"), t("Run scmjs login again."));
@@ -389,7 +389,7 @@ export async function loginByCodeHere(o: { qr?: boolean; why?: string | null } &
   process.on("SIGINT", onInt);
   let drawn = false;
   const clear = () => { if (drawn) { out.write("\r\x1b[K"); drawn = false; } };
-  if (o.why) print(`${mark.info} ${t("This terminal has no browser of its own ({why}), so the sign-in is by code.", { why: o.why })}`, pc.dim(`  ${t("--no-device signs in through a browser on this computer instead.")}`));
+  if (o.why) print(`${mark.info} ${t("This terminal has no browser of its own ({why}), so you sign in with a code.", { why: o.why })}`, pc.dim(`  ${t("--no-device signs in through a browser on this computer instead.")}`));
   try {
     return await loginByCode({
       ...o,

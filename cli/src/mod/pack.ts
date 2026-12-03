@@ -219,7 +219,7 @@ export interface PackModOptions extends PackFolderOptions {
  * `-` (standard output) for the MPQ alone, and an MPQ's name ending in `.mpq`.
  */
 export function checkPackOut(o: { out?: string | null; folder?: string | null; json?: boolean }): void {
-  if (o.out && o.folder) throw new CliError(t("--out and --folder: the MPQ or the loose folder, not both."), null, 2);
+  if (o.out && o.folder) throw new CliError(t("--out writes the MPQ and --folder writes a loose folder: give one, not both."), null, 2);
   if (o.folder === STDIO) throw new CliError(t("--folder writes a folder, which cannot go to standard output."), t("Name a folder, or give --out - for the MPQ."), 2);
   refuseJsonOnPipe(o.out === STDIO, o.json, "mpq");
   if (o.out && o.out !== STDIO && extname(o.out).toLowerCase() !== ".mpq") throw new CliError(extname(o.out) ? t("--out names a {ext} file; the mod is written as an .mpq", { ext: extname(o.out) }) : t("--out names a file with no extension; the mod is written as an .mpq"), null, 2);

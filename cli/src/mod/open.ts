@@ -43,7 +43,7 @@ async function isMapFile(path: string): Promise<boolean> {
  */
 export async function checkModAndMap(mod: string, map: string): Promise<void> {
   if (await isMapFile(map)) return;
-  if (await isMapFile(mod)) throw new CliError(t("{file} is a mod, not a map: the mod comes first.", { file: map }), "scmjs mod test <mod> <map>", 2);
+  if (await isMapFile(mod)) throw new CliError(t("{file} is a mod, not a map. Name the mod first, then the map.", { file: map }), "scmjs mod test <mod> <map>", 2);
   let dir = false;
   try { dir = (await stat(map)).isDirectory(); } catch { /* said where the map is read */ }
   if (dir) throw new CliError(t("{folder} is a folder, not a map.", { folder: map }), "scmjs mod test <mod> <map>", 2);

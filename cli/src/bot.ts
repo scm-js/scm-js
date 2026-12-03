@@ -68,7 +68,7 @@ export async function runBot(args: string[], image = process.env.SCMBOT_IMAGE ||
   const code = await new Promise<number>((resolve) => { child.on("error", () => resolve(125)); child.on("close", (c) => resolve(c ?? 1)); });
   // (125 to 127 are Docker's own: the toolchain never started — the image could not be fetched, or run. That is a
   // command that could not start its work, 2; the toolchain's own failures keep its code.)
-  if (code >= 125 && code <= 127) throw new CliError(t("The bot toolchain could not be started ({image})", { image }), t("Docker said why, above. scmjs bot update fetches the toolchain again."), 2);
+  if (code >= 125 && code <= 127) throw new CliError(t("The bot toolchain could not be started ({image})", { image }), t("Docker's message above says why. scmjs bot update fetches the toolchain again."), 2);
   if (code) process.exitCode = code;
 }
 
@@ -78,6 +78,6 @@ export async function updateBot(image = process.env.SCMBOT_IMAGE || BOT_IMAGE): 
   print(pc.dim(t("Fetching {image}…", { image })));
   const child = spawn("docker", ["pull", image], { stdio: "inherit" });
   const code = await new Promise<number>((resolve) => { child.on("error", () => resolve(1)); child.on("close", (c) => resolve(c ?? 1)); });
-  if (code) throw new CliError(t("The toolchain could not be fetched"), t("docker pull {image} said why, above.", { image }));
+  if (code) throw new CliError(t("The toolchain could not be fetched"), t("The message from docker pull {image} above says why.", { image }));
   print(`${mark.ok} ${t("The bot toolchain is up to date")}`);
 }

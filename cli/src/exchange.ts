@@ -72,13 +72,13 @@ export function importTriggers(doc: OpenedMap, fileName: string, bytes: Uint8Arr
   try {
     read = readTriggerFile(doc.scenario, fileName, bytes, briefing);
   } catch (e) {
-    if (e instanceof TriggerTextError) throw new CliError(t("{file}, line {line}: {message}", { file: fileName, line: e.line, message: e.message.replace(/^Line \d+: /, "") }), t("The text form is the trigger window's; docs.scmjs.dev/triggers lists every condition and action."));
-    throw new CliError(t("{file} is not a trigger file this can read: {reason}", { file: fileName, reason: String(e instanceof Error ? e.message : e) }));
+    if (e instanceof TriggerTextError) throw new CliError(t("{file}, line {line}: {message}", { file: fileName, line: e.line, message: e.message.replace(/^Line \d+: /, "") }), t("The text form is the one the editor's trigger window uses; docs.scmjs.dev/triggers lists every condition and action."));
+    throw new CliError(t("{file} is not a trigger file scmjs can read: {reason}", { file: fileName, reason: String(e instanceof Error ? e.message : e) }));
   }
   const current = briefing ? readBriefing(doc.scenario) : readTriggers(doc.scenario);
   if (!read.length && !allowEmpty) {
     throw new CliError(briefing ? t("{file} holds no briefing triggers", { file: fileName }) : t("{file} holds no triggers", { file: fileName }),
-      append ? t("There is nothing to add.") : t("Imported, it would leave the map with none of its {n}; --allow-empty does that on purpose.", { n: current.length }), 2);
+      append ? t("There is nothing to add.") : t("Importing it would remove every trigger the map has ({n}); --allow-empty does that on purpose.", { n: current.length }), 2);
   }
   if (triggerFormatOf(fileName) === "trg") {
     const kind = trgKind(read);

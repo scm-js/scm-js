@@ -125,7 +125,7 @@ describe("scmjs map trace | cost: the runner", () => {
     expect(lines[4]).toMatch(/^ {2}2 +1 \+1 +2 +2 +P1 /);
     expect(lines[5]).toMatch(/^ {2}3 +0 +– +– +P2 /);
     expect(lines).toContain("  Never fired (1 of 3)");
-    expect(lines.at(-1)).toMatch(/Bring \(condition 1\) said no last, at frame 281/);
+    expect(lines.at(-1)).toMatch(/Bring \(condition 1\) was the last to fail, at frame 281/);
     // A row nobody in the game owns, and one the game never asked.
     const rows = summarizeRows([{ player: 0, row: 0, fired: 0, continued: 0, failed: 0, firstFired: null, lastFired: null, lastFail: null, flags: 0 }] as CopyLine[], 2);
     expect(rows[0].players).toEqual([0]);
@@ -199,7 +199,7 @@ describe("scmjs map trace | cost --replay: a replay's game", () => {
     const scn = await ums();
     const lines = plain(printTrace("parted.rep", scn, r, { width: 120 }));
     expect(lines[0]).toMatch(/^✔ parted\.rep: .* 400 frames \(0:17\), stopped there · /);
-    expect(lines[1]).toBe("▲ The game parted from the replay at 0:21 (frame 500): the players' commands after it were meant for another game, so what fired after that is not what happened.");
+    expect(lines[1]).toBe("▲ The game went out of step with the replay at 0:21 (frame 500): the players' commands after it were meant for another game, so what fired after that is not what happened.");
     expect(traceReport("parted.rep", scn, r).replay!.order).toBeNull();
     // A melee game runs the game's own triggers.
     const melee = await runMapInGame(null, "trace", { engine: staged.dir, starcraft: copy, replay: replayFile("melee.rep") });
@@ -211,8 +211,8 @@ describe("scmjs map trace | cost --replay: a replay's game", () => {
 
   it("says when the engine's map runner is from before replays, or there is nothing to run", async () => {
     const old = stagedEngine(tmp(), true, OLD_RUNNER), copy = classicCopy(tmp());
-    await expect(runMapInGame(null, "trace", { engine: old.dir, starcraft: copy, replay: replayFile("a.rep") })).rejects.toThrow(/is from before map trace --replay/);
-    await expect(runMapInGame(testMap("ums.scx"), "trace", { engine: old.dir, starcraft: copy, replay: replayFile("a.rep") })).rejects.toThrow(/is from before map trace --replay/);
+    await expect(runMapInGame(null, "trace", { engine: old.dir, starcraft: copy, replay: replayFile("a.rep") })).rejects.toThrow(/is too old for map trace --replay/);
+    await expect(runMapInGame(testMap("ums.scx"), "trace", { engine: old.dir, starcraft: copy, replay: replayFile("a.rep") })).rejects.toThrow(/is too old for map trace --replay/);
     await expect(runMapInGame(null, "trace", { engine: old.dir, starcraft: copy })).rejects.toThrow(/name one, or a replay/);
     await expect(runMapInGame(null, "trace", { engine: old.dir, starcraft: copy, replay: join(tmp(), "none.rep") })).rejects.toThrow(/No file/);
   });

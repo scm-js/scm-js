@@ -240,7 +240,7 @@ export async function checkBotGame(bot: string, map: string, o: { opponents?: nu
   const bk = isJsBot(bot) ? "bot" : kindOf(bot, b);
   if (bk !== "bot") {
     const m = await read(map);
-    if (bk === "map" && m !== null && m !== "folder" && kindOf(map, m) === "bot") throw new CliError(t("{file} is a map, not a bot: the bot comes first.", { file: bot }), usage, 2);
+    if (bk === "map" && m !== null && m !== "folder" && kindOf(map, m) === "bot") throw new CliError(t("{file} is a map, not a bot. Name the bot first, then the map.", { file: bot }), usage, 2);
     throw new CliError(t("{file} is not a bot (.scmbot)", { file: bot }), t("scmjs bot build writes out/<key>.scmbot in the bot's folder."), 2);
   }
   const m = await read(map);
@@ -251,7 +251,7 @@ export async function checkBotGame(bot: string, map: string, o: { opponents?: nu
   if (mk === "bot") throw new CliError(t("{file} is a bot, not a map.", { file: map }), usage, 2);
   let doc;
   try { doc = await openMapBytes(m, basename(map)); } catch (e) {
-    throw new CliError(t("{name} is not a map this can read: {reason}", { name: map, reason: e instanceof Error ? e.message : String(e) }), null, 2);
+    throw new CliError(t("{name} is not a map scmjs can read: {reason}", { name: map, reason: e instanceof Error ? e.message : String(e) }), null, 2);
   }
   // (zlib is Remastered's: the game here is 1.16.1's code, whose archive reader has none)
   if (looksLikeMpq(m)) {

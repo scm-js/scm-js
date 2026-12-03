@@ -508,14 +508,14 @@ export async function exportReplay(input: Input, rep: Replay, o: ExportOptions, 
   try {
     debug(`serving ${served.url}/${token}/`);
     browser = launchBrowser(browserPath, { width: plan.width, height: plan.height });
-    void browser.exited.then(() => fail(new CliError(t("The browser stopped before the clip was made."), t("{browser} may be too old: a Chrome, Chromium or Edge from 2023 or later records.", { browser: browserPath }))));
+    void browser.exited.then(() => fail(new CliError(t("The browser stopped before the clip was made."), t("{browser} may be too old: a Chrome, Chromium or Edge from 2023 or later can record.", { browser: browserPath }))));
     const errors: string[] = [];
     browser.cdp.on((m) => {
       // (SCMJS_DEBUG: what the page says in its console, for finding out why a recording went wrong.)
       if (process.env.SCMJS_DEBUG && m.method === "Runtime.consoleAPICalled") process.stderr.write(`\n[page ${String(m.params?.type)}] ${((m.params?.args as { value?: unknown; description?: string }[] | undefined) ?? []).map((a) => a.value ?? a.description ?? "").join(" ")}\n`);
       if (process.env.SCMJS_DEBUG && m.method === "Runtime.exceptionThrown") process.stderr.write(`\n[page exception] ${JSON.stringify(m.params).slice(0, 600)}\n`);
       if (m.method === "Runtime.exceptionThrown") errors.push(String((m.params?.exceptionDetails as { exception?: { description?: string }; text?: string } | undefined)?.exception?.description ?? (m.params?.exceptionDetails as { text?: string })?.text ?? "").split("\n")[0]);
-      if (m.method === "Inspector.targetCrashed") fail(new CliError(t("The page crashed while recording."), t("The browser ran out of memory, perhaps; a smaller --size helps.")));
+      if (m.method === "Inspector.targetCrashed") fail(new CliError(t("The page crashed while recording."), t("The browser may have run out of memory; a smaller --resolution may help.")));
     });
     const { targetId } = await browser.cdp.send("Target.createTarget", { url: `${served.url}/${token}/` }) as { targetId: string };
     const { sessionId } = await browser.cdp.send("Target.attachToTarget", { targetId, flatten: true }) as { sessionId: string };

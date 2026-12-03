@@ -64,7 +64,7 @@ describe("scmjs: the copy of the game", () => {
       // The usual places may hold a copy on this computer, or not: either way the setting is not taken in silence.
       let found: string | null = null;
       try { found = findGameCopy(undefined).folder; } catch (e) { expect(e).toMatchObject({ exitCode: 2, message: expect.stringMatching(/SCMJS_STARCRAFT names .*nowhere, which is not a copy of StarCraft/) }); }
-      if (found) expect(String(err.mock.calls[0]?.[0])).toMatch(/SCMJS_STARCRAFT names .*nowhere, which is not a copy of StarCraft; playing with the one in /);
+      if (found) expect(String(err.mock.calls[0]?.[0])).toMatch(/SCMJS_STARCRAFT names .*nowhere, which is not a copy of StarCraft; using the one in /);
       process.env.SCMJS_STARCRAFT = copy;
       expect(findGameCopy(undefined)).toEqual({ folder: copy, kind: "classic" });
     } finally {

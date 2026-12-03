@@ -34,7 +34,7 @@ export function testLines(r: ScenarioResult, h: Happened | undefined, all: boole
   for (const x of r.results) out.push(`      ${x.ok ? "✔" : "✖"} ${x.what}: ${x.actual}`);
   // What the game said at the start (a unit it could not place) is often why a scenario failed; "shown" has it for the rest.
   if (failed) for (const n of r.notices.slice(0, 3)) out.push(`      the game said: ${n}`);
-  if (r.parted !== null) out.push(`      ▲ the game parted from the replay at ${clock(r.parted)} (frame ${num(r.parted)}): the map has changed too much for this game`);
+  if (r.parted !== null) out.push(`      ▲ the game went out of step with the replay at ${clock(r.parted)} (frame ${num(r.parted)}): the map has changed too much for this game`);
   if (r.replay) out.push(`      replay of this game: ${nearPath(r.replay)} (map_trace takes it as \`replay\`, for every trigger and why it did not fire)`);
   if (h) out.push(...happenedLines(h, all, "`all`"));
   return out;
@@ -94,7 +94,7 @@ export function addGameTools(reg: Reg, { options, root }: McpContext): void {
 
   reg("map_trace", {
     title: "Run the triggers in the game",
-    description: `Run the map in the game itself (scmjs map trace) as Use Map Settings, the person's seat idle and the computers as the map has them, for a number of frames, and report each trigger: how often it fired, the first and last frame, whose it is; then the triggers that never fired, each with the condition that said no last. Nobody plays, so a trigger waiting on a player's move will not fire: map_test puts someone at the controls. The rows as data, with every copy of a trigger the game held. ${needs}`,
+    description: `Run the map in the game itself (scmjs map trace) as Use Map Settings, the person's seat idle and the computers as the map has them, for a number of frames, and report each trigger: how often it fired, the first and last frame, whose it is; then the triggers that never fired, each with the condition that was the last to fail. Nobody plays, so a trigger waiting on a player's move will not fire: map_test puts someone at the controls. The rows as data, with every copy of a trigger the game held. ${needs}`,
     inputSchema: game(MAX_FRAMES.trace),
     annotations: { readOnlyHint: true },
   }, tool(async (a, extra) => {
@@ -114,7 +114,7 @@ export function addGameTools(reg: Reg, { options, root }: McpContext): void {
 
   reg("map_coverage", {
     title: "Which triggers fired in many games",
-    description: `Play each replay's game on the map in the game itself, as map_trace plays a replay, and count every trigger's firings over all of them (scmjs map coverage): for each trigger the games it fired in, how often in all and when first, then the triggers a player owned that never fired in any game, each with the condition that said no last. Replays are files or folders (sub-folders too); only Use Map Settings games of this map count (the same map, or one with the same name and size; \`anyMap\` takes others). \`tests\` counts the map's tests (map.tests.json beside it) as games too, without judging what they expect: map_test plays them and judges. A game whose commands parted from the map counts only what fired before that, and the result says so. ${needs.replace(" Takes a few seconds for the default run.", "")} A replay takes about as many seconds as it has minutes of play, a few at once.`,
+    description: `Play each replay's game on the map in the game itself, as map_trace plays a replay, and count every trigger's firings over all of them (scmjs map coverage): for each trigger the games it fired in, how often in all and when first, then the triggers a player owned that never fired in any game, each with the condition that was the last to fail. Replays are files or folders (sub-folders too); only Use Map Settings games of this map count (the same map, or one with the same name and size; \`anyMap\` takes others). \`tests\` counts the map's tests (map.tests.json beside it) as games too, without judging what they expect: map_test plays them and judges. A game whose commands went out of step with the map counts only what fired before that, and the result says so. ${needs.replace(" Takes a few seconds for the default run.", "")} A replay takes about as many seconds as it has minutes of play, a few at once.`,
     inputSchema: {
       path,
       replays: z.array(z.string()).describe("replay files (.rep) or folders of them; a tests file (.json) counts its scenarios"),

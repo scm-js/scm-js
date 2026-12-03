@@ -269,7 +269,7 @@ function counts(es: Entry[]): string {
  * does not have is refused with git's own words.
  */
 export function revisionInput(rev: string, file: string): Input {
-  if (!rev || rev.startsWith("-")) throw new CliError(rev ? t("{rev} is not a revision", { rev }) : t("An empty revision is not a revision"), t("A commit, branch or tag: HEAD~1, main, v1.0."), 2);
+  if (!rev || rev.startsWith("-")) throw new CliError(rev ? t("{rev} is not a revision", { rev }) : t("An empty string is not a revision"), t("A commit, branch or tag: HEAD~1, main, v1.0."), 2);
   // `A..B` names many commits, and git show reads it as nothing at all: the whole map would read as added.
   const three = /^(.+?)\.\.\.(.*)$/.exec(rev);
   if (!three && rev.includes("..")) throw new CliError(t("--rev takes one revision, not a range: {rev}", { rev }), t("--rev A compares A with the file as it is; --rev A... compares where this branch left A. map log and map blame take ranges."), 2);
@@ -287,7 +287,7 @@ export function revisionInput(rev: string, file: string): Input {
 function mergeBase(root: string, a: string, b: string, rev: string): string {
   if (a.startsWith("-") || b.startsWith("-")) throw new CliError(t("{rev} is not a revision", { rev }), null, 2);
   const r = gitText(["-C", root, "merge-base", a, b]);
-  if (r.status !== 0) throw new CliError(t("git found nothing {a} and {b} have in common", { a, b }), r.stderr.trim().split("\n")[0] || null, 2);
+  if (r.status !== 0) throw new CliError(t("git found no common ancestor of {a} and {b}", { a, b }), r.stderr.trim().split("\n")[0] || null, 2);
   return r.stdout.trim();
 }
 

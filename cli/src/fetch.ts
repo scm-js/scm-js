@@ -73,7 +73,7 @@ export function printSearch(r: SearchReport, width = process.stdout.columns || 1
       ...cells.map(([name, ...rest]) => [cut(name, nameWidth), ...rest.slice(0, 4), pc.cyan(rest[4])]),
     ], 2),
     "",
-    pc.dim(t("scmjs map fetch --id <id> downloads one. The maps are their makers', shared on {site}.", { site: SCMSCX })),
+    pc.dim(t("scmjs map fetch --id <id> downloads one. The maps belong to their makers and are shared on {site}.", { site: SCMSCX })),
   ];
 }
 
@@ -130,13 +130,13 @@ export async function fetchMap(site: Scmscx, id: string, o: { out?: string; forc
   const info = await site.mapInfo(id, true);
   const name = safeFileName(info.fileNames[0] ?? info.name, info.version, id);
   const path = outputPath(o.out, name);
-  if (path !== STDIO && existsSync(path) && !o.force) throw new CliError(t("{path} is there already", { path }), t("--force overwrites it, --out names another file or folder."), 2);
+  if (path !== STDIO && existsSync(path) && !o.force) throw new CliError(t("{path} already exists", { path }), t("--force overwrites it, --out names another file or folder."), 2);
   const bytes = await site.file(info.mpqHash);
   if (!looksLikeMpq(bytes)) throw new CliError(t("What scmscx.com sent for {id} is not a map ({size}, no archive header)", { id, size: size(bytes.length) }), t("Nothing was written. The site may have changed; please report it: {url}", { url: "https://github.com/scm-js/scm-js/issues" }));
   const input: Input = { path, name, bytes, kind: "map" };
   let report: MapReport;
   try { report = mapReport(input, await loadMapInput(input)); } catch (e) {
-    if (e instanceof CliError) throw new CliError(t("What scmscx.com sent for {id} is not a map this can read: {reason}", { id, reason: e instanceof MapReadError ? e.reason : e.message }), t("Nothing was written."));
+    if (e instanceof CliError) throw new CliError(t("What scmscx.com sent for {id} is not a map scmjs can read: {reason}", { id, reason: e instanceof MapReadError ? e.reason : e.message }), t("Nothing was written."));
     throw e;
   }
   const written = await writeOutput(bytes, path, o.stdout);

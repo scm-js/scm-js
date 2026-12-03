@@ -241,13 +241,13 @@ export function fileProblem(e: unknown): CliError | null {
   const at = err.path ? relative(process.cwd(), err.path) : "";
   const path = !at || at.startsWith("..") || /^[a-z]:/i.test(at) ? (err.path ?? "") : at;
   switch (err.code) {
-    case "ENOENT": return new CliError(path ? t("No such file or folder: {path}", { path }) : t("A file or folder is not there"), null, 2);
+    case "ENOENT": return new CliError(path ? t("No such file or folder: {path}", { path }) : t("A file or folder does not exist"), null, 2);
     case "EISDIR": return new CliError(path ? t("{path} is a folder, not a file", { path }) : t("A folder was given where a file is wanted"), null, 2);
     case "ENOTDIR": return new CliError(path ? t("{path} is not a folder: a part of it is a file", { path }) : t("A file was given where a folder is wanted"), null, 2);
     case "EACCES": case "EPERM": return new CliError(path ? t("{path} cannot be used: permission denied", { path }) : t("Permission denied"), null, 2);
-    case "EEXIST": return new CliError(path ? t("{path} is there already", { path }) : t("A file is there already"), null, 2);
+    case "EEXIST": return new CliError(path ? t("{path} already exists", { path }) : t("A file already exists"), null, 2);
     case "EROFS": return new CliError(path ? t("{path} is on a disk that cannot be written", { path }) : t("The disk cannot be written"), null, 2);
-    case "ENOSPC": return new CliError(path ? t("The disk is full: {path} was not written whole", { path }) : t("The disk is full"), null, 1);
+    case "ENOSPC": return new CliError(path ? t("The disk is full: {path} was only partly written", { path }) : t("The disk is full"), null, 1);
     default: return new CliError(t("Too many files are open at once"), t("Close some programs, or raise the limit (ulimit -n), and try again."), 2);
   }
 }
@@ -255,7 +255,7 @@ export function fileProblem(e: unknown): CliError | null {
 /** Runs the command line on its arguments. Not a top-level await: the single executable's bundle is CommonJS. */
 export async function run(args: string[] = process.argv.slice(2), prog: Command = program): Promise<void> {
   const language = unknownLanguage(args);
-  if (language) process.stderr.write(`${mark.warn} ${t("SCMJS_LANG={value} is not a language this speaks (en, ko): English it is", { value: language })}\n`);
+  if (language) process.stderr.write(`${mark.warn} ${t("SCMJS_LANG={value} is not a language scmjs speaks (en or ko), so it uses English", { value: language })}\n`);
   try {
     // `scmjs` on its own is a request for the overview, not a mistake.
     if (!args.length) prog.outputHelp();

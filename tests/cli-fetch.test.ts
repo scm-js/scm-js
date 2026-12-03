@@ -174,7 +174,7 @@ describe("scmjs map fetch: the download", () => {
 
     writeFileSync(file, "mine");
     const e = await refusal(fetchMap(site(), "ABC", { out: dir }));
-    expect([e.message, e.exitCode]).toEqual([`${file} is there already`, 2]);
+    expect([e.message, e.exitCode]).toEqual([`${file} already exists`, 2]);
     expect(readFileSync(file, "utf8")).toBe("mine");
     await fetchMap(site(), "ABC", { out: dir, force: true });
     expect(new Uint8Array(readFileSync(file))).toEqual(UMS);
@@ -200,7 +200,7 @@ describe("scmjs map fetch: the download", () => {
     const html = await refusal(fetchMap(site(), "HTML", { out: dir }));
     expect(html.message).toMatch(/^What scmscx\.com sent for HTML is not a map \(\d+ B, no archive header\)$/);
     const mpq = await refusal(fetchMap(site(), "MPQ", { out: dir }));
-    expect(mpq.message).toMatch(/^What scmscx\.com sent for MPQ is not a map this can read: /);
+    expect(mpq.message).toMatch(/^What scmscx\.com sent for MPQ is not a map scmjs can read: /);
     expect(existsSync(join(dir, "Ridge Test.scx"))).toBe(false);
   });
 

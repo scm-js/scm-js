@@ -142,7 +142,7 @@ describe("scmjs mcp: the account tools", () => {
     expect(got.isError).toBeFalsy();
     expect(text(got)).toMatch(/^Ridge, revision 2 · from your account · written to .*ridge\.scx · /);
     expect(readFileSync(join(root, "ridge.scx"))).toEqual(Buffer.from(MAP));
-    expect(text(await call("library_get", { what: "Ridge" }))).toMatch(/ridge\.scx is there already\nforce overwrites it/);
+    expect(text(await call("library_get", { what: "Ridge" }))).toMatch(/ridge\.scx already exists\nforce overwrites it/);
     expect((await call("library_get", { what: "Ridge", force: true })).isError).toBeFalsy();
 
     // A link to the account's own replay: fetched through the account, the public link route never opened.

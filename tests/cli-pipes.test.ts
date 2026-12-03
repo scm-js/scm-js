@@ -46,7 +46,7 @@ describe("scmjs: `-` for standard input and output", () => {
   });
 
   it("refuses an empty pipe with a hint", async () => {
-    await expect(readInput(STDIO, Readable.from([]))).rejects.toMatchObject({ exitCode: 2, message: "Nothing came on standard input" } satisfies Partial<CliError>);
+    await expect(readInput(STDIO, Readable.from([]))).rejects.toMatchObject({ exitCode: 2, message: "Standard input was empty" } satisfies Partial<CliError>);
   });
 
   it("writes to standard output for `-`, or when the map came from it and there is no --out", async () => {

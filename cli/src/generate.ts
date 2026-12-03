@@ -129,7 +129,7 @@ export const RECIPES: Partial<Record<TilesetId, Recipe>> = {
 /** The recipe of a tileset, or an error naming why it has none. */
 export function recipeOf(tileset: TilesetId): Recipe {
   const recipe = RECIPES[tileset];
-  if (!recipe) throw new Error(t("{name} has no ground a building can stand on, so it has no melee maps", { name: translate(TILESETS.find((ts) => ts.id === tileset)?.name ?? tileset) }));
+  if (!recipe) throw new Error(t("{name} has no ground a building can stand on, so no melee map can be made with it", { name: translate(TILESETS.find((ts) => ts.id === tileset)?.name ?? tileset) }));
   return recipe;
 }
 
@@ -1085,11 +1085,11 @@ export function generateMap(o: GenerateOptions, g: Graphics, name: string, descr
     }
     const measure = measureMap(built, plan, g.tileset);
     const error = measure.issues.find((i) => i.level === "error");
-    if (!measure.connected) { rejected.push(t("a start location has no ground to another")); continue; }
+    if (!measure.connected) { rejected.push(t("a start location has no ground path to another")); continue; }
     if (error) { rejected.push(t("Check Map: {text}", { text: error.text })); continue; }
     if (!best || measure.spread < best.measure.spread) best = { options: o, plan, built, measure, attempt, innerSeed: seed, tried, rejected: [...rejected] };
     if (measure.spread <= BALANCE_TOLERANCE) break;
   }
-  if (!best) throw new LayoutError(t("no layout of {n} passed its checks ({reasons})", { n: attempts, reasons: [...new Set(rejected)].slice(0, 3).join("; ") }));
+  if (!best) throw new LayoutError(t("none of {n} layouts passed the checks ({reasons})", { n: attempts, reasons: [...new Set(rejected)].slice(0, 3).join("; ") }));
   return { ...best, tried };
 }

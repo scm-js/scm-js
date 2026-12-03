@@ -394,7 +394,7 @@ describe("scmjs mod: what is not a mod", () => {
     const map = join(TEST_MAPS_DIR, "ums.scx");
     await expect(checkModAndMap(mpq, map)).resolves.toBeUndefined();
     const e = await thrown(() => checkModAndMap(map, mpq));
-    expect(e.message).toMatch(/swapped\.mpq is a mod, not a map: the mod comes first/);
+    expect(e.message).toMatch(/swapped\.mpq is a mod, not a map\. Name the mod first, then the map/);
     expect(e.hint).toBe("scmjs mod test <mod> <map>");
     expect(e.exitCode).toBe(2);
     expect((await thrown(() => checkModAndMap(mpq, root))).message).toMatch(/is a folder, not a map/);
@@ -565,7 +565,7 @@ describe("scmjs mod unpack / pack", () => {
     const empty = tmp("empty"); mkdirSync(empty);
     await unpackMod(await openMod(mpq, null), empty);
     const file2 = join(root, "a-file"); writeFileSync(file2, "x");
-    for (const [target, why] of [[file2, /is a file, not a folder/], [join(file2, "under"), /a file is in its path/]] as const) {
+    for (const [target, why] of [[file2, /is a file, not a folder/], [join(file2, "under"), /a file is in the way/]] as const) {
       const e = await unpackMod(await openMod(mpq, null), target, { force: true }).catch((x) => x);
       expect(e, target).toBeInstanceOf(CliError);
       expect(e.message).toMatch(why);
@@ -573,7 +573,7 @@ describe("scmjs mod unpack / pack", () => {
       await expect(newMod(target)).rejects.toThrow(why);
     }
     const other = tmp("other"); mkdirSync(other); writeFileSync(join(other, "keep.txt"), "x");
-    await expect(unpackMod(await openMod(mpq, null), other, { force: true })).rejects.toThrow(/is there and is not a mod folder/);
+    await expect(unpackMod(await openMod(mpq, null), other, { force: true })).rejects.toThrow(/already exists and is not a mod folder/);
     expect(existsSync(join(other, "keep.txt"))).toBe(true);
   });
 });
@@ -692,7 +692,7 @@ describe("scmjs mod play", () => {
 
   it("refuses --start and --race without --bot, before anything is read", async () => {
     const { buildProgram } = await import("../cli/src/main");
-    for (const [flag, said] of [[["--start"], /--start is for a game with a bot/], [["--race", "terran"], /--race is the bot's/]] as const) {
+    for (const [flag, said] of [[["--start"], /--start is for a game with a bot/], [["--race", "terran"], /--race sets the bot's race/]] as const) {
       const e = await buildProgram().exitOverride().parseAsync(["node", "scmjs", "mod", "play", join(root, "no-such-mod"), ...flag]).catch((x) => x);
       expect(e, flag.join(" ")).toBeInstanceOf(CliError);
       expect(e.message).toMatch(said);

@@ -65,10 +65,10 @@ export function replayFiles(paths: readonly string[], deep = false): string[] {
 /** Why a file was left out when it could not be read as a replay at all, in a few words after its name. */
 export function unreadable(path: string, e: CliError): string {
   if (path !== STDIO && !existsSync(path)) return t("no such file");
-  // ("x.rep is not a replay this can read: …": the name is said once, before.)
+  // ("x.rep is not a replay scmjs can read: …": the name is said once, before.)
   const name = basename(path);
   const why = e.message.startsWith(name) ? e.message.slice(name.length).replace(/^[^:]*:\s*/, "") : e.message;
-  return t("not a replay this can read: {why}", { why });
+  return t("not a replay scmjs can read: {why}", { why });
 }
 
 /**
@@ -351,7 +351,7 @@ export async function heatmapMap(
   const what = (o.what ?? "deaths") as HeatWhat;
   if (!(HEAT_WHAT as readonly string[]).includes(what)) throw new CliError(t("--what takes {list}, not \"{value}\"", { list: HEAT_WHAT.join(", "), value: String(o.what) }), null, 2);
   const png = o.out !== undefined;
-  if (png && o.width !== undefined) throw new CliError(t("--width is the terminal picture's; a PNG's size is --scale pixels a tile"), null, 2);
+  if (png && o.width !== undefined) throw new CliError(t("--width is for the terminal picture; a PNG's size is set by --scale, in pixels per tile"), null, 2);
   if (o.width !== undefined && o.scale !== undefined) throw new CliError(t("--width or --scale, not both"), null, 2);
   const scale = positive(o.scale, "scale", png ? (n) => (PNG_SCALES as readonly number[]).includes(n) : (n) => n > 0 && n <= 32, png ? PNG_SCALES.join(", ") : t("a number of pixels a tile, above 0 and up to 32"));
   const width = positive(o.width, "width", (n) => Number.isInteger(n) && n >= 8, t("a number of columns, 8 or more"));
@@ -444,13 +444,13 @@ export async function heatmapMap(
       }
     };
     await Promise.all(Array.from({ length: at }, worker));
-    if (older) throw new CliError(t("The game engine at {dir} is from before map heatmap.", { dir: engine.dir }), t("A play page deployed since has one; the next run fetches it (or name a newer one with --engine)."));
+    if (older) throw new CliError(t("The game engine at {dir} is too old for map heatmap.", { dir: engine.dir }), t("A play page deployed since has one; the next run fetches it (or name a newer one with --engine)."));
   }
   const t2 = performance.now();
   for (const [k, reason] of errors) skipped.push({ file: taken[k].file, reason: t("the game could not play it: {reason}", { reason }) });
   if (errors.size) raiseExitCode(1);
   const played = taken.map((r, k) => ({ r, ev: events[k], k })).filter((x): x is { r: (typeof taken)[number]; ev: GameEvents; k: number } => x.ev !== null);
-  if (!played.length) throw new CliError(t("The game played none of the {n, plural, one {# replay} other {# replays}}.", { n: taken.length }), t("Your own copy of StarCraft and replays the game itself plays are what it needs."));
+  if (!played.length) throw new CliError(t("The game played none of the {n, plural, one {# replay} other {# replays}}.", { n: taken.length }), t("It needs your own copy of StarCraft and replays that the game itself plays."));
 
   // What is counted, where.
   const chosen = heatPoints(played.map((p) => p.ev), { what, player, until, bounds: scn });
@@ -519,7 +519,7 @@ export async function heatmapMap(
     lines = paint(both);
     report.picture = { form: blocks ? "blocks" : "ascii", width: both.picture.width, height: both.picture.height, scale: Number(heat.scale.toFixed(3)), columns: both.picture.width, rows: lines.length };
   } else {
-    if (o.sideBySide) note = pc.dim(`  ${t("(the terminal is too narrow for the map beside the heat: the heat alone)")}`);
+    if (o.sideBySide) note = pc.dim(`  ${t("(the terminal is too narrow for the map beside the heat, so only the heat is drawn)")}`);
     const cols = terminalWidth(scn.width, scn.height, term.columns, { width, scale });
     const heat = heatPicture(scn, graphics, field, { width: cols });
     lines = paint(heat);

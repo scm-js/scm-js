@@ -20,7 +20,7 @@ export function addAccountCommands(program: Command): void {
   const signOut = async () => {
     const r = await logout();
     if (!r.was) { print(`${mark.info} ${t("Not signed in")}`); return; }
-    print(`${mark.ok} ${r.was.name ? t("Signed out of {server} ({name})", { server: serverLabel(r.was.server), name: r.was.name }) : t("Signed out of {server}", { server: serverLabel(r.was.server) })}`, r.told ? null : pc.dim(`  ${t("The server could not be reached to end the session there; {file} is deleted.", { file: r.file })}`));
+    print(`${mark.ok} ${r.was.name ? t("Signed out of {server} ({name})", { server: serverLabel(r.was.server), name: r.was.name }) : t("Signed out of {server}", { server: serverLabel(r.was.server) })}`, r.told ? null : pc.dim(`  ${t("The server could not be reached to end the session there, but {file} was deleted.", { file: r.file })}`));
   };
   const providerOption = () => new Option("--provider <name>", t("the sign-in to use")).choices(PROVIDERS).default("discord");
   const byCode = (c: Command) => c.addOption(providerOption())

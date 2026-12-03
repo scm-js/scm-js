@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { count, countError, countPlacedUnits, countView, countingWanted, countPluginUse, countReplays, countDataSetChange, errorKind, extOf, flushCounts, gameDataOf, messageKind, modOf, noteModuleSource, OFF_KEY, pluginCountName, resetCountsForTests, setCounting, stackProps, waitingCounts } from "../src/services/usage";
+import { count, countDesktopOpen, countingHere, countingOpensOnly, DESKTOP_URL, openFlags, VISITS_KEY, countError, countPlacedUnits, countView, countingWanted, countPluginUse, countReplays, countDataSetChange, errorKind, extOf, flushCounts, gameDataOf, messageKind, modOf, noteModuleSource, OFF_KEY, pluginCountName, resetCountsForTests, setCounting, stackProps, waitingCounts } from "../src/services/usage";
+import { APP_VERSION } from "../src/version";
 import { logEntries, logError, logRenderError, logWindowError, resetLogForTests } from "../src/app/log";
 import { createStore } from "jotai";
 import { activatePlugin, runCommand } from "../src/plugins/host";
@@ -425,3 +426,76 @@ describe("error counts", () => {
     expect(lines.find((l) => l.props && !("frame0" in l.props))).toEqual({ name: "error", props: { area: "app" }, n: 2 });
   });
 });
+
+describe("the desktop app's open", () => {
+  let beacons: { url: string; body: Record<string, unknown> }[];
+  let stored: Map<string, string>;
+  const storage = () => ({ getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => stored.set(k, v), removeItem: (k: string) => stored.delete(k) });
+  beforeEach(() => {
+    beacons = [];
+    stored = new Map();
+    vi.stubGlobal("navigator", { language: "ko-KR", webdriver: false, sendBeacon: (url: string, body: string) => { beacons.push({ url, body: JSON.parse(body) }); return true; } });
+    vi.stubGlobal("screen", { width: 1920 });
+    vi.stubGlobal("localStorage", storage());
+    resetCountsForTests(false, true);
+  });
+  afterEach(() => {
+    resetCountsForTests(false);
+    vi.unstubAllGlobals();
+  });
+
+  it("flags the first open ever, then the first of a new day, week and month", () => {
+    const s = storage();
+    // Wednesday 2026-12-02.
+    expect(openFlags(s, Date.UTC(2026, 11, 2, 9))).toEqual({ flags: 15, firstWeek: "2026-11-30" });
+    expect(openFlags(s, Date.UTC(2026, 11, 2, 20))).toEqual({ flags: 0, firstWeek: "2026-11-30" });
+    expect(openFlags(s, Date.UTC(2026, 11, 3, 8))).toEqual({ flags: 1, firstWeek: "2026-11-30" });
+    // Monday 2026-12-07: a new week, the same month.
+    expect(openFlags(s, Date.UTC(2026, 11, 7, 8))).toEqual({ flags: 3, firstWeek: "2026-11-30" });
+    expect(openFlags(s, Date.UTC(2027, 0, 1, 8))).toEqual({ flags: 7, firstWeek: "2026-11-30" });
+    expect(JSON.parse(stored.get(VISITS_KEY)!)).toEqual({ day: "2027-01-01", week: "2026-12-28", month: "2027-01", first: "2026-11-30" });
+  });
+
+  it("says nothing about weeks where nothing can be kept", () => {
+    expect(openFlags({ getItem: () => { throw new Error("no"); }, setItem: () => {} }, Date.UTC(2026, 11, 2))).toEqual({});
+  });
+
+  it("sends one page view of the desktop address a session, with its version and flags", () => {
+    countDesktopOpen(Date.UTC(2026, 11, 2, 9));
+    countDesktopOpen(Date.UTC(2026, 11, 2, 10));
+    expect(beacons).toHaveLength(1);
+    expect(beacons[0]!.url).toBe("https://scmjs.dev/_e");
+    const { page, ...rest } = beacons[0]!.body;
+    expect(page).toMatch(/^[0-9a-f]{16}$/);
+    expect(rest).toEqual({ kind: "view", url: DESKTOP_URL, flags: 15, firstWeek: "2026-11-30", version: APP_VERSION, language: "ko-KR", screen: 1920 });
+  });
+
+  it("sends nothing with counting off, under automation, or outside the packaged app", () => {
+    setCounting(false);
+    countDesktopOpen();
+    expect(beacons).toEqual([]);
+    expect(stored.get(OFF_KEY)).toBe("off");
+    expect(stored.has(VISITS_KEY)).toBe(false);
+
+    resetCountsForTests(false, true);
+    vi.stubGlobal("navigator", { webdriver: true, sendBeacon: () => { beacons.push({ url: "", body: {} }); return true; } });
+    countDesktopOpen();
+    expect(beacons).toEqual([]);
+
+    resetCountsForTests(true, false);
+    countDesktopOpen();
+    resetCountsForTests(false, false);
+    countDesktopOpen();
+    expect(beacons).toEqual([]);
+  });
+
+  it("shows the switch in the app, for its opens only", () => {
+    expect(countingHere()).toBe(true);
+    expect(countingOpensOnly()).toBe(true);
+    resetCountsForTests(true, false);
+    expect(countingOpensOnly()).toBe(false);
+    resetCountsForTests(false, false);
+    expect(countingHere()).toBe(false);
+  });
+});
+

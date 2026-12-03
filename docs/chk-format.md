@@ -2549,6 +2549,8 @@ Jungle World, Desert, Ice and Twilight, which share one numbering:
 
 ## In the source
 
+For developers. Where the editor's code for each part of this reference is.
+
 | What | Where |
 | --- | --- |
 | Reading and writing the run of sections, repeats and odd lengths | `src/formats/chk/reader.ts` |

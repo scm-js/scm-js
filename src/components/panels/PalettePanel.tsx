@@ -68,9 +68,10 @@ import { SpriteFlag } from "../../formats/chk/sections/objects";
 import type { SpriteKind } from "../../editor/sprites";
 import { spriteName } from "../../data/sprites";
 import { useUnitAssets } from "../../hooks/useUnitAssets";
+import { useTileset } from "../../hooks/useTileset";
 import type { UnitAssets } from "../../formats/units/load";
 import { Button, Check, Tabs, Tip } from "../ui";
-import TerrainPalette, { BrushSelect } from "./TerrainPalette";
+import TerrainPalette, { BrushSelect, NoTileset } from "./TerrainPalette";
 import { DoodadThumb } from "./DoodadThumb";
 import type { DoodadCategory, DoodadDef } from "../../formats/tileset/doodads";
 import { useDoodadTools } from "../../hooks/useDoodadTools";
@@ -139,6 +140,7 @@ function DoodadPalette() {
   const thumb = DOODAD_THUMB_SIZES[thumbSize] ?? DOODAD_THUMB_SIZES.small;
   const scenario = useAtomValue(scenarioAtom);
   const { loaded, catalogue } = useDoodadTools();
+  const { error: tilesetError } = useTileset();
   const { loaded: assets } = useUnitAssets();
   const [query, setQuery] = useAtom(doodadSearchAtom);
   const colors = scenario?.playerColors;
@@ -227,11 +229,7 @@ function DoodadPalette() {
         {option("pin", t("Pin terrain doodads"), t("Pin the tiles of a doodad that goes down as terrain, which a stretched one always does, so the Isometric, Rect and Heal brushes, the fills and Replace Terrain leave it as laid. The Terrain layer's Pin tab shows the pins and takes them off."))}
       </div>
       <div className="palette-scroll" ref={scrollRef}>
-        {!loaded && (
-          <div className="hint" style={{ padding: 8 }}>
-            {t("Doodads come from the tileset graphics. Help ▸ Game Data… installs them from a StarCraft installation.")}
-          </div>
-        )}
+        {!loaded && <NoTileset loading={!tilesetError} what={t("doodads come from them.")} />}
         {loaded && !catalogue.hasPlacementData && (
           <div className="hint" style={{ padding: "8px 8px 0" }}>
             {t("No")}{" "}<code>{loaded.name}.dddata.bin</code> {" "}{t("— install the game data again (Help ▸ Game Data…) to get StarEdit's placement rules; until then nothing is refused for its ground.")}

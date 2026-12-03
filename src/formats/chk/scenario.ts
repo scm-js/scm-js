@@ -165,13 +165,16 @@ export function strSectionName(scn: Scenario): "STRx" | "STR " {
  */
 export type MapVersion = "original" | "hybrid" | "broodwar" | "remastered" | "remasteredHybrid";
 
-/** VER values StarEdit writes for each revision. `label` is English, shown through `translate`. */
-export const MAP_VERSIONS: Record<MapVersion, { ver: number; type: string; label: string; extension: string }> = {
-  original: { ver: 59, type: "RAWS", label: msg("StarCraft 1.00"), extension: "scm" },
-  hybrid: { ver: 63, type: "RAWS", label: msg("Hybrid 1.04"), extension: "scm" },
-  broodwar: { ver: 205, type: "RAWB", label: msg("Brood War 1.04"), extension: "scx" },
-  remastered: { ver: 206, type: "RAWB", label: msg("Remastered 1.21+"), extension: "scx" },
-  remasteredHybrid: { ver: 64, type: "RAWS", label: msg("Remastered 1.21+ without Brood War"), extension: "scm" },
+/**
+ * VER values StarEdit writes for each revision. `label` and `playsIn` (which versions of the
+ * game open a map of the revision) are English, shown through `translate`.
+ */
+export const MAP_VERSIONS: Record<MapVersion, { ver: number; type: string; label: string; extension: string; playsIn: string }> = {
+  original: { ver: 59, type: "RAWS", label: msg("StarCraft 1.00"), extension: "scm", playsIn: msg("Plays in every version of StarCraft.") },
+  hybrid: { ver: 63, type: "RAWS", label: msg("Hybrid 1.04"), extension: "scm", playsIn: msg("Plays in every version of StarCraft.") },
+  broodwar: { ver: 205, type: "RAWB", label: msg("Brood War 1.04"), extension: "scx", playsIn: msg("Plays in Brood War and StarCraft: Remastered.") },
+  remastered: { ver: 206, type: "RAWB", label: msg("Remastered 1.21+"), extension: "scx", playsIn: msg("Plays in StarCraft: Remastered only.") },
+  remasteredHybrid: { ver: 64, type: "RAWS", label: msg("Remastered 1.21+ without Brood War"), extension: "scm", playsIn: msg("Plays in StarCraft: Remastered only.") },
 };
 
 export function mapVersionOf(fileVersion: number): MapVersion {

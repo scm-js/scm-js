@@ -243,10 +243,10 @@ Each release has `scmjs` as a single program with Node inside it:
 
 | System | Download |
 | --- | --- |
-| Windows (x64) | [scmjs-cli-windows-x64.zip](https://github.com/scm-js/scm-js/releases/latest/download/scmjs-cli-windows-x64.zip) |
-| macOS (Apple silicon) | [scmjs-cli-macos-arm64.tar.gz](https://github.com/scm-js/scm-js/releases/latest/download/scmjs-cli-macos-arm64.tar.gz) |
-| macOS (Intel) | [scmjs-cli-macos-x64.tar.gz](https://github.com/scm-js/scm-js/releases/latest/download/scmjs-cli-macos-x64.tar.gz) |
-| Linux (x64) | [scmjs-cli-linux-x64.tar.gz](https://github.com/scm-js/scm-js/releases/latest/download/scmjs-cli-linux-x64.tar.gz) |
+| Windows (x64) | [scmjs-cli-windows-x64.zip](https://scmjs.dev/download/scmjs-cli-windows-x64.zip) |
+| macOS (Apple silicon) | [scmjs-cli-macos-arm64.tar.gz](https://scmjs.dev/download/scmjs-cli-macos-arm64.tar.gz) |
+| macOS (Intel) | [scmjs-cli-macos-x64.tar.gz](https://scmjs.dev/download/scmjs-cli-macos-x64.tar.gz) |
+| Linux (x64) | [scmjs-cli-linux-x64.tar.gz](https://scmjs.dev/download/scmjs-cli-linux-x64.tar.gz) |
 
 Each archive holds `scmjs` (`scmjs.exe` on Windows) and the licences of what is inside it.
 Put the program in a folder on your PATH so that `scmjs` works from any folder.
@@ -259,7 +259,7 @@ On macOS and Linux, download and unpack it in one step, using the file name for 
 system from the table:
 
 ```sh
-curl -L https://github.com/scm-js/scm-js/releases/latest/download/scmjs-cli-linux-x64.tar.gz | tar -xz scmjs
+curl -L https://scmjs.dev/download/scmjs-cli-linux-x64.tar.gz | tar -xz scmjs
 sudo mv scmjs /usr/local/bin/
 ```
 
@@ -512,7 +512,10 @@ ums.scx         Test Scenario             64 × 64  Badlands      Brood War 1.04
 `scmjs map check` runs Check Map, as the editor does, and lists the errors and then the
 warnings, each with the part of the map it is in. `--all` adds the notes. The command
 exits with 1 when a map has errors, so it can stop a build; `--strict` fails a map on
-warnings too.
+warnings too. An error is something the game refuses or the file loses, such as a missing
+section or a unit outside the map. A warning is a map the game accepts but that will not
+play as meant, such as a melee map whose players have no start location, so a build that
+should stop on those needs `--strict`.
 
 ![map check over several maps: one with no problems, others with warnings](images/cli-map-check.webp)
 
@@ -872,8 +875,8 @@ $ scmjs map new maps/ridge.scx --size 96x64 --tileset jungle --players 2
 | `--revision remastered` | The file's revision, any of the five `map set` takes: original, hybrid, broodwar (the default), remastered, remasteredHybrid, in any case |
 | `--force` | Writes over a file that is already there; without it the command refuses |
 
-Without `--players` the map has no start locations, so Check Map finds an error for each
-open slot; the command says so under its line.
+Without `--players` the map has no start locations, which Check Map warns about; the
+command says so under its line.
 
 A name ending in `.chk` writes the bare scenario, and a name with no extension gets the
 revision's (`.scx`, or `.scm` for the original and hybrid ones). A name with another

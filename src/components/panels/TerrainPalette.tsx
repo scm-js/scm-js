@@ -49,7 +49,7 @@ const BRUSH_SIZES = [1, 2, 3, 4, 5, 6, 7];
  * Help ▸ Game Data… (files, a folder, the desktop app's search, or an address), so the message
  * offers that dialog rather than naming an extraction script.
  */
-function NoTileset({ what, loading }: { what: string; loading: boolean }) {
+export function NoTileset({ what, loading }: { what: string; loading: boolean }) {
   const open = useSetAtom(openDialogAtom);
   if (loading) return <div className="hint" style={{ padding: 12 }}>{t("Loading tileset…")}</div>;
   return (
@@ -142,9 +142,7 @@ function IsomTab() {
         <BorrowedTerrains loaded={loaded} />
         {status.kind === "loading" && <div className="hint" style={{ padding: "8px 10px" }}>{t("Loading tileset…")}</div>}
         {status.kind === "no-tileset" && (
-          <div className="hint" style={{ padding: "8px 10px" }}>
-            {t("The isometric brush needs the tileset graphics — Help ▸ Game Data…")}
-          </div>
+          <NoTileset loading={false} what={t("the Isometric brush needs them to know which tiles make up each terrain.")} />
         )}
         {status.kind === "missing" && (
           <div className="hint" style={{ padding: "8px 10px", display: "grid", gap: 8 }}>

@@ -24,6 +24,14 @@
  * it is the site's script that reads it — so the visit count stops for this browser on the
  * whole of scmjs.dev, not just the feature counts. The site's privacy page has a button that
  * writes the same entry, so at startup the preference follows it (`useUsageCounts`).
+ *
+ * **The desktop app** counts no features. It sends one thing, as it opens (`countDesktopOpen`):
+ * a page view of `https://scmjs.dev/desktop/` with the app's version and the same flags the
+ * site's script sends (first view this UTC day, week, month, ever, kept in `VISITS_KEY`), so
+ * `/admin` can count installs that opened and the people using them per day, week and month,
+ * still with no identifier. Only the packaged app (served from `app://scmjs`), only once a
+ * session, and only while the same preference is on — the Privacy section shows in the app
+ * for that one switch.
  */
 import { copyKind } from "../gamedata/copies";
 import type { AssetSource } from "../gamedata/source";
@@ -32,6 +40,7 @@ import { UNIT_TYPES } from "../formats/dat/dat";
 import type { UnitChange } from "../editor/units";
 import { APP_VERSION } from "../version";
 import { isChunkLoadError } from "../app/chunks";
+import { desktopBridge } from "../app/desktop";
 import type { MpqErrorKind } from "mopaq";
 
 export type CountProps = Record<string, string | number | boolean>;
@@ -50,6 +59,9 @@ const FLUSH_MS = 120_000;
 const MAX_WAITING = 200;
 
 let hosted = typeof location !== "undefined" && location.hostname === "scmjs.dev";
+/** The packaged desktop app: the Electron bridge, and the bundle served from its own scheme (not a development server). */
+let desktop = typeof location !== "undefined" && location.protocol === "app:" && desktopBridge() !== null;
+let openSent = false;
 let on = true;
 const waiting = new Map<string, { name: string; props: CountProps | undefined; n: number }>();
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -94,9 +106,9 @@ export function flushCounts(): void {
 export function setCounting(next: boolean): void {
   on = next;
   if (!on) { waiting.clear(); if (timer) { clearTimeout(timer); timer = null; } }
-  if (!hosted) return;
+  if (!hosted && !desktop) return;
   const w = hitsWindow();
-  if (w) w.scmjsVersion = APP_VERSION;
+  if (w && hosted) w.scmjsVersion = APP_VERSION;
   try {
     if (on) localStorage.removeItem(OFF_KEY); else localStorage.setItem(OFF_KEY, "off");
   } catch {
@@ -112,9 +124,76 @@ export function countingWanted(): boolean {
   try { return localStorage.getItem(OFF_KEY) !== "off"; } catch { return true; }
 }
 
-/** Whether this build counts at all (the hosted editor) — the switch is only shown where it does something. */
+/** Whether this build counts at all (the hosted editor, or the packaged desktop app's opens) — the switch is only shown where it does something. */
 export function countingHere(): boolean {
-  return hosted;
+  return hosted || desktop;
+}
+
+/** Whether what is counted here is the desktop app's opens (the Privacy switch words itself for that). */
+export function countingOpensOnly(): boolean {
+  return desktop && !hosted;
+}
+
+/** The desktop app's own record of the last day, week and month it reported, and the week it first opened. */
+export const VISITS_KEY = "scmjs.visits";
+/** Where the desktop app's one hit goes: the front-door worker, which passes it to the scmjs.dev server. */
+const HITS_URL = "https://scmjs.dev/_e";
+/** The address the desktop app's open is counted under. */
+export const DESKTOP_URL = "https://scmjs.dev/desktop/";
+
+/**
+ * Which of the last UTC day, week (its Monday) and month this open is the first of, and
+ * whether it is the first ever: 1, 2, 4 and 8, as the site's counting script says them.
+ * Writes the record back. `{}` when nothing can be kept, which says nothing about weeks.
+ */
+export function openFlags(storage: Pick<Storage, "getItem" | "setItem">, now: number): { flags?: number; firstWeek?: string } {
+  const d = new Date(now);
+  const day = d.toISOString().slice(0, 10), month = day.slice(0, 7);
+  const week = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7))).toISOString().slice(0, 10);
+  try {
+    let kept = JSON.parse(storage.getItem(VISITS_KEY) ?? "null") as { day?: string; week?: string; month?: string; first?: string } | null;
+    let f = 0;
+    if (!kept || typeof kept !== "object") { f = 8; kept = { first: week }; }
+    if (kept.day !== day) f |= 1;
+    if (kept.week !== week) f |= 2;
+    if (kept.month !== month) f |= 4;
+    const first = typeof kept.first === "string" && /^\d{4}-\d\d-\d\d$/.test(kept.first) ? kept.first : week;
+    storage.setItem(VISITS_KEY, JSON.stringify({ day, week, month, first }));
+    return { flags: f, firstWeek: first };
+  } catch {
+    return {};
+  }
+}
+
+/** The desktop app's one hit for this open, as the server takes a page view. */
+export function desktopOpenHit(flags: { flags?: number; firstWeek?: string }, page: string): Record<string, unknown> {
+  return {
+    kind: "view",
+    url: DESKTOP_URL,
+    page,
+    ...flags,
+    version: APP_VERSION,
+    language: typeof navigator !== "undefined" ? navigator.language : undefined,
+    screen: typeof screen !== "undefined" ? screen.width : undefined,
+  };
+}
+
+/**
+ * The desktop app says it opened: once a session, in the packaged app only, while counting is
+ * on. Nothing waits on it and nothing is said if it fails (offline, a firewall).
+ */
+export function countDesktopOpen(now = Date.now()): void {
+  if (!desktop || !on || openSent) return;
+  if (typeof navigator !== "undefined" && navigator.webdriver) return;
+  openSent = true;
+  let storage: Storage | null = null;
+  try { storage = localStorage; } catch { /* nothing kept: no flags */ }
+  const page = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+  const body = JSON.stringify(desktopOpenHit(storage ? openFlags(storage, now) : {}, page));
+  try {
+    if (typeof navigator !== "undefined" && navigator.sendBeacon?.(HITS_URL, body)) return;
+  } catch { /* try fetch */ }
+  void fetch(HITS_URL, { method: "POST", body, mode: "no-cors", keepalive: true, credentials: "omit" }).catch(() => {});
 }
 
 function listen() {
@@ -125,8 +204,10 @@ function listen() {
 }
 
 /** Tests: act as the hosted editor (or not), with nothing waiting. */
-export function resetCountsForTests(asHosted: boolean): void {
+export function resetCountsForTests(asHosted: boolean, asDesktop = false): void {
   hosted = asHosted;
+  desktop = asDesktop;
+  openSent = false;
   on = true;
   waiting.clear();
   moduleSources.clear();

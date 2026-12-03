@@ -231,7 +231,7 @@ function main(argv) {
 <p class="lede">${escapeHtml(guide.blurb)}</p>
 ${intro}
 <ul class="cards">
-${guide.pages.map((p) => `<li><a class="card" href="${base}${p.url}"><b>${escapeHtml(p.title)}</b><span>${escapeHtml(firstLine(p.body))}</span></a></li>`).join("\n")}
+${guide.pages.map((p) => `<li><a class="card" href="${base}${p.url}"><b>${escapeHtml(p.title)}</b><span>${escapeHtml(cardLine(p))}</span></a></li>`).join("\n")}
 </ul>`,
     });
     for (const p of guide.pages) {
@@ -379,25 +379,129 @@ export function summaryOf({ title, body, headings = [] }) {
   return out.length > 190 ? `${out.slice(0, 187).replace(/\s+\S*$/, "")}…` : out;
 }
 
-/** The first sentence of a page's body, for a card. */
-export function firstLine(body) {
-  const text = body
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/^#{1,6} .*$/gm, "")
-    .replace(/^[-*] .*$/gm, "")
-    .replace(/^\|.*$/gm, "")
+/**
+ * How much a card says, in characters: a sentence is enough at CARD_ENOUGH, one under
+ * CARD_SHORT is not, nothing runs past CARD_MOST, and CARD_WHOLE is the least that is
+ * kept as it is when what follows will not fit.
+ */
+const CARD_WHOLE = 12;
+const CARD_SHORT = 40;
+const CARD_ENOUGH = 60;
+const CARD_MOST = 190;
+
+/**
+ * A page's prose, block by block: paragraphs and list items, each with the markup taken
+ * out. `opening` is true until the page's first table or code block, since prose below
+ * one is usually about it. `mask` is the text with what was in backticks blanked, so a
+ * full stop or a colon inside code is not read as the sentence's.
+ */
+function proseBlocks(body) {
+  const blocks = [];
+  let opening = true;
+  let fence = false;
+  let lines = [];
+  const flush = () => {
+    const block = plainBlock(lines.join(" "));
+    if (block.text) blocks.push({ ...block, opening });
+    lines = [];
+  };
+  for (const line of body.replace(/<!--[\s\S]*?-->/g, "").split("\n")) {
+    if (/^\s*(```|~~~)/.test(line)) { flush(); fence = !fence; opening = false; continue; }
+    if (fence) continue;
+    if (/^\s*\|/.test(line)) { flush(); opening = false; continue; }
+    if (/^#{1,6} /.test(line) || line.trim() === "") { flush(); continue; }
+    const item = line.match(/^\s*(?:[-*+]|\d+\.)\s+(.*)$/);
+    if (item) { flush(); lines.push(item[1]); continue; }
+    lines.push(line.replace(/^\s*>\s?/, "").trim());
+  }
+  flush();
+  return blocks;
+}
+
+function plainBlock(markdown) {
+  const parts = markdown
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .trim();
-  const para = text.split(/\n\s*\n/)[0] ?? "";
-  const plain = para
-    .replace(/\s+/g, " ")
-    .replace(/`([^`]*)`/g, "$1")
-    .replace(/\*\*([^*]*)\*\*/g, "$1")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .trim();
-  const stop = plain.search(/\.\s|\.$/);
-  const sentence = stop === -1 ? plain : plain.slice(0, stop + 1);
-  return sentence.length > 190 ? `${sentence.slice(0, 187)}…` : sentence;
+    .split(/(`[^`]*`)/);
+  let text = "";
+  let mask = "";
+  for (const part of parts) {
+    const code = part.startsWith("`") && part.endsWith("`") && part.length > 1;
+    const plain = code
+      ? part.slice(1, -1).replace(/\s+/g, " ").trim()
+      : part.replace(/\*\*/g, "").replace(/\*(?=\S)|(?<=\S)\*/g, "").replace(/\s+/g, " ");
+    text += plain;
+    mask += code ? "x".repeat(plain.length) : plain;
+  }
+  const lead = text.length - text.trimStart().length;
+  const end = text.trimEnd().length;
+  return { text: text.slice(lead, end), mask: mask.slice(lead, end) };
+}
+
+/** A block's sentences. Its last one ends where the block does, whatever it ends on. */
+function sentencesOf({ text, mask }, block) {
+  const out = [];
+  let at = 0;
+  for (const m of mask.match(/.+?(?:[.!?…]["”’)]*(?=\s|$)|$)/g) ?? []) {
+    out.push({ text: text.slice(at, at + m.length).trim(), mask: mask.slice(at, at + m.length).trim(), block });
+    at += m.length;
+  }
+  return out.filter((s) => s.text);
+}
+
+/**
+ * Sentences from the top until the card says something: one when it is long enough, the
+ * next as well when it is "There are two kinds." A paragraph that is nearly enough is
+ * not filled out from the list under it. When the next sentence will not fit, the card
+ * ends where a colon or semicolon leaves it whole, or on the sentences it already has,
+ * and only a single sentence too long for the card is cut, at a comma or between words.
+ */
+function fitCard(sentences) {
+  let text = "";
+  let mask = "";
+  let block = -1;
+  let whole = "";
+  for (const s of sentences) {
+    if (text.length >= CARD_ENOUGH) break;
+    if (text.length >= CARD_SHORT && s.block !== block) break;
+    whole = text;
+    text += (text ? " " : "") + s.text;
+    mask += (mask ? " " : "") + s.mask;
+    block = s.block;
+  }
+  if (text.length > CARD_MOST) {
+    const clause = Math.max(mask.lastIndexOf(": ", CARD_MOST - 1), mask.lastIndexOf("; ", CARD_MOST - 1));
+    if (clause >= CARD_ENOUGH) text = `${text.slice(0, clause)}.`;
+    else if (whole.length >= CARD_WHOLE) text = whole;
+    else {
+      const comma = mask.lastIndexOf(", ", CARD_MOST - 2);
+      const cut = comma >= CARD_MOST * 0.6 ? text.slice(0, comma) : text.slice(0, CARD_MOST - 1).replace(/\s+\S*$/, "");
+      text = `${cut.replace(/[,;:—–-]+$/, "").trimEnd()}…`;
+    }
+  }
+  // A sentence that led into a list or a listing ends on a colon the card has nothing after.
+  return text.replace(/:$/, ".");
+}
+
+/**
+ * What a page's card on its section page says: the page's opening sentence or two. A
+ * page that opens on a table or a listing is described by its `###` headings, and one
+ * with neither by whatever prose it has.
+ */
+export function cardLine({ body, headings = [] }) {
+  const blocks = proseBlocks(body);
+  const opening = fitCard(blocks.filter((b) => b.opening).flatMap(sentencesOf));
+  if (opening.length >= CARD_SHORT) return opening;
+  if (headings.length > 1) {
+    let topics = "";
+    for (const h of headings) {
+      const next = topics ? `${topics}, ${h.text}` : h.text;
+      if (next.length + 1 > CARD_MOST) break;
+      topics = next;
+    }
+    if (topics) return `${topics}.`;
+  }
+  return opening || fitCard(blocks.flatMap(sentencesOf));
 }
 
 /**

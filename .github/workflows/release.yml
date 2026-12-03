@@ -38,7 +38,7 @@
 # *on the tag ref* puts it in exactly the state the tag push would have: `github.ref` is
 # `refs/tags/vX.Y.Z`, so its channel job picks `stable`. (With a PAT in a secret the tag
 # push would trigger it directly; this needs no secret.) That one dispatch is the whole
-# release: the assets, the container image and the deploy of editor.scmjs.dev, which is
+# release: the assets, the container image and the deploy of scmjs.dev/editor/, which is
 # the tag's own build — nothing here dispatches Build on main any more.
 name: Release
 
@@ -310,6 +310,6 @@ jobs:
               echo "- Tagged \`v${{ steps.v.outputs.version }}\` at \`${{ steps.tag.outputs.sha }}\`"
               echo "- Notes: ${notes:-none written; the generated list alone}"
               echo "- Nightlies from here are \`$(node scripts/next-version.mjs)-nightly.…\`"
-              echo "- Build dispatched on the tag; the release and editor.scmjs.dev follow when it finishes"
+              echo "- Build dispatched on the tag; the release and scmjs.dev/editor/ follow when it finishes"
             fi
           } >> "$GITHUB_STEP_SUMMARY"

@@ -13,7 +13,12 @@ stripped. Merging uses `combine` with the registry's mode, at the first occurren
 is the file's own extension and *the way it was opened* (`mapOriginAtom`), else StarEdit's layout;
 `SAVE_PRESETS.everything` / `.smallest` are two of the dialog's three *What to keep* radios (the third,
 Custom, shows the five strip ticks; the radio is read back from the ticks — none on, all on, else
-Custom — so a stored option set reopens on the right one). Nothing here mutates the scenario.
+Custom — so a stored option set reopens on the right one). Each tick (`LeaveOut` in `FileDialogs.tsx`)
+is a plain label, its cost written underneath, the amount on the right and the section names in a
+tooltip (the user asked for the names out of the label, 2026-12-02); a tick with nothing in this map
+shows unticked and greyed whatever the option holds, since Smallest turns all five on and a greyed
+*ticked* box read as "on but stuck". `SavePlan.tickWarnings` counts the leading warnings that repeat a
+tick's own text, and Custom hides those. Nothing here mutates the scenario.
 
 **Members kept as stored while unchanged.** StarEdit stores a WAV with ADPCM + Huffman
 sectors (first sector PKWARE); mopaq decodes them, and a save that re-stores the PCM grows the map for good (Wakka

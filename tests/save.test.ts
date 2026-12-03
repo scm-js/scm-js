@@ -62,7 +62,7 @@ describe("save options", () => {
     expect(stripped.file.sections.some((s) => s.name === "JUNK")).toBe(false);
     expect(stripped.file.trailing).toBeUndefined();
     expect(parseChk(buildChk(stripped)).trailing).toBeUndefined();
-    expect(stripped.warnings.join(" ")).toMatch(/format reference/);
+    expect(stripped.warnings.join(" ")).toMatch(/unrecognised section/);
   });
 
   it("merges repeated sections the way the game reads them", () => {

@@ -1249,7 +1249,10 @@
 .save-options { gap: 0; margin: 6px 0 0 22px; }
 .save-options .check { height: auto; min-height: 22px; align-items: flex-start; padding: 3px 0; }
 .save-options .check input { margin-top: 1px; }
-.save-options .check > span { white-space: normal; }
+.save-options .check > span { white-space: normal; display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.save-options .check .hint { margin-top: 1px; }
+.save-leave-head { display: flex; justify-content: space-between; gap: 12px; }
+.save-leave-head .dim { flex: none; font-size: var(--fs-sm); }
 
 .about-what {
   padding-left: 10px;

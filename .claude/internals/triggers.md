@@ -241,3 +241,30 @@ The Classic editor's unit pick (`TriggerDialogs.tsx` case `"unit"`) is `shownUni
 (`ChoiceSelect`'s `groups`), 228–232 filtered out of the groups (`CLASS_IDS`), the classes first unless creating;
 a value no group lists (an unnamed type of the set) is added by its name. Listing `UNIT_NAMES` (0–227) instead shows 332
 as "332 (raw)". For vanilla the order is the palette's, not id order.
+
+### How the trigger reference is worded, and where its evidence is recorded
+
+`docs/triggers.md` follows the same rule as the CHK reference (`chk-format.md`, *How the
+reference is worded*): each rule once, in the present tense, with the game it holds for,
+and no account of how it was learned — no "(found playing Remastered)", "(run in 1.16.1)",
+"has been read". The user asked for those to go (2026-12-04). The opening paragraph says
+once that the page is 1.16.1 checked by test maps; *In StarCraft: Remastered* lists the
+known differences and ends with one "Not checked in Remastered" sentence. The game *checks*
+a condition (not "asks" it), and a trigger *continues* after a Wait (not "goes on").
+
+The evidence the page no longer carries:
+
+- **Remastered's trigger code, read:** the loop over a trigger's conditions and actions,
+  flag 0x02, the end-of-pass results, Victory, Defeat and Draw, unknown condition and
+  action numbers (false / skipped), Create Unit's player and palette checks, the EUD scan
+  when a map loads. **Not read:** how the copies are dealt to players at load (that part
+  of the code is obfuscated) and the timing of the passes; most individual actions.
+- **Played in Remastered:** Create Unit makes nothing for Player 12 (R5b); Set Deaths for
+  Player 10 writes nothing in a map with no EUD trigger; Bring finds nothing in an
+  inverted location; a Map Revealer from Create Unit stays; Ogg Vorbis from Play WAV in a
+  `VER` 205 and a 206 map.
+- **1.16.1:** the crash on a number past the end was seen for a condition; for actions and
+  briefing actions it is read from the code. A briefing trigger playing only when its
+  first condition is Mission Briefing is read from the code, not run. The briefing
+  Transmission's layout is the one the code reads; no Blizzard map has one. The 168
+  creatable types were measured in the game.

@@ -301,7 +301,7 @@ const STOPS = "stops at the start with *Error loading scenario file.*";
 function gameReadText(name) {
   if (GAME_NEVER.includes(name)) return "Editors only. The game never reads it.";
   if (REMASTERED_SECTIONS[name]) return REMASTERED_SECTIONS[name].readBy;
-  if (name === "TYPE") return "No one. The game looks for it before every read but never reads what it holds.";
+  if (name === "TYPE") return "Nothing. The game looks for the section before every read but never reads its contents.";
   if (name === "VER ") return "The game, first, before every read of the map: the revision decides which sections it reads next.";
   const u = readsOf(name);
   if (u.list && u.melee.length === ALL) return "The game, every time it reads the map: for the map list, at the start of every game, and for the briefing.";
@@ -337,13 +337,13 @@ function gameSizeText(name, layout) {
   if (!rule) return null;
   if (rule.any) return "Any length.";
   if (rule.multiple && name === "MBRF") return `Whole ${layout.record}s only. With any other length the map plays without a briefing.`;
-  if (rule.multiple) return `Whole ${layout.record}s only. A length that is not a multiple of ${rule.multiple} refuses the map.`;
-  if (rule.atMost && name === "FORC") return `Up to ${rule.atMost} bytes. A shorter section is filled out with zeros; a longer one refuses the map.`;
-  if (rule.atMost) return `Up to ${rule.atMost} bytes, the most a 256 × 256 map needs. A longer section refuses the map; a shorter one is taken.`;
+  if (rule.multiple) return `Whole ${layout.record}s only. If the length is not a multiple of ${rule.multiple}, the game rejects the map.`;
+  if (rule.atMost && name === "FORC") return `Up to ${rule.atMost} bytes. A shorter section is padded with zeros. With a longer one the game rejects the map.`;
+  if (rule.atMost) return `Up to ${rule.atMost} bytes, the most a 256 × 256 map needs. A shorter section is accepted. With a longer one the game rejects the map.`;
   if (typeof rule.exactly === "object") {
-    return `Exactly ${rule.exactly[59]} bytes (64 locations) in a \`VER\` 59 file, and ${rule.exactly[205]} (255 locations) in \`VER\` 63 and 205, and Remastered's 64 and 206. Any other length refuses the map.`;
+    return `Exactly ${rule.exactly[59]} bytes (64 locations) in a \`VER\` 59 file, and ${rule.exactly[205]} (255 locations) in \`VER\` 63 and 205, and Remastered's 64 and 206. With any other length the game rejects the map.`;
   }
-  return `Exactly ${rule.exactly} bytes. Any other length refuses the map.`;
+  return `Exactly ${rule.exactly} bytes. With any other length the game rejects the map.`;
 }
 
 /** One cell of the index: whether a read needs the section, by revision. */
@@ -427,7 +427,7 @@ function readsTable() {
     const sections = by.every((s) => s === by[0]) ? by[0]
       : by[0] === by[1] ? `\`VER\` 59 and 63: ${by[0]}<br>\`VER\` 205: ${by[2]}`
       : GAME_VERSIONS.map((v, i) => `\`VER\` ${v}: ${by[i]}`).join("<br>");
-    const fails = r.failure ? `*${r.failure}*` : "Nothing: the game carries on with no briefing";
+    const fails = r.failure ? `*${r.failure}*` : "Nothing. The game continues without a briefing";
     lines.push(`| ${r.title} | ${r.when.charAt(0).toUpperCase()}${r.when.slice(1)} | ${sections} | ${fails} |`);
   }
   return lines.join("\n");
@@ -445,12 +445,12 @@ function sizesTable() {
     else groups.exactly.push(`${code(name)} ${rule.exactly}`);
   }
   return [
-    "| The game wants | Sections | A different length |",
+    "| The game requires | Sections | With any other length |",
     "| --- | --- | --- |",
-    `| Exactly this many bytes | ${groups.exactly.join(", ")} | Refuses the map |`,
-    `| Whole records of this size | ${groups.multiple.join(", ")} | Refuses the map |`,
-    `| At most this many bytes | ${groups.atMost.join(", ")} | Longer refuses the map; shorter is taken |`,
-    `| Any length | ${groups.any.join(", ")} | Taken |`,
+    `| Exactly this many bytes | ${groups.exactly.join(", ")} | The map is rejected |`,
+    `| A multiple of this record size | ${groups.multiple.join(", ")} | The map is rejected |`,
+    `| At most this many bytes | ${groups.atMost.join(", ")} | Longer: the map is rejected. Shorter: accepted |`,
+    `| Any length | ${groups.any.join(", ")} | — |`,
   ].join("\n");
 }
 

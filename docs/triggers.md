@@ -2,10 +2,9 @@
 
 Every trigger condition and action in StarCraft and Brood War: what it does in the game,
 the arguments it takes, how it is written as text, and where each argument is stored in
-the map file. The game's behaviour described here is StarCraft 1.16.1's, found by running
-test maps. Much of StarCraft: Remastered's trigger code has been read as well, and the
-parts a map maker would notice were checked by playing test maps. What it does differently
-is under [In StarCraft: Remastered](#in-starcraft-remastered).
+the map file. The behaviour described here is StarCraft 1.16.1's, checked by running test
+maps in the game. The known differences in StarCraft: Remastered are under [In StarCraft:
+Remastered](#in-starcraft-remastered).
 
 Each condition and action has a number, a line in the text form, and a table of where its
 arguments are stored. These come from the same tables the editor reads and writes maps
@@ -47,11 +46,11 @@ units have moved, fought and died, so a unit killed in a frame already counts in
 frame's pass.
 
 In a pass the game takes the players in the game in order, Player 1 to Player 8, and for
-each goes through that player's triggers top to bottom, in the order of the list. It asks
-a trigger's conditions in order and stops at the first false one, so the conditions after
-it are not even asked. If they all hold, it carries out the actions in order. What one
-trigger does is seen by every trigger after it in the same pass, with one exception for
-counts of units (see [Counting units](#counting-units)).
+each goes through that player's triggers top to bottom, in the order of the list. It
+checks a trigger's conditions in order and stops at the first false one, so the conditions
+after it are not evaluated. If they all hold, it carries out the actions in order. What
+one trigger does is seen by every trigger after it in the same pass, with one exception
+for counts of units (see [Counting units](#counting-units)).
 
 Two things bring the next pass forward to the very next frame, for every player: a
 [Wait](#wait) running out, and the [countdown timer](#countdown-timer) reaching 0.
@@ -110,13 +109,13 @@ player who has won keeps running them until the victory screen stops the game.
 ### Once, or every time
 
 A trigger runs once for each player it runs for and is then finished, unless it carries
-[Preserve Trigger](#preserve-trigger). Then, once its actions are done, the game asks its
-conditions again on the next pass. A preserved trigger whose conditions stay true keeps
-firing: one that adds a mineral adds one each pass. Preserve Trigger works wherever it
-stands in the list, even after a Wait: the game looks for it when the actions end.
+[Preserve Trigger](#preserve-trigger). Then, once its actions are done, the game checks
+its conditions again on the next pass. A preserved trigger whose conditions stay true
+keeps firing: one that adds a mineral adds one each pass. Preserve Trigger works anywhere
+in the list, even after a Wait: the game looks for it when the actions end.
 
-While a trigger is part way through its actions, held at a Wait, the game does not ask its
-conditions again. On each pass it carries on from the action it stopped at.
+While a trigger is part way through its actions, held at a Wait, the game does not check
+its conditions again. On each pass it continues from the action it stopped at.
 
 ### Waits
 
@@ -129,12 +128,12 @@ person, and [Center View](#center-view) in a single-player game, take the same s
 
 ![One wait slot per player](images/trig-wait.svg)
 
-A Wait's time is in milliseconds of the game's speed, close to real time, not game time.
-Each frame takes a fixed number of milliseconds at each speed, the Wait lasts its time in
-frames, rounded up and at least one, and the trigger goes on in the pass on the frame
-after:
+A Wait's time is in milliseconds at the game's speed, which is close to real time, not
+game time. A frame takes a fixed number of milliseconds at each speed. The Wait lasts its
+time converted to frames, rounded up and at least one, and the trigger continues in the
+pass on the frame after:
 
-| Speed | Milliseconds a frame | Wait(0) goes on after | Wait(1000) goes on after |
+| Speed | Milliseconds a frame | Wait(0) continues after | Wait(1000) continues after |
 | --- | --- | --- | --- |
 | Fastest | 42 | 2 frames | 25 frames |
 | Faster | 48 | 2 frames | 22 frames |
@@ -220,7 +219,7 @@ and a Draw is a draw only when everyone draws.
 ### Counting units
 
 [Command](#command) and [Bring](#bring), and the Most and Least conditions built on them,
-count units in ways that are easy to trip over:
+count units in ways that are easy to get wrong:
 
 ![What Bring counts in a location](images/trig-bring.svg)
 
@@ -249,8 +248,8 @@ pass. These take a new count straight away:
 - [Move Unit](#move-unit) and [Move Location](#move-location);
 - a [Bring](#bring) condition.
 
-Bring keeps a count of its own for one location, with the same blind spot. It counts again
-when another location is asked about, and after the same actions.
+Bring keeps a count of its own for one location, with the same limitation. It counts again
+when a condition names another location, and after the same actions.
 
 ### Deaths and kills
 
@@ -277,34 +276,28 @@ In text, a disabled line starts with `;`.
 ### Condition and action numbers the game does not have
 
 Conditions are numbered up to 23, actions up to 59 and briefing actions up to 9. StarCraft
-1.16.1 does not check the number: when a trigger reaches a condition or action past the
-end, the game crashes. This was seen for a condition; for actions and briefing actions it
-is read from the game's code. Remastered checks: an unknown condition counts as false, so
-the trigger does not run, and an unknown action is skipped. The editor keeps such a record
-as it is, and Check Map reports it.
+1.16.1 does not check the number: when a trigger reaches a condition or action whose
+number is past the end, the game crashes. Remastered checks it: an unknown condition
+counts as false, so the trigger does not run, and an unknown action is skipped. scmJS
+keeps such a record as it is, and Check Map reports it.
 
 ### In StarCraft: Remastered
 
-Remastered's own code for running triggers has been read: how it goes through a trigger's
-conditions and actions, the trigger flag 0x02, how it settles results at the end of a
-pass, Victory, Defeat and Draw, and the conditions and actions named below. Those work as
-in 1.16.1, with these differences:
+Remastered goes through a trigger's conditions and actions as 1.16.1 does, and settles
+Victory, Defeat and Draw the same way at the end of a pass. These are the known
+differences:
 
-- An unknown condition or action number does not crash it (see above).
-- A [Map Revealer](#create-unit) made by Create Unit stays. 1.16.1 creates it and removes
-  it straight away as unplaceable. (Found playing Remastered.)
-- [Play WAV](#play-wav) plays Ogg Vorbis sounds as well as WAV, in a Brood War map as in a
-  Remastered one. 1.16.1 plays only WAV. (Found playing Remastered.)
+- An unknown condition or action number does not crash the game (see above).
+- A [Map Revealer](#create-unit) made by Create Unit stays. 1.16.1 creates it and
+  immediately removes it as unplaceable.
+- [Play WAV](#play-wav) plays Ogg Vorbis sounds as well as WAV, in a Brood War map as well
+  as a Remastered one. 1.16.1 plays only WAV.
 - A map whose triggers use [EUD](#eud) values makes Remastered run its triggers in an EUD
   mode, where Deaths conditions and Set Deaths actions reach the game's memory.
 
-These were read in its code and also played, with the same result as in 1.16.1: Create
-Unit makes nothing for Player 12, Set Deaths for Player 10 writes nothing in a map without
-EUD triggers, and Bring finds nothing in a location stored inverted.
-
-Two parts were not read: how Remastered hands out the copies of the triggers when the map
-loads, which is in a scrambled part of its code, and the timing of the passes. For those,
-and for the actions not named here, the page describes 1.16.1.
+Not checked in Remastered: which owners get copies of a trigger when the map loads, the
+timing of the passes, and most individual conditions and actions. For those, this page
+describes 1.16.1.
 
 ## Conditions
 
@@ -387,10 +380,10 @@ finished units and the units aboard a transport in the location; with At most, i
 every unit there, finished or not, but nothing aboard. See [Counting
 units](#counting-units).
 
-A location stored inverted, its right edge left of its left edge or its bottom above its
-top, holds nothing for Bring: the condition finds no units in it, so At least 1 is never
-true. (Run in 1.16.1 and found playing Remastered.) Create Unit uses only a location's
-middle, which is the same point for an inverted location.
+A location stored inverted, with its right edge left of its left edge or its bottom above
+its top, holds nothing for Bring: the condition finds no units in it, so At least 1 is
+never true. This is the same in Remastered. Create Unit uses only a location's middle,
+which is the same point for an inverted location.
 
 <!-- generated: condition 3 -->
 **Condition 3** · `Bring(Player, Unit, Location, Comparison, Amount);`
@@ -918,8 +911,7 @@ writes it as All.
 Not every unit can be created:
 
 - **Only Players 1 to 8.** Create Unit makes nothing for Players 9 to 12 or None, and with
-  All Players it makes units only for Players 1 to 8. (Run in 1.16.1 and found playing
-  Remastered.)
+  All Players it makes units only for Players 1 to 8. Remastered does the same.
 - **Not a class.** Any unit, Men, Buildings and Factories make nothing; it needs a unit
   type.
 - **Only the types StarEdit's unit palette offers.** With the game's own unit data that is
@@ -927,10 +919,9 @@ Not every unit can be created:
   Goliath turrets, interceptors, scarabs, the nuclear missile, Scanner Sweep, Disruption
   Web, Dark Swarm, the doors and traps, start locations, the race markers, the minerals
   and gas a worker carries, the four heroes Arcturus Mengsk (Battlecruiser), Aldaris,
-  Raszagal and Gerard DuGalle, and the unused types. (Measured in 1.16.1; Remastered's
-  code makes the same check.)
-- **A Map Revealer** is created and at once removed as unplaceable in 1.16.1. Remastered
-  keeps it. (Found playing Remastered.)
+  Raszagal and Gerard DuGalle, and the unused types. Remastered makes the same check.
+- **A Map Revealer** is created and immediately removed as unplaceable in 1.16.1.
+  Remastered keeps it.
 
 The scmJS Trigger Editor's unit list for Create Unit shows only the types that can be
 created, once the game data is installed.
@@ -1331,8 +1322,8 @@ Minimap Ping("Enemy base");
 ### Modify Unit Energy
 
 Sets the energy of the number of units of the type in the location to the percentage of
-their maximum. Only units that use energy are changed, and the count passes over the
-others. Units inside a transport are not reached.
+their maximum. Only units that use energy are changed; the others do not use up the count.
+Units inside a transport are not reached.
 
 <!-- generated: action 50 -->
 **Action 50** · `Modify Unit Energy(Player, Unit, Percent, Count, Location);`
@@ -1520,8 +1511,8 @@ Order("Player 8", "Men", "Spawn", "Base", attack);
 
 Pauses the game. It works in single player only, and only for a person's trigger; in a
 multiplayer game it does nothing. The triggers keep running while the game is paused:
-waits count down and passes go on, but the game clock and the countdown stop. The game is
-unpaused when the trigger that paused it finishes.
+waits count down and passes continue, but the game clock and the countdown stop. The game
+is unpaused when the trigger that paused it finishes.
 
 <!-- generated: action 5 -->
 **Action 5** · `Pause Game();`
@@ -2034,7 +2025,7 @@ the portraits. The editor's Triggers ▸ Mission Briefing Editor… edits them.
 The game keeps the briefing triggers owned by the person playing, by All Players, or by
 the person's force, and plays a briefing trigger only when its first condition is Mission
 Briefing. A briefing written as text without that condition never plays; Check Map points
-it out. (Read in 1.16.1's code; not checked in a game.)
+it out.
 
 ### Wait (briefing)
 
@@ -2128,7 +2119,7 @@ Makes the portrait in a slot talk for the time.
 
 Text and a sound with the portrait in a slot talking, as a trigger's
 [Transmission](#transmission) does: the modifier and amount change the time, as they do
-there. No Blizzard map uses it; its layout matches what 1.16.1's code reads.
+there. No Blizzard map uses it. The layout below is the one 1.16.1 reads.
 
 <!-- generated: briefing 8 -->
 **Briefing action 8** · `Transmission(Text, Slot, Modifier, Amount, Duration, WAV);`
@@ -2446,7 +2437,7 @@ The trigger's flags:
 | --- | --- |
 | 0x04 | Preserved: the same as a [Preserve Trigger](#preserve-trigger) action |
 | 0x08 | Disabled, or finished: the trigger never runs. Editors set it to disable a trigger, and the game sets it on a trigger that has run and is not preserved |
-| 0x02 | Each time the trigger's actions run, the player counts as having won without winning: every other player still in the game with no result is defeated, and the player's game goes on. A Defeat or Draw in the same trigger never takes effect. Some editors call it "ignore Defeat and Draw", which is not what it does |
+| 0x02 | Each time the trigger's actions run, the player counts as having won without winning: every other player still in the game with no result is defeated, and the player's own game continues. A Defeat or Draw in the same trigger never takes effect. Some editors call it "ignore Defeat and Draw", which is not what it does |
 | 0x01 | The trigger is part way through its actions; byte 2399 says which is next |
 | 0x10 | Esc is skipping the trigger's Waits, transmissions and text |
 | 0x20 | The trigger paused the game, and unpauses it when it finishes |
@@ -2517,13 +2508,13 @@ StarCraft: Remastered has an EUD mode of its own. When it loads a map it looks t
 triggers, disabled ones included, for a Deaths condition or a Set Deaths action whose
 player value is above 26 or is 12 (None), or whose unit number is above 232. One is enough
 to turn the mode on for the whole map, and a Deaths condition with None as its player
-counts. (Read in Remastered's code.)
+counts.
 
 In EUD mode, EUD conditions and Set Deaths use the addresses they would in 1.16.1, for the
 parts of the game's memory Remastered allows, and Set Deaths also writes Players 9 to 12's
 death counts. This is what EUD maps for Remastered, and the editor's TrigScript and
 Magenta plugins, are built on. In a map with no EUD trigger, Set Deaths writes nothing for
-Players 9 to 12, as in 1.16.1. (Found playing Remastered.)
+Players 9 to 12, as in 1.16.1.
 
 **None** as a condition's player does not check anything: it reads the cell after Player
 12's, which is Player 1's count of the *next* unit type. Deaths(None, unit 7) is Player

@@ -8,15 +8,15 @@ This page describes the format, not any one editor. What scmJS does with a file 
 (the archive around the scenario, protected maps, what Save keeps and what it can strip)
 is in [Opening and saving maps](file-formats.md).
 
-**Sources.** The byte layouts and the value tables are generated from the code the editor
-reads and writes maps with, which re-encodes Blizzard's own maps byte for byte. What the
-game does with a section (whether it reads it, needs it, which lengths it accepts, what a
-second copy does) describes StarCraft: Brood War 1.16.1, confirmed by loading test maps in
-the game. StarCraft: Remastered's loader has been studied too, and reads maps much the
-same way; the differences are listed under [Where Remastered
-differs](#where-remastered-differs). Where this page and the community's older reference,
-[wiki.staredit.net/wiki/Scenario.chk](http://wiki.staredit.net/wiki/Scenario.chk),
-disagree about the game, this page is the one checked against it.
+**Sources.** The byte layouts and the value tables are generated from the code scmJS reads
+and writes maps with, which re-encodes Blizzard's own maps byte for byte. The statements
+about what the game does with a section describe StarCraft: Brood War 1.16.1, and were
+checked by loading test maps in the game. StarCraft: Remastered reads maps almost the same
+way. The differences are listed under [Where Remastered
+differs](#where-remastered-differs). Where this page disagrees with the community's older
+reference,
+[wiki.staredit.net/wiki/Scenario.chk](http://wiki.staredit.net/wiki/Scenario.chk), this
+page follows what the game does.
 
 The same layouts are also published as a [Kaitai Struct](https://kaitai.io) description,
 [chk.ksy](chk.ksy), generated from the same tables as this page. The Kaitai compiler turns
@@ -28,7 +28,7 @@ sections](#repeated-sections) to the program using it.
 
 ## The container
 
-A scenario is a flat run of sections, with no header of its own. Each section is a
+A scenario is a sequence of sections, with no file header. Each section is a
 four-character name, a 32-bit length, and that many bytes of data:
 
 | Offset | Type | Holds |
@@ -37,92 +37,93 @@ four-character name, a 32-bit length, and that many bytes of data:
 | 4 | i32 | The length of the data, in bytes |
 | 8 | the length | The data |
 
-The next section starts straight after the data. The order of the sections in the file
-does not matter: the game first lists every section, and then handles them in an order of
-its own. StarEdit's order, the order of this reference, is only a convention.
+The next section starts immediately after the data. The order of the sections in the file
+does not matter: the game first indexes every section, and then processes them in a fixed
+order of its own. StarEdit's order, which this reference follows, is only a convention.
 
-All numbers in every section are little-endian. Unsigned unless a layout says `i32`.
-Positions are in pixels, and a tile is 32 pixels square. Player slots are numbered from 0
-for Player 1 to 11 for Player 12. Text is never stored in a section itself: a section
-holds a *string number*, the position of the text in the [string table](#str), and 0 means
-no text.
+All numbers are little-endian, and unsigned unless a layout says `i32`. Positions are in
+pixels, and a tile is 32 pixels square. Player slots are numbered from 0 for Player 1 to
+11 for Player 12. Text is never stored in a section itself: a section holds a *string
+number*, the position of the text in the [string table](#str), and 0 means no text.
 
 ### Odd lengths
 
-The game finds the sections by reading a header, jumping over the length it gives, and
-reading the next header there. It does not check the names, and it does not check that a
-jump goes forward.
+The game finds the sections by reading a header, skipping the number of bytes it gives,
+and reading the next header there. It does not check the names, and it does not check that
+the length is positive.
 
 ![How the game walks from one section to the next](images/chk-walk.svg)
 
-- **A name the game does not know** is passed over. It need not be text: any four bytes
-  will do.
-- **A negative length** jumps backwards. The game then reads bytes it has already read as
-  new headers, which lets a file hide a section inside another one's data. A length of −8
-  lands on the same header again and again, and the game hangs.
-- **A length that runs past the end of the file** ends the walk. The section is still
-  kept, cut short, and refuses the map if the game reads that section, because every read
-  checks that a section's bytes are really there. On a section the game never reads, such
-  as [`ISOM`](#isom), it does no harm.
+- **A name the game does not know** is skipped. It need not be text: any four bytes are
+  accepted.
+- **A negative length** moves the read position backwards. The game then reads bytes it
+  has already read as new headers, which lets a file hide a section inside another
+  section's data. A length of −8 lands on the same header every time, and the game hangs.
+- **A length that runs past the end of the file** ends the walk. The section is kept,
+  truncated at the end of the file. If one of the game's reads uses that section, the game
+  rejects the map, because every read checks that the section's bytes are all present. On
+  a section the game never reads, such as [`ISOM`](#isom), it has no effect.
 - **Bytes after the last section**: fewer than 8 are ignored. Eight or more are read as
   one more header.
 
 ### Lengths
 
-Every section the game reads has a length it insists on, and a section of any other length
-refuses the map. A fixed-size section one byte too long makes the map invalid, and a
-record section must hold whole records.
+The game checks the length of every section it reads, and rejects the map when a length is
+wrong. A fixed-size section must be exactly that size: one byte too many is enough to
+reject the map. A section made of records must hold a whole number of them.
 
 <!-- generated: game sizes -->
-| The game wants | Sections | A different length |
+| The game requires | Sections | With any other length |
 | --- | --- | --- |
-| Exactly this many bytes | `VER␠` 2, `VCOD` 1040, `OWNR` 12, `ERA␠` 2, `DIM␠` 4, `SIDE` 12, `PUNI` 5700, `UPGR` 1748, `PTEC` 912, `UPRP` 1280, `MRGN` 1280 (`VER` 59) or 5100, `SPRP` 4, `UNIS` 4048, `UPGS` 598, `TECS` 216, `COLR` 8, `PUPx` 2318, `PTEx` 1672, `UNIx` 4168, `UPGx` 794, `TECx` 396 | Refuses the map |
-| Whole records of this size | `UNIT` 36, `THG2` 10, `TRIG` 2400, `MBRF` 2400 | Refuses the map |
-| At most this many bytes | `MTXM` 131072, `FORC` 20 | Longer refuses the map; shorter is taken |
-| Any length | `MASK`, `STR␠` | Taken |
+| Exactly this many bytes | `VER␠` 2, `VCOD` 1040, `OWNR` 12, `ERA␠` 2, `DIM␠` 4, `SIDE` 12, `PUNI` 5700, `UPGR` 1748, `PTEC` 912, `UPRP` 1280, `MRGN` 1280 (`VER` 59) or 5100, `SPRP` 4, `UNIS` 4048, `UPGS` 598, `TECS` 216, `COLR` 8, `PUPx` 2318, `PTEx` 1672, `UNIx` 4168, `UPGx` 794, `TECx` 396 | The map is rejected |
+| A multiple of this record size | `UNIT` 36, `THG2` 10, `TRIG` 2400, `MBRF` 2400 | The map is rejected |
+| At most this many bytes | `MTXM` 131072, `FORC` 20 | Longer: the map is rejected. Shorter: accepted |
+| Any length | `MASK`, `STR␠` | — |
 <!-- /generated -->
 
-Three sections may be shorter than the map needs. A short [`MTXM`](#mtxm) leaves the rest
-of the map's tiles as the game found them in memory. A short [`FORC`](#forc) is filled out
-with zeros. [`MASK`](#mask) takes any length, and the tiles it does not reach start
-unexplored. Each section's page gives its rule in the row *The game accepts*.
+Three sections may be shorter than the map needs. A short [`MTXM`](#mtxm) sets only the
+tiles it covers, and the rest keep whatever was in memory. A short [`FORC`](#forc) is
+padded with zeros. [`MASK`](#mask) may be any length, and the tiles it does not cover
+start unexplored. Each section's page gives its rule in the row *The game accepts*.
 
 ### Repeated sections
 
-A section can appear more than once. The game hands every copy, in file order, to the part
-of its code that reads that section, and what happens then depends on the section. Each
-section's page says which in its *More than one copy* row; there are four main ways:
+A section can appear more than once. The game processes every copy in file order, and how
+the copies combine depends on the section. Each section's page gives its rule in the *More
+than one copy* row. There are four main rules:
 
-- **The last copy replaces the others.** Most sections: with two `DIM` sections the map
-  has the size the second one gives. Every copy is still checked, so a decoy copy of the
-  wrong length refuses the map rather than being passed over.
-- **Each copy is written over the start of the same space.** The terrain and the fog: the
-  copies go into one space of a fixed size in file order, so a later copy replaces only as
-  many bytes as it carries. A second `MTXM` half the size of the map rewrites the top half
-  of the terrain and leaves the bottom as the first copy had it.
-- **The copies are joined into one list.** Units, sprites, triggers and briefings: the
-  records of all the copies, in file order, so two `TRIG` sections are one longer trigger
-  list.
+- **The last copy replaces the others.** This is the rule for most sections: with two
+  `DIM` sections, the map has the size the second one gives. Every copy is still checked,
+  so an earlier copy of the wrong length makes the game reject the map, even though a
+  later copy would have replaced it.
+- **Each copy is written over the start of the same buffer.** This is the rule for the
+  terrain and the fog. The copies are written into one fixed-size buffer in file order, so
+  a later copy replaces only as many bytes as it holds. A second `MTXM` half the size of
+  the map rewrites the top half of the terrain and leaves the bottom half as the first
+  copy set it.
+- **The copies are joined into one list.** This is the rule for units, sprites, triggers
+  and briefings. The list holds the records of every copy, in file order, so two `TRIG`
+  sections make one longer trigger list.
 - **The settings tables are combined entry by entry.** A copy of [`UNIx`](#unix) changes
-  only the unit types it marks as not using the game's own values. A unit type it leaves
-  on the defaults keeps what an earlier copy gave it.
+  only the unit types it gives values of its own. A unit type it leaves on the game's
+  defaults keeps what an earlier copy set.
 
 ![The four ways the game combines a repeated section](images/chk-repeats.svg)
 
 A few sections have rules of their own:
 
-- [`VCOD`](#vcod): every copy is checked, and one bad copy refuses the map.
+- [`VCOD`](#vcod): every copy is checked, and the game rejects the map if any copy fails.
 - [`STR`](#str): in 1.16.1 the last copy wins whatever its length, even 1 byte. Remastered
-  passes over a copy shorter than 2 bytes.
+  skips a copy shorter than 2 bytes.
 - [`MRGN`](#mrgn): every copy must be the full size.
-- [`COLR`](#colr): each copy rearranges the colours the copy before left.
+- [`COLR`](#colr): each copy is applied to the colours as the previous copy left them.
 - [`UNIT`](#unit): the start locations come from the last copy alone, and an add-on or
   nydus canal is linked only to a unit in its own copy.
 
 ## How the game loads a map
 
-StarCraft reads a map up to three times, and each time it reads only the sections it needs
-then: a short read for the map list, a longer one when a game starts, and one more for the
+StarCraft reads a map up to three times, and each read uses only the sections it needs: a
+short read for the map list, a longer one when a game starts, and one more for the
 briefing. Before each read it checks [`VER`](#ver), which must be 59, 63 or 205.
 Remastered also takes 64 and 206; see [Revisions](#revisions).
 
@@ -134,30 +135,30 @@ Remastered also takes 64 and 206; see [Revisions](#revisions).
 | Map list | When the map list shows the map, when a game is created, and again when it starts | `VER␠`, `DIM␠`, `ERA␠`, `OWNR`, `SIDE`, `STR␠`, `SPRP`, `FORC`, `VCOD` | *Invalid Scenario* |
 | Melee start | When a game of any type but Use Map Settings starts | `VER` 59 and 63: `STR␠`, `MTXM`, `THG2`, `UNIT`<br>`VER` 205: `STR␠`, `MTXM`, `THG2`, `UNIT`, `COLR` | *Error loading scenario file.* |
 | Use Map Settings start | When a Use Map Settings game starts | `VER` 59 and 63: `STR␠`, `MTXM`, `THG2`, `MASK`, `UNIS`, `UPGS`, `TECS`, `PUNI`, `UPGR`, `PTEC`, `UNIx` (if present), `UPGx` (if present), `TECx` (if present), `PUPx` (if present), `PTEx` (if present), `UNIT`, `UPRP`, `MRGN`, `TRIG`<br>`VER` 205: `STR␠`, `MTXM`, `THG2`, `MASK`, `UNIx`, `UPGx`, `TECx`, `PUNI`, `PUPx`, `PTEx`, `UNIT`, `UPRP`, `MRGN`, `TRIG`, `COLR` | *Error loading scenario file.* |
-| Briefing | When the briefing room of a Use Map Settings game opens | `STR␠`, `MBRF` | Nothing: the game carries on with no briefing |
+| Briefing | When the briefing room of a Use Map Settings game opens | `STR␠`, `MBRF` | Nothing. The game continues without a briefing |
 <!-- /generated -->
 
-A read fails at the first section it needs that is missing, or at the first copy of a
-section that it does not accept. What is read before the failure stays read, but the map
-goes no further.
+A read fails at the first required section that is missing, or at the first copy of a
+section that the game rejects. Sections read before the failure stay loaded, but loading
+stops there.
 
-The map list read runs every time the list shows the map, again when a game is made with
-it, and again at the start. So the nine sections it needs are needed by every map, and a
-map that lacks one is shown in the list but cannot be chosen.
+The map list read runs every time the list shows the map, again when a game is created
+with it, and again when the game starts. So every map needs the nine sections of that
+read, and a map that lacks one is shown in the list but cannot be selected.
 
 ### Melee and Use Map Settings
 
-The game type decides what the second read takes. Melee, and every type except Use Map
-Settings (Free for All, One on One, Capture the Flag, Greed, Slaughter, Sudden Death, Top
-vs Bottom and the team types), reads four sections: the strings, the terrain, the sprites
-and the units, plus the colours in a Brood War file. It never reads the map's triggers,
-locations, fog, unit settings, upgrades, technologies or availability.
+The game type decides which sections the second read uses. Melee, and every type except
+Use Map Settings (Free for All, One on One, Capture the Flag, Greed, Slaughter, Sudden
+Death, Top vs Bottom and the team types), reads four sections: the strings, the terrain,
+the sprites and the units, plus the colours in a Brood War file. It never reads the map's
+triggers, locations, fog, unit settings, upgrades, technologies or availability.
 
 Of the placed units, a melee game keeps only the start locations and the mineral fields,
 geysers and critters of Player 12. Of the unit sprites in [`THG2`](#thg2), it keeps only
 Player 12's. Every other unit is left out.
 
-Use Map Settings reads everything else that matters to play.
+Use Map Settings reads all the other sections that affect play.
 
 ![Which sections each read needs](images/chk-reads.svg)
 
@@ -190,62 +191,53 @@ What a player sees, and what causes it:
 
 ### Where Remastered differs
 
-What this page says about the game describes StarCraft: Brood War 1.16.1, the last version
-before Remastered. Remastered's own loader has been studied the same way, and twelve of
-the test maps played in it. It reads a map almost exactly as 1.16.1 does: the same walk
-through the sections, the same reads in the same order, the same lengths and the same
-rules for repeated sections. These are the differences.
+This page describes StarCraft: Brood War 1.16.1, the last version before Remastered.
+Remastered loads a map almost exactly as 1.16.1 does: it walks the sections the same way,
+runs the same reads in the same order, and applies the same length checks and the same
+rules for repeated sections. The differences are listed here, and each is also described
+on the page of the section it affects.
 
-**Two more revisions.** Remastered also knows `VER` 64 and 206, the two revisions that can
-carry the [`STRx`](#strx) string table. A 206 file is read like a Brood War 205 file and
-needs Brood War. A 64 file is read like a hybrid 63 file and does not. See
+**Two more revisions.** Remastered also accepts `VER` 64 and 206, the two revisions that
+can carry the [`STRx`](#strx) string table. A 206 file is read like a Brood War 205 file
+and needs Brood War. A 64 file is read like a hybrid 63 file and does not. See
 [Revisions](#revisions).
 
 **The map list reads two more sections**, in a file of any revision:
 
-- [`TRIG`](#trig), which every map now needs. The game looks through the triggers for EUD
-  triggers, Deaths conditions and Set Deaths actions that reach outside the table of death
-  counts, and marks the map as using them. A map with no `TRIG`, or a `TRIG` that is not
-  whole triggers, is *Invalid Scenario* whatever the game type. 1.16.1 lists such a map
-  and plays it as melee.
+- [`TRIG`](#trig), which every map now needs. The game scans the triggers for EUD triggers
+  (Deaths conditions and Set Deaths actions that reach outside the table of death counts)
+  and marks the map as using them. A map with no `TRIG`, or one whose length is not a
+  multiple of 2400, is *Invalid Scenario* for every game type. 1.16.1 lists such a map and
+  plays it as melee.
 - [`CRGB`](#crgb), the player colours, when the file has one. A `CRGB` that is not exactly
   32 bytes makes the map *Invalid Scenario*.
 
-**The map list refuses more.** A [`DIM`](#dim) width or height above 256 is *Invalid
-Scenario*, where 1.16.1 does not look at the values. So is a 64 or 206 file that ends up
-with no string table: one with neither `STR` nor `STRx`, or only copies too short to be
-taken.
+**The map list rejects more.** A map whose [`DIM`](#dim) width or height is above 256 is
+*Invalid Scenario*; 1.16.1 does not check the values. So is a `VER` 64 or 206 file with no
+usable string table: one with neither `STR` nor `STRx`, or with only copies too short to
+be accepted.
 
 **Strings:**
 
-- A [`STR`](#str) copy shorter than 2 bytes, or a `STRx` copy shorter than 4, is passed
-  over, and the table before it stays. 1.16.1 takes a copy of any length.
+- A [`STR`](#str) copy shorter than 2 bytes, or a `STRx` copy shorter than 4, is skipped,
+  and the previous table stays in use. 1.16.1 accepts a copy of any length.
 - In a 64 or 206 file the game reads every `STR` copy and then every `STRx` copy, so a
   `STRx` wins whatever the order in the file. In any other revision `STRx` is never read.
-- Each string is read as UTF-8 if its bytes are valid UTF-8, then as Korean (CP949) if
-  they pass a Korean test, and as Windows-1252 otherwise. This holds for `STR` and `STRx`
-  alike. 1.16.1 reads every string in the code page of the machine it runs on. The Korean
-  test is loose: it passes whenever every byte above 127 is followed by a byte that could
-  be the second half of a Korean character, so some Windows-1252 text in Western languages
-  shows as Hangul (see [`STR`](#str)). (Read in Remastered's code and found playing an
-  English copy of it.) UTF-8 text reads the same everywhere.
-- A string number past the count, or an offset outside the section, gives no text: a map
-  whose last string table held no strings was listed with `<MISSING>` for its name and
-  description. (Found playing Remastered.) 1.16.1 reads whatever lies past the table in
-  memory.
+- The encoding is detected for each string separately: UTF-8 if its bytes are valid UTF-8,
+  otherwise Korean (CP949) if they pass a loose test, otherwise Windows-1252. This applies
+  to `STR` and `STRx` alike. 1.16.1 reads every string in the code page of the machine it
+  runs on. Some Western text in Windows-1252 passes the Korean test and shows as Hangul;
+  UTF-8 text is not affected. The details are under [`STR`](#str).
+- A string number past the count, or an offset outside the section, shows as `<MISSING>`.
+  1.16.1 reads whatever lies past the table in memory.
 - The map list shows the whole name and description, where 1.16.1 cuts them at 31 and 255
-  bytes. The lobby keeps 31 bytes of the name, counted in UTF-8. See [`STR`](#str). (Found
-  playing Remastered.)
-- A colour code carries on to the next line of the same string, where 1.16.1 starts each
-  line in the default colour again. (Found playing Remastered.)
+  bytes. The lobby keeps only 31 bytes of the name, counted in UTF-8.
+- A colour code carries over to the next line of the same string. In 1.16.1 each line
+  starts in the default colour again.
 
-**Colours.** [`COLR`](#colr) values of 12 and up are skipped, where 1.16.1 gives a wrong
+**Colours.** [`COLR`](#colr) values of 12 and up are skipped, where 1.16.1 shows a wrong
 colour. Remastered also reads the player colours in [`CRGB`](#crgb), in a file of any
-revision. A Custom entry gives the player its own colour in every revision played (`VER`
-63, 205 and 206). In a Brood War file a player that `CRGB` sets to Palette shows its
-`COLR` colour; in a `VER` 59, 63 or 64 file, which has no `COLR` to read, it shows the
-colour number in its `CRGB` entry. Random and Player choice gave those players a different
-colour in each game of a `VER` 63 file. (Found playing Remastered.)
+revision. How `CRGB` and `COLR` combine is described under [`CRGB`](#crgb).
 
 **Smaller limits:**
 
@@ -255,69 +247,44 @@ colour in each game of a `VER` 63 file. (Found playing Remastered.)
 - A negative section length that jumps back past the start of the file ends the walk
   there. 1.16.1 reads on from memory outside the file.
 
-These rules are the same in Remastered. Its loader shows all of them, and the test maps
-confirmed the first nine:
+**Sound.** Remastered plays Ogg Vorbis files as well as WAV files; see [`WAV`](#wav).
 
-- a section one byte too long, or a `UNIT` section that ends in part of a record, refuses
-  the map with the same message;
-- a StarCraft 1.00 file with 255 locations, and a map with no `MASK`, start as melee and
-  stop as Use Map Settings;
-- a Brood War file with no `COLR` stops at the start of any game;
-- start locations come from the last `UNIT` section;
-- a Ghost placed cloaked starts cloaked only if its owner has Personal Cloaking;
-- a hybrid file's `UNIx` is applied over its `UNIS`;
-- a section the game never reads may run past the end of the file;
-- the rules for User Selectable races in [`SIDE`](#side) and for empty player slots in
-  [`UNIT`](#unit);
-- a unit placed where it has no room is removed, with the warning *Unit unplaceable*;
-- a melee game keeps only the start locations and Player 12's resources and critters;
-- [`VCOD`](#vcod) is checked against the same table, with the same operations;
-- [`MRGN`](#mrgn) must be 1280 bytes in a 1.00 file and 5100 in every later one, `VER` 64
-  and 206 included;
-- the settings tables have the same lengths, and repeated copies combine entry by entry.
+Otherwise the two games load a map the same way. That includes the [`VCOD`](#vcod) check,
+the lengths the game accepts, the rules for repeated sections, and what each game type
+does with placed units ([`UNIT`](#unit), [`SIDE`](#side)). The differences in how
+Remastered runs triggers are in the [trigger
+reference](triggers.md#in-starcraft-remastered).
 
-A map with no `MBRF` plays with no briefing, as in 1.16.1. That one has been checked only
-by playing alone.
+A map loads in both games if 1.16.1 accepts it, it has a `TRIG` section, it is no wider or
+taller than 256 tiles, and its `CRGB`, if it has one, is 32 bytes long.
 
-Remastered's trigger engine has been read too, apart from the part that hands out the
-triggers to the players when a game starts, which is scrambled. The [trigger
-reference](triggers.md#in-starcraft-remastered) lists what it does the same as 1.16.1 and
-what it does differently. Three trigger checks played in Remastered gave the 1.16.1
-result: Create Unit for Player 12 makes nothing, Set Deaths for Player 10 changes nothing
-in a map with no EUD triggers, and Bring finds nothing in a location whose right edge is
-left of its left edge.
-
-Still open: the `CRGB` colours have been played only alone, never in a game with more than
-one human player, and Random and Player choice only in a `VER` 63 file.
-
-A map that 1.16.1 accepts, that has a `TRIG` section, and whose `CRGB` (if it has one) is
-32 bytes long, is the safe target.
+A few combinations of the [`CRGB`](#crgb) colour modes have not been tested in Remastered.
+They are listed on that section's page.
 
 ## Protected maps
 
-StarCraft reads a map differently from how a simple editor does, and a map can be
-"protected" by building it so that the game reads it correctly while an editor misreads it
-or gives up. None of it is encryption. Each trick relies on a rule on this page that the
-game follows and a simple reader does not, so a reader that follows the rules reads the
-map as the game does. The archive around the scenario has tricks of its own, such as a
-missing file list or a renamed scenario; those are in [Opening and saving
+A "protected" map is built so that the game reads it correctly while an editor misreads it
+or fails to open it. No encryption is involved. Each trick relies on a rule on this page
+that the game follows and a simple reader does not, so a reader that follows the same
+rules reads the map as the game does. The archive around the scenario has tricks of its
+own, such as a missing file list or a renamed scenario; those are in [Opening and saving
 maps](file-formats.md#protected-and-damaged-maps).
 
-The table says what 1.16.1 does. Protectors write for Remastered, which differs on short
-`STR` copies and checks string offsets, so a trick that works there may refuse the map in
-1.16.1 or lose its text.
+The tables describe 1.16.1. Protection tools target Remastered, which skips short `STR`
+copies and checks string offsets, so a map protected for Remastered may be rejected by
+1.16.1, or load there without its text.
 
 ### In the container
 
 | What the file does | What the game does | What a reader has to do |
 | --- | --- | --- |
-| Repeats a section | Combines the copies by the section's rule ([Repeated sections](#repeated-sections)) | Keep every copy in file order and combine them by the same rule. A reader that takes the first copy, or the last, sees a decoy wherever the rule is a different one. |
-| Gives the terrain or the fog a copy shorter than the section's size | Writes it over the start of the space, leaving the rest as it was | Start from a space of the full size and write every copy over it in turn. |
-| Gives a section more bytes than it needs | Refuses the map, except for `MTXM` (up to 131,072 bytes), `MASK`, `STR`, and sections it never reads | Nothing: such a map does not load. |
-| Ends a record section in part of a record | Refuses the map | Nothing: such a map does not load. |
-| Declares a length that runs past the end of the file | Stops walking there. It refuses the map if it reads that section, and does not mind if it never does | Keep what is there, and stop. |
+| Repeats a section | Combines the copies by the section's rule ([Repeated sections](#repeated-sections)) | Keep every copy in file order and combine them by the same rule. A reader that always takes the first copy, or always the last, reads a decoy wherever the section's rule is different. |
+| Gives the terrain or the fog a copy shorter than the section's size | Writes it over the start of the buffer and leaves the rest unchanged | Start from a buffer of the full size and write every copy over it in turn. |
+| Gives a section more bytes than it needs | Rejects the map, except for `MTXM` (up to 131,072 bytes), `MASK`, `STR`, and sections it never reads | Nothing: such a map does not load. |
+| Ends a section of records partway through a record | Rejects the map | Nothing: such a map does not load. |
+| Declares a length that runs past the end of the file | Stops the walk there. It rejects the map only if one of its reads uses that section | Keep the bytes that are there, and stop. |
 | Declares a negative length | Moves backwards by that much and reads on from there, so bytes are read a second time as different sections. Remastered stops if the jump lands before the start of the file | Follow the jump. A reader that stops there misses the sections found after it. |
-| Includes sections whose names mean nothing, or are not text at all | Passes over them | Pass over them rather than rejecting the file. |
+| Includes sections whose names mean nothing, or are not text at all | Skips them | Skip them; do not reject the file. |
 | Leaves bytes after the last section | Ignores fewer than 8; reads 8 or more as another header | Keep them or drop them; they are not part of the map. |
 | Puts the sections in an unusual order | Reads them in its own order whatever the file's | Do not depend on StarEdit's order. |
 
@@ -328,11 +295,11 @@ The table says what 1.16.1 does. Protectors write for Remastered, which differs 
 | [`ISOM`](#isom), [`TILE`](#tile), [`DD2`](#dd2) | Leaves them out, or fills them with zeros | The game never reads them, so the map plays the same. An editor loses the isometric brush, the ground under each doodad, and the doodads as objects it can select. `ISOM` can be rebuilt from the tiles (exactly where the terrain was painted isometrically), and a new `TILE` copied from `MTXM`, which gives back the ground but keeps the doodads' tiles in it. |
 | [`IVER`](#iver), [`IVE2`](#ive2), [`IOWN`](#iown), [`UPUS`](#upus), [`SWNM`](#swnm), [`WAV`](#wav) | Leaves them out | Only editors read these either. The switch names and the list of sounds are gone; the sounds themselves stay in the archive, and the trigger actions that play them still name them. |
 | [`STRx`](#strx) | Adds a `STRx` with different text to a `VER` 205 file | No game reads it there, so players see the `STR` text. A reader that prefers `STRx` wherever it finds one shows the decoy. |
-| [`STR`](#str) | Adds a 1-byte copy after the real string table | Remastered passes over a copy too short to hold its string count and reads the real table. 1.16.1 takes it, and the map loses its text. A reader that takes the last copy finds no text, and a file saved with only that copy no longer loads: Remastered says the scenario is intended for an expansion set. |
+| [`STR`](#str) | Adds a 1-byte copy after the real string table | Remastered skips a copy too short to hold a string count and reads the real table. 1.16.1 uses the 1-byte copy, and the map loses its text. A reader that takes the last copy finds no text, and a file saved with only that copy no longer loads in Remastered, which reports that the scenario is intended for an expansion set. |
 | [`MTXM`](#mtxm), [`MASK`](#mask) | Splits them into several copies, some of them short or full of junk | Only the combined result counts: each copy written over the one before, in file order. A copy of junk followed by a full copy of the real terrain draws the real terrain. |
 | [`UNIT`](#unit), [`THG2`](#thg2), [`TRIG`](#trig), [`MBRF`](#mbrf) | Splits the records across several copies | The copies are joined into one list, in file order. A reader that keeps only one copy loses units or triggers. Start locations come from the last `UNIT` copy only. |
 | [`STR`](#str) | Makes strings overlap, share bytes, or start inside the offset table | A string is whatever lies between its offset and the next 0 byte. Read each one from its own offset and assume nothing about where it sits. An editor that writes the table back has to lay the strings out afresh. |
-| [`ERA`](#era) | Sets bits above the low three | Brood War uses the low three bits. The original StarCraft refuses a value above 4. |
+| [`ERA`](#era) | Sets bits above the low three | Brood War uses the low three bits. The original StarCraft rejects a value above 4. |
 | Any section the game never reads | Fills it with junk, makes it any length, or ends the file inside it | No effect on the game. |
 
 ### Reading a protected map
@@ -345,14 +312,14 @@ A reader that does these things reads a protected map as the game does:
    returns to a header already read with the same bytes after it, which would loop for
    ever.
 3. At a length past the end of the file, take the bytes that are there and stop.
-4. Pass over any name you do not know.
+4. Skip any name you do not know.
 5. Combine the copies of each section by its rule, the *More than one copy* row of its
    page. For the terrain and the fog, start from the size the page gives.
 6. Read each string from its own offset.
 
-A map the game accepts has no partial records and no sections of the wrong length, so a
-reader that meets one is reading a map the game would refuse, or one the game never reads
-that part of. Writing the result back as one copy of each section, in StarEdit's order,
+A map the game accepts has no partial records and no sections of the wrong length. A
+reader that finds one is reading either a map the game would reject or a section the game
+never reads. Writing the result back as one copy of each section, in StarEdit's order,
 gives an ordinary file that holds the same map.
 
 ## Sections
@@ -372,7 +339,7 @@ plays the same without them. Its *Read by* row says who does read it.
 | [`VER␠`](#ver) | The file's revision, which decides which sections the game reads | needed | needed | needed |
 | [`IVER`](#iver) | A version stamp older versions of StarEdit wrote |  |  |  |
 | [`IVE2`](#ive2) | StarEdit's version stamp |  |  |  |
-| [`VCOD`](#vcod) | A verification table the game checks the file against when it loads a map, and refuses the map when the check fails | needed |  |  |
+| [`VCOD`](#vcod) | A verification table that the game checks when it loads a map, rejecting the map if the check fails | needed |  |  |
 | [`IOWN`](#iown) | StarEdit's own copy of `OWNR` |  |  |  |
 | [`OWNR`](#ownr) | Who controls each of the 12 player slots: a human, a computer, a rescuable player, a neutral one, or nobody | needed |  |  |
 | [`ERA␠`](#era) | The tileset | needed |  |  |
@@ -445,11 +412,11 @@ reads. [`TYPE`](#type) goes with it.
 | Remastered 1.21+ | 206 | `RAWB` | `.scx` |
 <!-- /generated -->
 
-1.16.1 knows the first three values and refuses any other: Remastered's 64 and 206 always,
-and 205 too when Brood War is not on. Remastered knows all five. It reads a 64 file as it
-reads a hybrid 63 file, and a 206 file as a Brood War 205 file, with one difference:
-either may carry its strings in [`STRx`](#strx) instead of `STR`. Like 205, a 206 file
-needs Brood War.
+1.16.1 accepts the first three values and rejects any other. It always rejects
+Remastered's 64 and 206, and it rejects 205 when it is running without Brood War.
+Remastered accepts all five. It reads a 64 file as it reads a hybrid 63 file, and a 206
+file as a Brood War 205 file, with one difference: either may carry its strings in
+[`STRx`](#strx) instead of `STR`. Like 205, a 206 file needs Brood War.
 
 Brood War added units, upgrades and technologies, so it has wider versions of the five
 settings tables, under new names: [`UNIS`](#unis) and [`UNIx`](#unix), [`UPGS`](#upgs) and
@@ -462,20 +429,20 @@ revision decides which:
   tables.
 - **`VER` 59 and 63**, and Remastered's 64: the original five, which the map needs, and
   then the `x` five on top when the file has them. Each `x` table changes only what it
-  sets, as a [second copy](#repeated-sections) of the table would. This happens whether or
-  not Brood War is on.
+  sets, as a [second copy](#repeated-sections) of the table would. This happens with or
+  without Brood War.
 
-So a hybrid file (63) does not need the `x` tables, though StarEdit writes them, and the
-one thing that sets 63 apart from 59 in the game is the number of locations: 64 in a `VER`
-59 file, 255 from 63 up ([`MRGN`](#mrgn)).
+So a hybrid file (63) does not need the `x` tables, though StarEdit writes them. The only
+difference the game makes between 63 and 59 is the number of locations: 64 in a `VER` 59
+file, 255 from 63 up ([`MRGN`](#mrgn)).
 
-A file can hold both of a pair whatever its `VER` says, and the two need not agree: some
+A file can hold both tables of a pair whatever its `VER`, and the two need not agree. Some
 editors write the `x` tables into an original StarCraft map and later change only the
-original ones, so the `x` tables keep what they held before. In a `VER` 59 or 63 file the
-game applies those stale `x` values over the new ones, and the editor reads the file the
-same way, so it shows the settings the game will use. When it saves a change it writes
-both tables, the other one in step, and keeps the columns only the `x` tables have (the
-Brood War upgrades, technologies and weapons) from the file.
+original ones, so the `x` tables keep their old values. In a `VER` 59 or 63 file the game
+applies those stale `x` values over the new ones. scmJS reads the file the same way, so it
+shows the settings the game will use. When it saves a change it writes both tables with
+matching values, and keeps the columns that only the `x` tables have (the Brood War
+upgrades, technologies and weapons) as they were in the file.
 
 ## How the sections fit together
 
@@ -511,10 +478,10 @@ StarCraft 1.00 maps have none.
 | Name | `TYPE` (54 59 50 45) |
 | --- | --- |
 | Size | 4 bytes. |
-| Read by | No one. The game looks for it before every read but never reads what it holds. |
+| Read by | Nothing. The game looks for the section before every read but never reads its contents. |
 | Required | No. |
 | The game accepts | Any length. |
-| More than one copy | The game never reads what it holds, so copies make no difference. |
+| More than one copy | The game never reads its contents, so extra copies have no effect. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -535,8 +502,8 @@ The file's revision, which decides which sections the game reads. The values are
 | Size | 2 bytes. |
 | Read by | The game, first, before every read of the map: the revision decides which sections it reads next. |
 | Required | Yes. Without it the map list shows the map as *Invalid Scenario*, and it cannot be played. |
-| The game accepts | Exactly 2 bytes. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 2 bytes. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -549,7 +516,7 @@ Layout:
 ## IVER
 
 A version stamp older versions of StarEdit wrote. Nothing reads it. StarEdit leaves it out
-of the maps it writes now, and so does a new map made in the editor.
+of the maps it writes now, and so does a new map made in scmJS.
 
 <!-- generated: section IVER -->
 | Name | `IVER` (49 56 45 52) |
@@ -587,10 +554,10 @@ Layout:
 
 ## VCOD
 
-A verification table the game checks the file against when it loads a map, and refuses the
-map when the check fails. What it checks is narrow: the players' types and races, and
-nothing else. Every map StarEdit writes carries the same 1040 bytes, the table built into
-the game, and a new map made in the editor gets them too.
+A verification table that the game checks when it loads a map, rejecting the map if the
+check fails. The check covers only the players' types and races. Every map StarEdit writes
+carries the same 1040 bytes, the table built into the game, and a new map made in scmJS
+gets them too.
 
 <!-- generated: section VCOD -->
 | Name | `VCOD` (56 43 4F 44) |
@@ -598,8 +565,8 @@ the game, and a new map made in the editor gets them too.
 | Size | 1040 bytes. |
 | Read by | The game, for the map list. It reads it again when a game is created and when it starts. |
 | Required | Yes. Without it the map list shows the map as *Invalid Scenario*, and it cannot be played. |
-| The game accepts | Exactly 1040 bytes. Any other length refuses the map. |
-| More than one copy | Every copy is checked, and one copy that fails refuses the map. A good copy after a bad one does not help. |
+| The game accepts | Exactly 1040 bytes. With any other length the game rejects the map. |
+| More than one copy | Every copy is checked, and the game rejects the map if any copy fails. A good copy after a bad one does not help. |
 | In scmJS | Kept as it is, unless it fails the game's check for the map's players: then Save writes StarEdit's table in its place. |
 
 Layout:
@@ -618,12 +585,12 @@ When the game reads a map for the map list, it builds 432 bytes from the player 
 twelve records of 36 bytes, one per slot. Each record is zero except byte 8, the player's
 type from [`OWNR`](#ownr), and byte 9, the race from [`SIDE`](#side), for all twelve
 players as the file has them. It hashes those bytes twice, once with the map's `VCOD` and
-once with the table built into the game, and refuses the map as *Invalid Scenario* when
-the two answers differ. Remastered carries the same table and does the same check.
+once with the table built into the game, and shows the map as *Invalid Scenario* when the
+two hashes differ. Remastered carries the same table and does the same check.
 
-Nothing else in the map goes in: not the terrain, the units, the strings or the triggers.
-`VCOD` is not a checksum of the map, and a change to anything but `OWNR` and `SIDE` never
-upsets it.
+Nothing else in the map is hashed: not the terrain, the units, the strings or the
+triggers. `VCOD` is not a checksum of the map, and a change to anything but `OWNR` and
+`SIDE` never affects the check.
 
 The hash, for a table of 256 seeds followed by its 16 operation bytes:
 
@@ -641,10 +608,10 @@ for each 4 bytes of the 432, read as a little-endian 32-bit number w:
         8 to 255: nothing
 ```
 
-The map passes when the two hashes are equal. So the table the game carries passes
-whatever `OWNR` and `SIDE` hold, and a different table passes when it happens to give the
-same answer for this map's players: a change to a seed that none of the 432 bytes picks
-makes no difference, and operations 3, 4 and 5 can stand in for each other.
+The map passes when the two hashes are equal. So the game's own table passes whatever
+`OWNR` and `SIDE` hold. A different table passes only when it gives the same hash for this
+map's players: changing a seed that none of the 432 bytes selects makes no difference, and
+operations 3, 4 and 5 are interchangeable.
 
 The table StarEdit writes, which is the one built into the game, for a program that wants
 to check whether a map carries it:
@@ -663,7 +630,7 @@ every combination of players.
 ## IOWN
 
 StarEdit's own copy of [`OWNR`](#ownr). The game reads `OWNR`; StarEdit shows this one.
-The editor writes both the same, and Check Map warns when a file's two disagree.
+scmJS writes both with the same values, and Check Map warns when a file's two disagree.
 
 <!-- generated: section IOWN -->
 | Name | `IOWN` (49 4F 57 4E) |
@@ -698,8 +665,8 @@ loses its units (see [`UNIT`](#unit)).
 | Size | 12 bytes. |
 | Read by | The game, for the map list. It reads it again when a game is created and when it starts. |
 | Required | Yes. Without it the map list shows the map as *Invalid Scenario*, and it cannot be played. |
-| The game accepts | Exactly 12 bytes. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 12 bytes. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -725,10 +692,10 @@ Layout:
 ## ERA
 
 The tileset. Brood War uses the low three bits and ignores the rest, so 0xFFFC is Jungle.
-The original StarCraft refuses any value above 4, the last of its five tilesets.
+The original StarCraft rejects any value above 4, the last of its five tilesets.
 
-An Installation map can only be played as Use Map Settings: the game will not make a game
-of any other type with it, and says so.
+An Installation map can only be played as Use Map Settings. The game will not create a
+game of any other type with it, and shows a message saying so.
 
 <!-- generated: section ERA -->
 | Name | `ERA␠` (45 52 41 20) |
@@ -736,8 +703,8 @@ of any other type with it, and says so.
 | Size | 2 bytes. |
 | Read by | The game, for the map list. It reads it again when a game is created and when it starts. |
 | Required | Yes. Without it the map list shows the map as *Invalid Scenario*, and it cannot be played. |
-| The game accepts | Exactly 2 bytes. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 2 bytes. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -762,9 +729,9 @@ Layout:
 
 The map's size in tiles. The sizes of [`MTXM`](#mtxm), [`TILE`](#tile), [`MASK`](#mask)
 and [`ISOM`](#isom) follow from it. StarEdit offers sides of 64, 96, 128, 192 and 256
-tiles. 1.16.1 checks that the section is 4 bytes long, not the values in it; `MTXM` holds
-at most 65,536 tiles, a 256 × 256 map. Remastered also shows a map wider or taller than
-256 tiles as *Invalid Scenario*.
+tiles. 1.16.1 checks only that the section is 4 bytes long, not the values in it. `MTXM`
+holds at most 65,536 tiles, a 256 × 256 map. Remastered also shows a map wider or taller
+than 256 tiles as *Invalid Scenario*.
 
 <!-- generated: section DIM -->
 | Name | `DIM␠` (44 49 4D 20) |
@@ -772,8 +739,8 @@ at most 65,536 tiles, a 256 × 256 map. Remastered also shows a map wider or tal
 | Size | 4 bytes. |
 | Read by | The game, for the map list. It reads it again when a game is created and when it starts. |
 | Required | Yes. Without it the map list shows the map as *Invalid Scenario*, and it cannot be played. |
-| The game accepts | Exactly 4 bytes. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 4 bytes. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -806,8 +773,8 @@ adds](mods.md#races-a-mod-adds)).
 | Size | 12 bytes. |
 | Read by | The game, for the map list. It reads it again when a game is created and when it starts. |
 | Required | Yes. Without it the map list shows the map as *Invalid Scenario*, and it cannot be played. |
-| The game accepts | Exactly 12 bytes. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 12 bytes. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -840,8 +807,8 @@ the group, 0 to 15. The top bit, 0x8000, is not part of the number.
 | Size | 2 bytes per tile: width × height × 2. |
 | Read by | The game, at the start of every game, whatever its type. |
 | Required | Yes. Without it the map is listed, but every game on it stops at the start with *Error loading scenario file.* |
-| The game accepts | Up to 131072 bytes, the most a 256 × 256 map needs. A longer section refuses the map; a shorter one is taken. |
-| More than one copy | Each copy is written over the start of the same space, in file order, so a later copy replaces only as many tiles as it carries. |
+| The game accepts | Up to 131072 bytes, the most a 256 × 256 map needs. A shorter section is accepted. With a longer one the game rejects the map. |
+| More than one copy | Each copy is written over the start of the same buffer, in file order, so a later copy replaces only as many tiles as it holds. |
 | In scmJS | Read, and written again when you change what it holds. |
 <!-- /generated -->
 
@@ -850,23 +817,23 @@ Tile (x, y), counting from 0 at the top left, is at byte (y × width + x) × 2.
 Whatever the tiles say, the game makes the whole bottom row of the map, and a block five
 tiles wide and two high in each bottom corner, ground that nothing can walk on or be built
 on: that is where the console covers the screen. A ground unit placed there is removed
-when the game starts. Checked against 1.16.1; Remastered's code does the same.
+when the game starts. Remastered does the same.
 
-The game copies the section into a space the size of a 256 × 256 map, which it does not
-clear first, and uses the first width × height tiles of it. A section shorter than the map
-leaves the rest of the tiles as they were in memory, which is nothing to rely on. Melee
-and Use Map Settings both read it.
+The game copies the section into a buffer the size of a 256 × 256 map, which it does not
+clear first, and uses the first width × height tiles. When the section is shorter than the
+map, the remaining tiles keep whatever was in memory, so their contents are unpredictable.
+Melee and Use Map Settings both read the section.
 
 ### What a tile number points at
 
 A tile number is a *tile group* and a *variation*: the group is the number divided by 16,
 and the variation the remainder. Tile 0x0132 is group 19, variation 2. The top bit takes
 no part in this: the game reads the group from the next eleven bits, so tile 0x8084 draws
-as tile 0x0084. The game files the bit as a creep flag, but in play it does nothing you
-can see: Remastered shows no creep there, and a Zerg building that needs creep cannot be
-placed on it. A group past the end of the tileset's table is drawn as plain ground (tile
-0x0020) by Remastered, while StarCraft 1.16.1 reads past the end of the table. The groups
-are the records of the tileset's CV5 file, 52 bytes each:
+as tile 0x0084. The game stores the bit as a creep flag, but it has no visible effect in
+play: Remastered shows no creep on the tile, and a Zerg building that needs creep cannot
+be placed on it. A group past the end of the tileset's table is drawn as plain ground
+(tile 0x0020) by Remastered, while StarCraft 1.16.1 reads past the end of the table. The
+groups are the records of the tileset's CV5 file, 52 bytes each:
 
 | Offset | Type | Holds |
 | --- | --- | --- |
@@ -904,8 +871,8 @@ everything.
 | Size | 5700 bytes. |
 | Read by | The game, at the start of a Use Map Settings game. Melee and the other game types never read it. |
 | Required | For Use Map Settings. Without it a Use Map Settings game stops at the start with *Error loading scenario file.* Melee and the other game types play without it. |
-| The game accepts | Exactly 5700 bytes. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 5700 bytes. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -955,8 +922,8 @@ on top, if the file has one. Only Use Map Settings reads either.
 | Size | 1748 bytes. |
 | Read by | The game, at the start of a Use Map Settings game, in a `VER` 59 or 63 file, or Remastered's 64. A Brood War file's copy is never read. |
 | Required | For Use Map Settings in a StarCraft 1.00 or hybrid file (`VER` 59 or 63), and in Remastered's `VER` 64. |
-| The game accepts | Exactly 1748 bytes. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 1748 bytes. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -983,8 +950,8 @@ Map Settings reads either.
 | Size | 912 bytes. |
 | Read by | The game, at the start of a Use Map Settings game, in a `VER` 59 or 63 file, or Remastered's 64. A Brood War file's copy is never read. |
 | Required | For Use Map Settings in a StarCraft 1.00 or hybrid file (`VER` 59 or 63), and in Remastered's `VER` 64. |
-| The game accepts | Exactly 912 bytes. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 912 bytes. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -1023,14 +990,14 @@ made:
 6. **No room to place it**: a ground unit standing on another is moved aside to the
    nearest free spot, but one whose footprint touches ground it cannot walk on, such as
    water or a cliff, is removed, with *WARNING: Unit unplaceable!* on screen. Buildings
-   are made where the record puts them, on any ground and over other units. Checked
-   against 1.16.1; Remastered removed a Marine placed on water the same way.
+   are made where the record puts them, on any ground and over other units. Remastered
+   does the same.
 
 Then the unit is made, and the record's fields are applied, each only when its bit is set.
 
 ![What the game does with a placed unit](images/chk-unit-path.svg)
 
-Some of what the game does with the fields is not what the layout suggests:
+The game does not use every field the way the layout suggests:
 
 - The link flags at offset 10 are never read. An add-on is attached to its building, and a
   nydus canal paired with its exit, only when each of the two records names the other's
@@ -1066,7 +1033,7 @@ Some of what the game does with the fields is not what the layout suggests:
 | Size | 36 bytes per unit. |
 | Read by | The game, at the start of every game, whatever its type. |
 | Required | Yes. Without it the map is listed, but every game on it stops at the start with *Error loading scenario file.* |
-| The game accepts | Whole units only. A length that is not a multiple of 36 refuses the map. |
+| The game accepts | Whole units only. If the length is not a multiple of 36, the game rejects the map. |
 | More than one copy | The copies are joined into one list, with two exceptions: start locations come from the last copy alone, and an add-on or nydus canal is linked only to a unit in the same copy. |
 | In scmJS | Read, and written again when you change what it holds. |
 
@@ -1255,7 +1222,7 @@ unit, a unit sprite is made even for a player who is not in the game. The game r
 flag but 0x1000 and 0x8000: 0x4000, which editors call flipped, has no effect in play, and
 the sprite faces the way the game's own animation turns it. StarEdit still writes 0x4000
 on the overlays of some doodads, such as the right-hand doors and traps of Installation.
-Checked against 1.16.1; Remastered's code reads the same two flags.
+Remastered reads the same two flags.
 
 ![The sprite record, byte by byte](images/chk-sprite-record.svg)
 
@@ -1265,7 +1232,7 @@ Checked against 1.16.1; Remastered's code reads the same two flags.
 | Size | 10 bytes per sprite. |
 | Read by | The game, at the start of every game, whatever its type. |
 | Required | Yes. Without it the map is listed, but every game on it stops at the start with *Error loading scenario file.* |
-| The game accepts | Whole sprites only. A length that is not a multiple of 10 refuses the map. |
+| The game accepts | Whole sprites only. If the length is not a multiple of 10, the game rejects the map. |
 | More than one copy | The copies are joined into one list: the records of all of them, in file order. |
 | In scmJS | Read, and written again when you change what it holds. |
 
@@ -1318,10 +1285,9 @@ closed.
 ## MASK
 
 Fog of war at the start: which players begin with each tile unexplored. A new map made in
-StarEdit or the editor starts every tile unexplored for every player. Only Use Map
-Settings reads it, and it needs it: a Use Map Settings game of a map without `MASK` stops
-with *Error loading scenario file.* Melee never reads it, and starts every tile
-unexplored.
+StarEdit or scmJS starts every tile unexplored for every player. Only Use Map Settings
+reads it, and it needs it: a Use Map Settings game of a map without `MASK` stops with
+*Error loading scenario file.* Melee never reads it, and starts every tile unexplored.
 
 <!-- generated: section MASK -->
 | Name | `MASK` (4D 41 53 4B) |
@@ -1330,7 +1296,7 @@ unexplored.
 | Read by | The game, at the start of a Use Map Settings game. Melee and the other game types never read it. |
 | Required | For Use Map Settings. Without it a Use Map Settings game stops at the start with *Error loading scenario file.* Melee and the other game types play without it. |
 | The game accepts | Any length. |
-| More than one copy | Each copy is written over the start of the same space, in file order. The space starts with every tile unexplored, so tiles no copy reaches stay unexplored. |
+| More than one copy | Each copy is written over the start of the same buffer, in file order. The buffer starts with every tile unexplored, so tiles no copy reaches stay unexplored. |
 | In scmJS | Read, and written again when you change what it holds. |
 <!-- /generated -->
 
@@ -1353,39 +1319,38 @@ numbers count from 1: the first offset is string 1. Several strings may share th
 offset, and a string may start partway into another, sharing its end. Because the offsets
 are 16-bit, every string has to start within the first 64 KB of the section; only the last
 one may run on past it. A table too big for that needs fewer or shorter strings, or
-[`STRx`](#strx) in a Remastered file. When an edited table does not fit, scmJS points each
-string that is the end of another into it and puts the longest string last, and will not
-save a table that still does not fit. A table that has not been edited is saved as it was
-read.
+[`STRx`](#strx) in a Remastered file. When an edited table does not fit, scmJS stores each
+string that is the ending of another string inside that string, puts the longest string
+last, and will not save a table that still does not fit. A table that has not been edited
+is saved as it was read.
 
 Every read of the map reads `STR` again, and a map without one is shown in the map list as
 *Invalid Scenario*, not under its file name. StarCraft 1.16.1 shows the first 31 bytes of
 the scenario's name and the first 255 of its description. Remastered's map list shows the
 whole description, and as much of the name as fits on two lines, with an ellipsis after
 it. Its lobby and game keep only the first 31 bytes of the name, counted after the name is
-turned into UTF-8 whatever the file holds: ten Korean syllables, where a CP949 file holds
-them in 20 bytes. A long name in Latin letters is cut shorter still, to the room the lobby
-has. Both games show the first 29 bytes of a force's name. (Remastered's limits found
-playing it.)
+converted to UTF-8, whatever encoding the file uses. That is ten Korean syllables, which a
+CP949 file stores in 20 bytes. A long name in Latin letters is cut shorter still, to fit
+the width of the lobby. Both games show the first 29 bytes of a force's name.
 
-The table does not say how its bytes spell characters. StarEdit wrote the code page of the
-Windows it ran on: EUC-KR (CP949) for Korean, Shift_JIS for Japanese, GBK or Big5 for
-Chinese, Windows-1251 for Russian, Windows-1252 for the rest. 1.16.1 reads a file in the
-code page of the machine it runs on. Remastered decides string by string: UTF-8 when the
-bytes are valid UTF-8, Korean (CP949) when they pass its Korean test, and Windows-1252 for
-anything else. So a Japanese, Chinese or Russian map that is not UTF-8 shows garbled text
-in Remastered whatever the player's Windows.
+The table does not record its text encoding. StarEdit wrote the code page of the Windows
+it ran on: EUC-KR (CP949) for Korean, Shift_JIS for Japanese, GBK or Big5 for Chinese,
+Windows-1251 for Russian, Windows-1252 for the rest. 1.16.1 reads a file in the code page
+of the machine it runs on. Remastered decides string by string: UTF-8 when the bytes are
+valid UTF-8, Korean (CP949) when they pass its Korean test, and Windows-1252 for anything
+else. So a Japanese, Chinese or Russian map that is not UTF-8 shows garbled text in
+Remastered whatever the player's Windows.
 
 The Korean test only asks that every byte above 127 be followed by a byte from 0x41 to
 0xFE. Western text in Windows-1252 can pass it: a capital À to Æ, or a curly quote or
 dash, followed by a letter, or two accented letters in a row. Remastered then turns each
 part of the string between colour codes into Korean where every such pair is a Korean
-character, and leaves the other parts as Windows-1252. On an English copy of Remastered, a
-map whose text was stored in Windows-1252 showed "Ärger Don’t" as "훣ger Don뭪" and "Größe"
-as "Gr秤e", in the map list, the lobby and the game, while "Défense España" and "café"
-stayed as written: an accented small letter followed by a plain letter is not a Korean
-character, and one followed by a space or the end of the text fails the test. (Read in
-Remastered's code and found playing it.) Writing the table as UTF-8 avoids it.
+character, and leaves the other parts as Windows-1252. This happens on an English copy of
+Remastered too. For example, Windows-1252 text "Ärger Don’t" shows as "훣ger Don뭪" and
+"Größe" as "Gr秤e", in the map list, the lobby and the game. "Défense España" and "café"
+show as written: an accented small letter followed by a plain letter is not a Korean
+character, and one followed by a space or the end of the text fails the test. Writing the
+table as UTF-8 avoids the problem.
 
 scmJS reads the table as UTF-8 when it is valid UTF-8. Otherwise it tries each legacy code
 page above, keeps those that decode the bytes without error, and scores each by how much
@@ -1402,7 +1367,7 @@ with `?` for a character it cannot hold.
 | Read by | The game, every time it reads the map: for the map list, at the start of every game, and for the briefing. |
 | Required | Yes. Without it the map list shows the map as *Invalid Scenario*, and it cannot be played. |
 | The game accepts | Any length. |
-| More than one copy | The last copy replaces the others, whatever its length: a copy of 1 byte replaces the real table, and the map loses its text. Remastered passes over a copy shorter than 2 bytes, and in a `VER` 64 or 206 file a `STRx` of 4 bytes or more replaces it. |
+| More than one copy | The last copy replaces the others, whatever its length: a 1-byte copy replaces the real table, and the map loses its text. Remastered skips a copy shorter than 2 bytes, and in a `VER` 64 or 206 file a `STRx` of 4 bytes or more replaces it. |
 | In scmJS | Read, and written again when you change what it holds. |
 <!-- /generated -->
 
@@ -1421,7 +1386,7 @@ nor the offsets against the section's length: an offset at or past the end reads
 lies after the table in memory, so an editor has to read it as no string. A string number
 past the count is an empty string. Remastered checks both, and shows `<MISSING>` for a
 string that falls outside the table: a map whose last `STR` copy holds no strings is
-listed with `<MISSING>` as its name and description (found playing Remastered).
+listed with `<MISSING>` as its name and description.
 
 StarEdit writes a table of 1024 strings, and points every unused one at a single 0 byte
 straight after the offsets: an empty string. Blizzard's maps are laid out this way.
@@ -1502,9 +1467,9 @@ Korean, then Windows-1252. Editors write it as UTF-8.
 | Name | `STRx` (53 54 52 78) |
 | --- | --- |
 | Size | Whatever the text needs. |
-| Read by | StarCraft: Remastered only, every time it reads a `VER` 64 or 206 file. Older revisions' copies are never read, and 1.16.1 does not know it. |
-| Required | In a `VER` 64 or 206 file, `STR ` or `STRx`: without either the map list shows the map as *Invalid Scenario*. |
-| The game accepts | Any length. A copy shorter than 4 bytes is passed over. |
+| Read by | StarCraft: Remastered only, every time it reads a `VER` 64 or 206 file. In a file of any other revision it is never read. 1.16.1 does not know the section. |
+| Required | A `VER` 64 or 206 file needs `STR ` or `STRx`. Without either, the map list shows the map as *Invalid Scenario*. |
+| The game accepts | Any length. A copy shorter than 4 bytes is skipped. |
 | More than one copy | The last copy of 4 bytes or more replaces the others, and replaces `STR ` whatever the file order. |
 | In scmJS | Read, and written again when you change what it holds. |
 <!-- /generated -->
@@ -1527,9 +1492,9 @@ bit is set, so a slot can set the hit points alone.
 The game copies the section as it is and checks nothing until a unit is made from a slot.
 Then it keeps only the low 16 bits of the resources and the low byte of the hangar count,
 and makes a unit cloaked or burrowed only if its owner has the ability that allows it. A
-plain [Create Unit](triggers.md#create-unit) uses a slot too, when its action holds a slot
-number from 1 to 64 where Create Unit with Properties keeps it. Any other number, in
-either action, means no slot. (Checked against 1.16.1.)
+plain [Create Unit](triggers.md#create-unit) also uses a slot, when its action has a
+number from 1 to 64 in the field where Create Unit with Properties stores its slot. Any
+other number, in either action, means no slot.
 
 <!-- generated: section UPRP -->
 | Name | `UPRP` (55 50 52 50) |
@@ -1537,8 +1502,8 @@ either action, means no slot. (Checked against 1.16.1.)
 | Size | 1280 bytes: 64 slots of 20. |
 | Read by | The game, at the start of a Use Map Settings game. Melee and the other game types never read it. |
 | Required | For Use Map Settings. Without it a Use Map Settings game stops at the start with *Error loading scenario file.* Melee and the other game types play without it. |
-| The game accepts | Exactly 1280 bytes. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 1280 bytes. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Each slot:
@@ -1606,20 +1571,18 @@ exactly 255: a Use Map Settings game of a map whose `MRGN` is any other size sto
 but the game uses the box it holds, as for any other location. StarEdit treats a slot with
 no name and no size as unused. Melee never reads the locations.
 
-The game takes each box as it is stored, and does not straighten one whose right edge is
-left of its left edge, or whose bottom is above its top. Conditions that look for units in
-such a location, such as Bring, never find any. Actions that work from its middle, such as
-Create Unit, use the point halfway between its edges, as for any other location. (Checked
-against 1.16.1, with boxes inverted across, and across and down; found playing Remastered
-for Bring.)
+The game uses each box as it is stored, and does not correct one whose right edge is left
+of its left edge, or whose bottom is above its top. Conditions that look for units in such
+a location, such as Bring, never find any. Actions that use its centre, such as Create
+Unit, use the point halfway between its edges, as for any other location.
 
 scmJS writes exactly as many slots as the revision takes. When it opens a map whose `MRGN`
 is another length, the next save writes it at the right length, and changing the revision
 adds or removes slots.
 
-The elevation word works the other way round from how StarEdit shows it: a set bit
-**leaves out** that elevation, so 0 means the location covers every elevation. Conditions
-such as [Bring](triggers.md#bring) only count units on the elevations the location covers.
+The elevation word is the reverse of what StarEdit shows: a set bit **leaves out** that
+elevation, so 0 means the location covers every elevation. Conditions such as
+[Bring](triggers.md#bring) only count units on the elevations the location covers.
 
 ![The location record, byte by byte](images/chk-location-record.svg)
 
@@ -1629,8 +1592,8 @@ such as [Bring](triggers.md#bring) only count units on the elevations the locati
 | Size | 20 bytes per location. |
 | Read by | The game, at the start of a Use Map Settings game. Melee and the other game types never read it. |
 | Required | For Use Map Settings. Without it a Use Map Settings game stops at the start with *Error loading scenario file.* Melee and the other game types play without it. |
-| The game accepts | Exactly 1280 bytes (64 locations) in a `VER` 59 file, and 5100 (255 locations) in `VER` 63 and 205, and Remastered's 64 and 206. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must be the full size, so a short copy refuses the map rather than overwriting part of the first. |
+| The game accepts | Exactly 1280 bytes (64 locations) in a `VER` 59 file, and 5100 (255 locations) in `VER` 63 and 205, and Remastered's 64 and 206. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must be the full size. A short copy does not overwrite part of the first: the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Each location:
@@ -1681,8 +1644,8 @@ condition and action.
 
 Only Use Map Settings reads the map's triggers. Melee and the other game types run
 triggers of their own, built into the game, and never read this section. Remastered's map
-list reads it for every map, to see whether the map uses EUD triggers, so there a map with
-no `TRIG` section is refused, even for melee.
+list reads it for every map, to see whether the map uses EUD triggers, so Remastered
+rejects a map with no `TRIG` section, even for melee.
 
 When the game loads the triggers, it hands each player in the game a copy of every trigger
 that runs for them, and drops the rest. Which owners that covers is in the trigger
@@ -1695,8 +1658,8 @@ reference, under [Who a trigger runs for](triggers.md#who-a-trigger-runs-for).
 | --- | --- |
 | Size | 2400 bytes per trigger. |
 | Read by | The game, at the start of a Use Map Settings game. Melee and the other game types never read it. |
-| Required | For Use Map Settings. Without it a Use Map Settings game stops at the start with *Error loading scenario file.* Melee and the other game types play without it. In StarCraft: Remastered every map needs it, whatever the game type: its map list reads the triggers, and shows a map without them, or with a length that is not whole triggers, as *Invalid Scenario*. |
-| The game accepts | Whole triggers only. A length that is not a multiple of 2400 refuses the map. |
+| Required | For Use Map Settings. Without it a Use Map Settings game stops at the start with *Error loading scenario file.* Melee and the other game types play without it. StarCraft: Remastered needs it for every game type: its map list reads the triggers, and shows a map with no `TRIG`, or one whose length is not a multiple of 2400, as *Invalid Scenario*. |
+| The game accepts | Whole triggers only. If the length is not a multiple of 2400, the game rejects the map. |
 | More than one copy | The copies are joined into one list: the records of all of them, in file order. |
 | In scmJS | Read, and written again when you change what it holds. |
 
@@ -1747,8 +1710,8 @@ name in its place. How much of the name and description each game shows is under
 | Size | 4 bytes. |
 | Read by | The game, for the map list. It reads it again when a game is created and when it starts. |
 | Required | Yes. Without it the map list shows the map as *Invalid Scenario*, and it cannot be played. |
-| The game accepts | Exactly 4 bytes. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 4 bytes. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -1764,12 +1727,11 @@ Layout:
 The four forces: which force each of Players 1 to 8 is in, each force's name, and its
 settings. Players 9 to 12 are in no force.
 
-A `FORC` shorter than 20 bytes is filled out with zeros, and a longer one refuses the map.
-A force whose name is string 0 is called Force 1 to Force 4, and one whose name is a
-number past the end of the string table has no name. StarCraft 1.16.1 shows only the first
-29 bytes of a force's name, and so does Remastered (found playing it). Only a human,
-computer, rescuable or neutral slot is put in a force; an Inactive or closed one is in
-none.
+A `FORC` shorter than 20 bytes is padded with zeros, and the game rejects the map when it
+is longer. A force whose name is string 0 is called Force 1 to Force 4, and one whose name
+is a number past the end of the string table has no name. Both 1.16.1 and Remastered show
+only the first 29 bytes of a force's name. Only a human, computer, rescuable or neutral
+slot is put in a force; an Inactive or closed one is in none.
 
 <!-- generated: section FORC -->
 | Name | `FORC` (46 4F 52 43) |
@@ -1777,8 +1739,8 @@ none.
 | Size | 20 bytes. |
 | Read by | The game, for the map list. It reads it again when a game is created and when it starts. |
 | Required | Yes. Without it the map list shows the map as *Invalid Scenario*, and it cannot be played. |
-| The game accepts | Up to 20 bytes. A shorter section is filled out with zeros; a longer one refuses the map. |
-| More than one copy | The last copy replaces the others. A copy shorter than 20 bytes is filled out with zeros. |
+| The game accepts | Up to 20 bytes. A shorter section is padded with zeros. With a longer one the game rejects the map. |
+| More than one copy | The last copy replaces the others. A copy shorter than 20 bytes is padded with zeros. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -1831,9 +1793,8 @@ StarEdit's list of the sounds in the map: the name of each sound file in the arc
 string number. The game does not read it. A Play WAV or Transmission action stores the
 string number of its sound itself, not a place in this list.
 
-StarCraft 1.16.1 plays only WAV files. Remastered also plays Ogg Vorbis: a Play WAV of an
-`.ogg` file in the archive was heard in a `VER` 205 map and in a `VER` 206 one (found
-playing Remastered).
+StarCraft 1.16.1 plays only WAV files. Remastered also plays Ogg Vorbis: a Play WAV action
+can name an `.ogg` file in the archive, in a `VER` 205 or 206 map.
 
 <!-- generated: section WAV -->
 | Name | `WAV␠` (57 41 56 20) |
@@ -1863,8 +1824,8 @@ then `UNIx` on top, if the file has one. Only Use Map Settings reads either.
 | Size | 4048 bytes. |
 | Read by | The game, at the start of a Use Map Settings game, in a `VER` 59 or 63 file, or Remastered's 64. A Brood War file's copy is never read. |
 | Required | For Use Map Settings in a StarCraft 1.00 or hybrid file (`VER` 59 or 63), and in Remastered's `VER` 64. |
-| The game accepts | Exactly 4048 bytes. Any other length refuses the map. |
-| More than one copy | Combined entry by entry: a copy changes only the entries it marks as not using the game's own values, and every other entry keeps what an earlier copy gave it. |
+| The game accepts | Exactly 4048 bytes. With any other length the game rejects the map. |
+| More than one copy | Combined entry by entry. A copy changes only the entries it sets to use this section's values. Every other entry keeps what an earlier copy set. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -1896,8 +1857,8 @@ has [`UPGx`](#upgx) in its place; in an older file the game reads this table and
 | Size | 598 bytes. |
 | Read by | The game, at the start of a Use Map Settings game, in a `VER` 59 or 63 file, or Remastered's 64. A Brood War file's copy is never read. |
 | Required | For Use Map Settings in a StarCraft 1.00 or hybrid file (`VER` 59 or 63), and in Remastered's `VER` 64. |
-| The game accepts | Exactly 598 bytes. Any other length refuses the map. |
-| More than one copy | Combined entry by entry: a copy changes only the entries it marks as not using the game's own values, and every other entry keeps what an earlier copy gave it. |
+| The game accepts | Exactly 598 bytes. With any other length the game rejects the map. |
+| More than one copy | Combined entry by entry. A copy changes only the entries it sets to use this section's values. Every other entry keeps what an earlier copy set. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -1925,8 +1886,8 @@ table and then `TECx` on top, if the file has one. Only Use Map Settings reads e
 | Size | 216 bytes. |
 | Read by | The game, at the start of a Use Map Settings game, in a `VER` 59 or 63 file, or Remastered's 64. A Brood War file's copy is never read. |
 | Required | For Use Map Settings in a StarCraft 1.00 or hybrid file (`VER` 59 or 63), and in Remastered's `VER` 64. |
-| The game accepts | Exactly 216 bytes. Any other length refuses the map. |
-| More than one copy | Combined entry by entry: a copy changes only the entries it marks as not using the game's own values, and every other entry keeps what an earlier copy gave it. |
+| The game accepts | Exactly 216 bytes. With any other length the game rejects the map. |
+| More than one copy | Combined entry by entry. A copy changes only the entries it sets to use this section's values. Every other entry keeps what an earlier copy set. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -1975,7 +1936,7 @@ Each byte names a colour slot, and the player takes the colour that slot had bef
 section was read. Slot 0 is Player 1's, slot 1 Player 2's and so on, and the table below
 names each by its usual colour. So a byte naming the player's own slot leaves its colour
 alone, and two players whose bytes name each other's slots swap colours. Only the twelve
-colours 0 to 11 work here: 1.16.1 gives a wrong colour for 12 and up, and Remastered skips
+colours 0 to 11 work here: 1.16.1 shows a wrong colour for 12 and up, and Remastered skips
 such a value, which leaves the player its usual colour. In Remastered a [`CRGB`](#crgb)
 Custom colour can give the player any colour.
 
@@ -1985,8 +1946,8 @@ Custom colour can give the player any colour.
 | Size | 8 bytes. |
 | Read by | The game, at the start of every game, in a Brood War file (`VER` 205, or Remastered's 206). In a `VER` 59, 63 or 64 file the game never reads it. |
 | Required | In a Brood War file (`VER` 205, or Remastered's 206). Without it every game on the map stops at the start with *Error loading scenario file.* |
-| The game accepts | Exactly 8 bytes. Any other length refuses the map. |
-| More than one copy | Each copy rearranges the colours as the copy before left them, so two copies that swap the same two colours put them back. |
+| The game accepts | Exactly 8 bytes. With any other length the game rejects the map. |
+| More than one copy | Each copy is applied to the colours as the previous copy left them, so two copies that swap the same two colours cancel out. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -2032,8 +1993,8 @@ at in the 15 upgrades Brood War added are set only when Brood War is on.
 | Size | 2318 bytes. |
 | Read by | The game, at the start of a Use Map Settings game, in a file of any revision. |
 | Required | For Use Map Settings in a Brood War file (`VER` 205, or Remastered's 206). In a `VER` 59, 63 or 64 file it is optional, and read after the original table when present. |
-| The game accepts | Exactly 2318 bytes. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 2318 bytes. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -2058,8 +2019,8 @@ with the 20 abilities Brood War added is set only when Brood War is on.
 | Size | 1672 bytes. |
 | Read by | The game, at the start of a Use Map Settings game, in a file of any revision. |
 | Required | For Use Map Settings in a Brood War file (`VER` 205, or Remastered's 206). In a `VER` 59, 63 or 64 file it is optional, and read after the original table when present. |
-| The game accepts | Exactly 1672 bytes. Any other length refuses the map. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 1672 bytes. With any other length the game rejects the map. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -2083,8 +2044,8 @@ Layout:
 | Size | 4168 bytes. |
 | Read by | The game, at the start of a Use Map Settings game, in a file of any revision. |
 | Required | For Use Map Settings in a Brood War file (`VER` 205, or Remastered's 206). In a `VER` 59, 63 or 64 file it is optional, and read after the original table when present. |
-| The game accepts | Exactly 4168 bytes. Any other length refuses the map. |
-| More than one copy | Combined entry by entry: a copy changes only the entries it marks as not using the game's own values, and every other entry keeps what an earlier copy gave it. |
+| The game accepts | Exactly 4168 bytes. With any other length the game rejects the map. |
+| More than one copy | Combined entry by entry. A copy changes only the entries it sets to use this section's values. Every other entry keeps what an earlier copy set. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -2145,8 +2106,8 @@ the first column.
 | Size | 794 bytes. |
 | Read by | The game, at the start of a Use Map Settings game, in a file of any revision. |
 | Required | For Use Map Settings in a Brood War file (`VER` 205, or Remastered's 206). In a `VER` 59, 63 or 64 file it is optional, and read after the original table when present. |
-| The game accepts | Exactly 794 bytes. Any other length refuses the map. |
-| More than one copy | Combined entry by entry: a copy changes only the entries it marks as not using the game's own values, and every other entry keeps what an earlier copy gave it. |
+| The game accepts | Exactly 794 bytes. With any other length the game rejects the map. |
+| More than one copy | Combined entry by entry. A copy changes only the entries it sets to use this section's values. Every other entry keeps what an earlier copy set. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -2173,8 +2134,8 @@ Layout:
 | Size | 396 bytes. |
 | Read by | The game, at the start of a Use Map Settings game, in a file of any revision. |
 | Required | For Use Map Settings in a Brood War file (`VER` 205, or Remastered's 206). In a `VER` 59, 63 or 64 file it is optional, and read after the original table when present. |
-| The game accepts | Exactly 396 bytes. Any other length refuses the map. |
-| More than one copy | Combined entry by entry: a copy changes only the entries it marks as not using the game's own values, and every other entry keeps what an earlier copy gave it. |
+| The game accepts | Exactly 396 bytes. With any other length the game rejects the map. |
+| More than one copy | Combined entry by entry. A copy changes only the entries it sets to use this section's values. Every other entry keeps what an earlier copy set. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -2200,36 +2161,37 @@ of any revision:
 - **Palette** gives the player a colour from the palette. Any mode above 3 counts as
   Palette.
 
-Which palette colour depends on the revision. The third byte of a Palette entry is a
-colour number from the table under [`COLR`](#colr), 0 to 21, and the lobby shows it; it
-shows a Custom entry as *Map specified*. In a Brood War file (`VER` 205 or 206) the game
-then applies `COLR` over it: a `VER` 206 test map whose Palette entries said Blue, Orange
-and Pink played with every player in its `COLR` colour. A `VER` 59, 63 or 64 file has no
-`COLR` to read, so there the third byte is the player's colour: a Hybrid test map's
-Palette entry saying Orange played orange. scmJS writes the `COLR` colour into the third
-byte, so the two agree in every revision, and in a `VER` 59, 63 or 64 file it writes
-`CRGB` whenever a colour is not the slot's own, since that is the only way those colours
-reach the game. StarCraft 1.16.1 reads neither section in those files.
+Which colour a Palette entry gives depends on the revision. Its third byte is a colour
+number from the table under [`COLR`](#colr), 0 to 21, and the lobby shows that colour. In
+a Brood War file (`VER` 205 or 206) the game then applies `COLR` over it, so in the game
+the player has its `COLR` colour. In a `VER` 59, 63 or 64 file the game does not read
+`COLR`, so the third byte is the player's colour. StarCraft 1.16.1 reads neither section
+in those files.
 
-Custom was checked in a game, in `VER` 206, 205 and 63 files: the player's units took the
-stored colour. So Custom is the way to give a player one of Remastered's colours past the
-first twelve, or any other colour. Random and Player choice were played in a `VER` 63
-file: the lobby showed both as Random, Player choice as a list the player can change, and
-each game gave those players a different colour, once black, one of the colours past the
-first twelve.
+A Custom entry gives the player's units the stored colour, in every revision. The lobby
+shows it as *Map specified*. Use Custom to give a player one of Remastered's colours past
+the first twelve, or any other colour.
 
-All of these were single-player games against computers (found playing Remastered). What a
-game with several people does with Random, Player choice and Palette entries has not been
-played.
+The lobby shows Random and Player choice both as Random, and lets the player change a
+Player choice entry. A random colour is not limited to the first twelve: it can be one of
+the later colours, such as Black.
+
+scmJS writes the `COLR` colour into the third byte of a Palette entry, so the two agree in
+every revision. In a `VER` 59, 63 or 64 file it writes `CRGB` whenever a player's colour
+is not the slot's default, because that is the only way the colour reaches the game.
+
+Not tested: Random, Player choice and Palette entries in a game with more than one human
+player; Random and Player choice in a `VER` 205 or 206 file; and Custom in a `VER` 59 or
+64 file.
 
 <!-- generated: section CRGB -->
 | Name | `CRGB` (43 52 47 42) |
 | --- | --- |
 | Size | 32 bytes. |
-| Read by | StarCraft: Remastered only, for the map list, in a file of any revision. 1.16.1 does not know it. |
+| Read by | StarCraft: Remastered only, for the map list, in a file of any revision. 1.16.1 does not know the section. |
 | Required | No. |
-| The game accepts | Exactly 32 bytes. Any other length shows the map as *Invalid Scenario*. |
-| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the map is refused. |
+| The game accepts | Exactly 32 bytes. With any other length the map list shows the map as *Invalid Scenario*. |
+| More than one copy | The last copy replaces the others. Every copy must still be the right size, or the game rejects the map. |
 | In scmJS | Read, and written again when you change what it holds. |
 
 Layout:
@@ -2549,12 +2511,12 @@ Jungle World, Desert, Ice and Twilight, which share one numbering:
 
 ## In the source
 
-For developers. Where the editor's code for each part of this reference is.
+For developers: where scmJS's code for each part of this reference is.
 
 | What | Where |
 | --- | --- |
 | Reading and writing the run of sections, repeats and odd lengths | `src/formats/chk/reader.ts` |
-| Each section's size and how the editor combines repeated copies | `src/formats/chk/sections/registry.ts` |
+| Each section's size and how scmJS combines repeated copies | `src/formats/chk/sections/registry.ts` |
 | What the game reads, needs and accepts, behind this page's game rows and pictures | `scripts/lib/chk-game.mjs` |
 | The same rules as Check Map applies them | `src/formats/chk/game.ts` |
 | The codecs, and the flag values in the tables here | `src/formats/chk/sections/*.ts` |

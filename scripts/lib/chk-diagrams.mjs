@@ -458,7 +458,7 @@ function repeatsSvg(defs) {
 
   // Row 2: each copy is written over the start of the same space.
   y += 124;
-  parts.push(text(lx, y + 14, "Each copy is written over the start of the same space", { size: 14, anchor: "start", weight: 600 }));
+  parts.push(text(lx, y + 14, "Each copy is written over the start of the same buffer", { size: 14, anchor: "start", weight: 600 }));
   const cols = 8, rows = 4, cell = 18;
   const mini = (x0, y0, n, fill) => {
     const out = [];
@@ -504,7 +504,7 @@ function repeatsSvg(defs) {
   parts.push(text(rx + 156, y + 70, "it sets; a dash keeps the default.", { size: 12, anchor: "start" }));
   parts.push(text(lx, y + 96, `Sections: ${modes.entries.join(", ")}.`, { size: 11, anchor: "start", fill: MUTED }));
 
-  return svg(760, y + 112, "What the game does with a second copy of a section", "Four ways StarCraft combines repeated sections. For most, the last copy replaces the others. For the terrain and the fog, each copy is written over the start of the same space, so a half-length second MTXM rewrites the top half of the map. For units, sprites, triggers and briefings, the copies are joined into one list. The unit, upgrade and ability settings tables are combined entry by entry.", parts.join("\n"));
+  return svg(760, y + 112, "What the game does with a second copy of a section", "Four ways StarCraft combines repeated sections. For most, the last copy replaces the others. For the terrain and the fog, each copy is written over the start of the same buffer, so a half-length second MTXM rewrites the top half of the map. For units, sprites, triggers and briefings, the copies are joined into one list. The unit, upgrade and ability settings tables are combined entry by entry.", parts.join("\n"));
 }
 
 /* ── Picture 6: one doodad in four sections ─────────────── */
@@ -893,7 +893,7 @@ function readsSvg(defs) {
   parts.push(lines(ox, foot, [
     `Never read by the game: ${GAME_NEVER.map(sectionLabel).join(", ")}.`,
     `TYPE is looked for but not read. VER is checked before every read. StarCraft: Remastered's`,
-    `map list also needs TRIG, so it refuses a map without one whatever the game type.`,
+    `map list also needs TRIG, so it rejects a map without one, whatever the game type.`,
     `Read only by StarCraft: Remastered: ${REMASTERED_ONLY.join(" and ")}.`,
   ], { size: 11.5, fill: MUTED }));
   return svg(760, foot + 62, "Which sections each read needs", "A grid of the sections StarCraft 1.16.1 reads against its reads: the map list, the start of a melee game, the start of a Use Map Settings game, each by file revision, and the briefing. A filled dot means the read fails without the section; a ring means the section is read when present. StarCraft: Remastered also needs TRIG in the map list.", parts.join("\n"));
@@ -931,7 +931,7 @@ function walkSvg() {
   const f = section(e, y, "OWNR", 12, 12, { tint: NEED_FILL });
   section(f, y, "SIDE", 12, 12, { tint: NEED_FILL });
   hop(a + 4, b, y, "8 + 2"); hop(b + 4, c, y, "8 + 4"); hop(c + 4, d, y, "8 + 6"); hop(d + 4, e, y, "8 + 2"); hop(e + 4, f, y, "8 + 12");
-  parts.push(text(c + 4 * byte + 3 * byte, y + barH + 16, "a name it does not know: passed over", { size: 11, fill: MUTED }));
+  parts.push(text(c + 4 * byte + 3 * byte, y + barH + 16, "a name it does not know: skipped", { size: 11, fill: MUTED }));
 
   // Row 2: a negative length.
   y += 108;
@@ -960,12 +960,12 @@ function walkSvg() {
 
   const foot = y + barH + 56;
   parts.push(lines(ox, foot, [
-    "A section that runs past the end is still kept, and the walk stops after it. It refuses the map only if a read takes that",
-    "section, as every read checks a section's bytes are really there. Fewer than 8 bytes after the last section are ignored.",
-    "A protector hides a second SPRP this way, and the map list shows the name it points at. A length of −8 lands on the",
-    "same header again, for ever: the game hangs.",
+    "A section that runs past the end is still kept, and the walk stops after it. The game rejects the map only if a read",
+    "uses that section, as every read checks that a section's bytes are all there. Fewer than 8 bytes after the last section",
+    "are ignored. A negative length is how a protector hides a second SPRP, and the map list shows the name it points at.",
+    "A length of −8 lands on the same header every time, and the game hangs.",
   ], { size: 11.5, fill: MUTED }));
-  return svg(760, foot + 56, "How the game finds the sections", "Each section is an 8-byte header, a name and a length, followed by its data, and the next header comes straight after. A name the game does not know is passed over. A negative length jumps backwards, so the game reads bytes again as new headers. A length past the end of the file stops the walk; the section is kept and refuses the map only if a read needs it.", parts.join("\n"));
+  return svg(760, foot + 56, "How the game finds the sections", "Each section is an 8-byte header, a name and a length, followed by its data, and the next header comes straight after. A name the game does not know is skipped. A negative length jumps backwards, so the game reads bytes again as new headers. A length past the end of the file stops the walk; the section is kept, and the game rejects the map only if a read needs it.", parts.join("\n"));
 }
 
 /** Picture: the VCOD check, from the player slots to the verdict. */

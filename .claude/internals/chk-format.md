@@ -286,3 +286,43 @@ Editor audit against the game (private evidence in
   first choice, so ordinary saves and `tests/maps/` keep their bytes.
 - Check Map has no "STR holds 1024" error: 1024 is StarEdit's table, the game reads string 1500
   (AUD S1500). STRx keeps its 65,535 check.
+
+### How the reference is worded, and where its evidence is recorded
+
+`docs/chk-format.md` states each rule once, in the present tense, and says which game it
+holds for. It does not say how the rule was learned: no "(found playing Remastered)",
+"(checked against 1.16.1)", no accounts of a test map and what it showed, no "has been
+studied" or "still open". Those read as a lab notebook, and the user asked for them to go
+(2026-12-04). The **Sources** paragraph at the top is the one place provenance is
+mentioned; what has not been tested is one "Not tested:" sentence on the section's page
+(only `CRGB` has one). The same goes for vocabulary: the game *rejects* a map, *skips* a
+name or a copy, *accepts* a length, *pads* with zeros, writes copies into a *buffer* —
+not "refuses", "passes over", "takes", "fills out", "space". The generated rows
+(`COPY_RULES`, `REMASTERED_*` in `chk-game.mjs`, `gameSizeText` and the sizes table in
+`chk-reference.mjs`) and the diagram captions use the same words.
+
+The evidence the page no longer carries, by claim (R-numbers are the Remastered probes in
+the user's maps folder; the 1.16.1 runs are the ledger in *What the game does* above):
+
+- **Read in Remastered's loader and played:** the per-string encoding with the loose
+  Korean test ("Ärger Don’t" → Hangul on an English client, probe R6), `<MISSING>` for a
+  string outside the table, the map list's uncut name and description and the lobby's
+  31 UTF-8 bytes, a colour code carrying over a line break, a force name's 29 bytes.
+- **Played in Remastered only (not read in its code):** a map with no `MBRF` starts with
+  no briefing; a Marine placed on water is removed with the warning; Ogg Vorbis from a
+  Play WAV in a `VER` 205 and a 206 map; `CRGB` Custom in `VER` 63, 205 and 206 (59 and
+  64 not played); Random and Player choice in `VER` 63 only, where one game dealt Black;
+  Palette under `COLR` in 206 (R13) and by its third byte in 63. Every one of these was a
+  single-player game against computers.
+- **Read in Remastered's code, not played:** the bottom rows of `MTXM` made unwalkable,
+  `THG2` reading only flags 0x1000 and 0x8000, the `STRx` minimum of 4, `VER` 64 or 206
+  with no string table.
+- **1.16.1 only:** `UPRP` slots used by a plain Create Unit; `MRGN` boxes used as stored
+  (inverted across, and across and down). In Remastered only Bring on an inverted box was
+  played.
+- Of the thirteen "same in Remastered" rules the page used to list, the twelve probes
+  confirmed nine (lengths, 1.00 with 255 locations and no `MASK`, no `COLR`, start
+  locations from the last `UNIT`, the cloaked Ghost, `UNIx` over `UNIS`, a never-read
+  section past the end of the file, the `SIDE`/`UNIT` slot rules, the unplaceable unit);
+  what a melee game keeps, `VCOD`, the `MRGN` sizes and the settings tables' lengths come
+  from the loader read alone.

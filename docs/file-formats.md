@@ -101,7 +101,7 @@ the record, not the terrain: the tiles are in the scenario like any others.
 
 The scenario is a flat sequence of sections, each a four-character name, a length and that
 many bytes of data: `MTXM` holds the terrain, `UNIT` the placed units, `TRIG` the
-triggers. The [CHK format reference](chk-format.md) has a page for every section, and
+triggers. The [CHK format reference](chk-format.md) has an entry for every section, and
 explains what the game does when a file [repeats a
 section](chk-format.md#repeated-sections) or [gives one an odd
 length](chk-format.md#odd-lengths). Map protectors rely on those cases: a protected map is
@@ -132,25 +132,33 @@ editor shows the `STR` text players see.
 
 The editor never renumbers the table on save, because sections it carries as bytes still
 point at the old numbers. A string that is no longer used is blanked, not removed. `STR`
-counts its offsets in 16 bits, so its text must fit in 64 KB. Save refuses a map whose
-strings go past that, and Check Map says which strings they are. To fix it, shorten the
-text, or move the map to a Remastered revision, whose `STRx` table has no such limit. A
-string table is written back exactly as it was opened until some of its text changes, so
-only a table you have edited can be refused.
+counts its offsets in 16 bits, so every string has to start within the first 64 KB. When
+an edited table does not fit as it is laid out, the editor stores each string that is the
+ending of another inside that string and puts the longest string last. Save refuses a
+table that still does not fit, and Check Map says which strings are past the limit. To fix
+it, shorten the text, or move the map to a Remastered revision, whose `STRx` table has no
+such limit. A string table is written back exactly as it was opened until some of its text
+changes, so only a table you have edited can be refused.
 
-The table does not say which character encoding its text is in. The editor guesses as the
-game would read it and shows the guess in Scenario ▸ Map Revision, where you can change
-it. The text is written back in that encoding. A character the encoding cannot hold is
-written as `?`, and Check Map and the Save dialog report it. The
-[`STR`](chk-format.md#str) page says how the guess is made.
+The table does not say which character encoding its text is in, so the editor guesses. It
+reads the table as UTF-8 when it is valid UTF-8. Otherwise it tries each of the code pages
+StarEdit wrote (Korean, Japanese, Chinese, Russian and Western), keeps those that decode
+the bytes without error, and scores each by how much of the non-ASCII text falls in that
+code page's own script. Korean and Chinese bytes are often valid in each other's code
+page, so a tie goes to Korean; when nothing scores, the guess is Windows-1252, which
+decodes anything. The guess is shown in Scenario ▸ Map Revision, where you can change it,
+and the text is written back in that encoding. A character the encoding cannot hold is
+written as `?`, and Check Map and the Save dialog report it. How each game reads the text
+is under [Text encoding](chk-format.md#text-encoding) in the reference.
 
 ### Known and unknown sections
 
 The [CHK format reference](chk-format.md#sections) lists every section the editor knows.
 It decodes all of them into its own model and re-encodes them when you change them, except
 `VCOD`, `IVER` and `IVE2`, which it only carries as bytes. Any other section is carried
-through untouched. Tools ▸ Check Map reports a section the game requires and the file
-lacks as an error.
+through untouched. `IOWN` is StarEdit's copy of `OWNR`: the editor writes both with the
+same values, and Check Map warns when a file's two disagree. Tools ▸ Check Map reports a
+section the game requires and the file lacks as an error.
 
 Two sections are rewritten without an edit, because the game would refuse the file as it
 stands:
@@ -253,7 +261,10 @@ What the revision changes in the file:
   versions new names: a 1.00 map carries the original five, a Brood War map the `x` five,
   and a hybrid both (the [CHK format reference](chk-format.md#revisions) lists the pairs).
   The editor reads them as the game does, and writes whichever layouts the revision calls
-  for plus any the file already carried, so a hybrid map stays a hybrid.
+  for plus any the file already carried, so a hybrid map stays a hybrid. When a change to
+  one of the tables is saved, both tables of the pair are written with matching values,
+  and the columns only the `x` tables have (the Brood War upgrades, abilities and weapons)
+  stay as they were in the file.
 - **Locations.** A 1.00 file has 64 location slots and every later revision 255, the only
   sizes the game accepts. A 1.00 map is saved with its first 64, and Check Map names any
   location past them.
@@ -268,7 +279,10 @@ Brood War, the settings tables of the new layout from the game's defaults — so
 still starts in the game. Tables the new revision no longer needs stay in the file, and
 the Save dialog lists every section it will write. A map moved to StarCraft 1.00 or Hybrid
 whose players do not have their slots' own colours gains a `CRGB`, the only place
-Remastered reads colours in those revisions.
+Remastered reads colours in those revisions. In those revisions the editor writes `CRGB`
+whenever a player's colour is not the slot's own, and in every revision it writes the
+`COLR` colour into the third byte of a `CRGB` Palette entry, so the lobby and the game
+agree.
 
 ## New maps
 

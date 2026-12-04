@@ -59,11 +59,11 @@
   section dirty. `create.ts` starts a new map UTF-8. `decodeTbl` (`dat/tbl.ts`) guesses the same way,
   so a localized `stat_txt.tbl` names units in its own language.
 - To model a new section: add a codec in `sections/`, decode it in `parseScenario`, add a case to
-  `encodeSection`, and add a `tests/chk.test.ts` round-trip. A new *registry* entry also needs a page
+  `encodeSection`, and add a `tests/chk.test.ts` round-trip. A new section in the registry also needs an entry
   in `docs/chk-format.md` and a layout in `scripts/lib/chk-reference.mjs#LAYOUTS`
   (`tests/chkReference.test.ts` fails without them): the reference's facts table, index, value and
   flag tables are generated from the registry, `create.ts`, `scenario.ts` (`APPEND_ORDER`,
-  exported for it, `MAP_VERSIONS`, `MODELLED_SECTIONS`) and the codecs' flag consts by
+  exported for it, `MAP_VERSIONS`) and the codecs' flag consts by
   `npm run docs:reference`; the layouts are written in that module and held to the encoders by
   the test (sizes for every section, offsets for UNIT/THG2/DD2/MRGN/UPRP and the UNIS/UPGS/TECS
   columns). The index's "Holds" column is each page's first sentence, so the prose stays in the doc.
@@ -131,10 +131,13 @@
   `settings.test.ts`, `data-settings.test.ts`, `trigger.test.ts`, `briefing.test.ts` and
   `cuwp.test.ts` re-encode Blizzard's maps and skip without them, so a green run on a clone (or CI)
   has not exercised them. Run them locally before changing anything under `src/formats/`.
-- **The public docs' split.** `docs/file-formats.md` is the map maker's account (what Save keeps, the
-  archive, revisions, protected maps); the text-encoding guess and everything byte-level live in
-  `docs/chk-format.md` (the encoding guess is on the `STR` page, the `ISOM` explanation is the
-  appendix *The isometric record explained* at the end, after every section's page).
+- **The public docs' split.** `docs/chk-format.md` is the format and what the two games do with it,
+  and says nothing of what scmJS does: no "In scmJS" row, no "scmJS writes…" sentences. Everything
+  the editor does with a file lives in `docs/file-formats.md` (what Save keeps and rewrites, the
+  archive, revisions, protected maps, how the text encoding is guessed, how an overflowing `STR` is
+  packed, `IOWN` kept equal to `OWNR`, when `CRGB` is written). The one mention in the reference is
+  the intro's link there. The `ISOM` explanation is the appendix *The isometric record explained*
+  at the end, after every section's entry.
 
 ### The reference's extras: ISOM model, examples, pictures, chk.ksy
 
@@ -185,7 +188,7 @@ go under it with a leader, staggered.
 
 ### What the game does: `scripts/lib/chk-game.mjs`
 
-The reference's game facts (Read by, Required, The game accepts, More than one copy, the
+The reference's game facts (the game's half of Size, Read by, Required, More than one copy, the
 index's Map list / Melee / Use Map Settings columns, the "game reads" and "game sizes"
 blocks, and the pictures `chk-load`, `chk-reads`, `chk-walk`, `chk-repeats`, `chk-vcod`,
 `chk-unit-path`) come from `chk-game.mjs`, **not** from `SECTION_SPECS`. It records
@@ -294,12 +297,33 @@ holds for. It does not say how the rule was learned: no "(found playing Remaster
 "(checked against 1.16.1)", no accounts of a test map and what it showed, no "has been
 studied" or "still open". Those read as a lab notebook, and the user asked for them to go
 (2026-12-04). The **Sources** paragraph at the top is the one place provenance is
-mentioned; what has not been tested is one "Not tested:" sentence on the section's page
+mentioned; what has not been tested is one "Not tested:" sentence in the section's entry
 (only `CRGB` has one). The same goes for vocabulary: the game *rejects* a map, *skips* a
 name or a copy, *accepts* a length, *pads* with zeros, writes copies into a *buffer* —
 not "refuses", "passes over", "takes", "fills out", "space". The generated rows
 (`COPY_RULES`, `REMASTERED_*` in `chk-game.mjs`, `gameSizeText` and the sizes table in
 `chk-reference.mjs`) and the diagram captions use the same words.
+
+A second pass (2026-12-04, PR after #325) cut the repetition. What it settled:
+
+- **One home per rule.** A rule is stated in the entry of the section it belongs to; the
+  overview parts (*Lengths*, *Repeated sections*, *Where Remastered differs*, *Protected
+  maps*, *When a map will not load*) name it in a line and link. Before, the 1-byte `STR`
+  copy was told five times and the required sections listed in six places.
+- **The rows.** Name, Size, Read by, Required, More than one copy. The old *The game
+  accepts* row is folded into Size (`sizeText` + `gameSizeText`: "Exactly 12 bytes. The game
+  rejects any other length."), the *In scmJS* row is gone, and the copies row is left out
+  for a section the game never reads. `COPY_RULES.last` is the bare rule; that every copy
+  must still be the right size is said once, under *Repeated sections*.
+- **"Entry" and "this reference", not "page".** The docs site makes every `##` its own
+  page, and on GitHub the whole file is one, so "page" is wrong in one of the two wherever
+  it is used. A section's part is its *entry*; the whole document is *this reference*.
+  Each entry therefore has to stand alone: its rows state its own rules in full.
+- **No "Remastered does the same".** *Where Remastered differs* opens by saying the two
+  games agree except for its list, so an entry mentions Remastered only where it differs.
+- An entry's intro does not restate its rows (who reads it, whether it is required).
+  "Abilities", not "technologies". Text codes and player types are printed with a colon or
+  a comma where the UI strings have a dash (`textCodeTable`, `valueTable`).
 
 The evidence the page no longer carries, by claim (R-numbers are the Remastered probes in
 the user's maps folder; the 1.16.1 runs are the ledger in *What the game does* above):

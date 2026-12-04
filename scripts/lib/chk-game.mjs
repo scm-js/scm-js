@@ -143,17 +143,17 @@ export const GAME_COPIES = {
 };
 
 export const COPY_RULES = {
-  never: "The game never reads its contents, so extra copies have no effect.",
-  last: "The last copy replaces the others. Every copy must still be the right size, or the game rejects the map.",
-  anyLast: "The last copy replaces the others, whatever its length: a 1-byte copy replaces the real table, and the map loses its text. Remastered skips a copy shorter than 2 bytes, and in a `VER` 64 or 206 file a `STRx` of 4 bytes or more replaces it.",
-  padded: "The last copy replaces the others. A copy shorter than 20 bytes is padded with zeros.",
-  whole: "The last copy replaces the others. Every copy must be the full size. A short copy does not overwrite part of the first: the game rejects the map.",
-  every: "Every copy is checked, and the game rejects the map if any copy fails. A good copy after a bad one does not help.",
+  never: null, // the game never reads the section, so the page has no row for it
+  last: "The last copy replaces the others.",
+  anyLast: "The last copy replaces the others, even one too short to hold a string: after a 1-byte copy the map has no text. Remastered skips a copy shorter than 2 bytes, and in a `VER` 64 or 206 file a `STRx` replaces it.",
+  padded: "The last copy replaces the others.",
+  whole: "The last copy replaces the others. A short copy is not written over part of an earlier one: the game rejects the map.",
+  every: "Every copy is checked, and the game rejects the map if any copy fails.",
   overlay: "Each copy is written over the start of the same buffer, in file order, so a later copy replaces only as many tiles as it holds.",
-  fog: "Each copy is written over the start of the same buffer, in file order. The buffer starts with every tile unexplored, so tiles no copy reaches stay unexplored.",
-  append: "The copies are joined into one list: the records of all of them, in file order.",
+  fog: "Each copy is written over the start of the same buffer, in file order. Tiles no copy reaches stay unexplored.",
+  append: "The copies are joined into one list, in file order.",
   units: "The copies are joined into one list, with two exceptions: start locations come from the last copy alone, and an add-on or nydus canal is linked only to a unit in the same copy.",
-  entries: "Combined entry by entry. A copy changes only the entries it sets to use this section's values. Every other entry keeps what an earlier copy set.",
+  entries: "Combined entry by entry: a copy changes only the entries that use its values, and every other entry keeps what an earlier copy set.",
   compose: "Each copy is applied to the colours as the previous copy left them, so two copies that swap the same two colours cancel out.",
 };
 
@@ -163,7 +163,7 @@ export const COPY_RULES = {
  * 2026-10-15). Shown on the section's Required row and in the index.
  */
 export const REMASTERED_NEEDS = {
-  "TRIG": "StarCraft: Remastered needs it for every game type: its map list reads the triggers, and shows a map with no `TRIG`, or one whose length is not a multiple of 2400, as *Invalid Scenario*.",
+  "TRIG": "Remastered needs it for every game type, because its map list reads the triggers.",
 };
 
 /** The revisions only Remastered knows, and the 1.16.1 revision whose reads each follows. */
@@ -172,19 +172,19 @@ export const REMASTERED_VERSIONS = [
   { ver: 206, type: "RAWB", label: "Remastered 1.21+", extension: "scx", like: 205 },
 ];
 
-/** What Remastered accepts of the two sections only it reads. */
+/** The rows of the two sections only Remastered reads. `accepts` is the Size row. */
 export const REMASTERED_SECTIONS = {
   "STRx": {
-    readBy: "StarCraft: Remastered only, every time it reads a `VER` 64 or 206 file. In a file of any other revision it is never read. 1.16.1 does not know the section.",
-    required: "A `VER` 64 or 206 file needs `STR ` or `STRx`. Without either, the map list shows the map as *Invalid Scenario*.",
-    accepts: "Any length. A copy shorter than 4 bytes is skipped.",
-    copies: "The last copy of 4 bytes or more replaces the others, and replaces `STR ` whatever the file order.",
+    readBy: "Remastered only, in every read of a `VER` 64 or 206 file.",
+    required: "In a `VER` 64 or 206 file with no `STR`. With neither table, the map list shows the map as *Invalid Scenario*.",
+    accepts: "As long as its text needs. A copy shorter than 4 bytes is skipped.",
+    copies: "The last copy of 4 bytes or more replaces the others, and replaces `STR` whatever the file order.",
   },
   "CRGB": {
-    readBy: "StarCraft: Remastered only, for the map list, in a file of any revision. 1.16.1 does not know the section.",
+    readBy: "Remastered only, for the map list, in a file of any revision.",
     required: "No.",
     accepts: "Exactly 32 bytes. With any other length the map list shows the map as *Invalid Scenario*.",
-    copies: "The last copy replaces the others. Every copy must still be the right size, or the game rejects the map.",
+    copies: "The last copy replaces the others.",
   },
 };
 

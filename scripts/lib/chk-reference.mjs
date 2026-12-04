@@ -250,7 +250,7 @@ const trimName = (name) => name.trimEnd();
 const code = (name) => `\`${name.replace(/ /g, "␠")}\``;
 const hexOf = (name) => [...name].map((c) => c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")).join(" ");
 const SPELLING = { Addon: "Add-on" };
-/** Lowercases a hint's first letter to follow a dash, but not an initialism's ("AI-controlled"). */
+/** Lowercases a hint's first letter to follow a colon, but not an initialism's ("AI-controlled"). */
 const lowerFirst = (text) => (/^.[A-Z]/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
 const words = (key) => SPELLING[key] ?? key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()).replace(/ ([A-Z])(?=[a-z])/g, (_, c) => ` ${c.toLowerCase()}`);
 
@@ -273,7 +273,7 @@ function flagTable(consts, enumerated, meanings = {}) {
 
 function valueTable(kind, defs) {
   switch (kind) {
-    case "playerTypes": return ["| Value | Type |", "| --- | --- |", ...[...defs.PLAYER_TYPES].sort((a, b) => a.value - b.value).map((t) => `| ${t.value} | ${t.label}${t.hint ? ` — ${lowerFirst(t.hint)}` : ""} |`)].join("\n");
+    case "playerTypes": return ["| Value | Type |", "| --- | --- |", ...[...defs.PLAYER_TYPES].sort((a, b) => a.value - b.value).map((t) => `| ${t.value} | ${t.label}${t.hint ? `: ${lowerFirst(t.hint)}` : ""} |`)].join("\n");
     case "races": return ["| Value | Race |", "| --- | --- |", ...[...defs.PLAYER_RACES].sort((a, b) => a.value - b.value).map((r) => `| ${r.value} | ${r.label} |`)].join("\n");
     case "tilesets": return ["| Value | Tileset |", "| --- | --- |", ...defs.TILESETS.map((t, i) => `| ${i} | ${t.name} |`)].join("\n");
     case "colors": return ["| Value | Colour |", "| --- | --- |", ...defs.PLAYER_COLORS.map((c) => `| ${c.id} | ${c.name} |`)].join("\n");
@@ -299,18 +299,18 @@ const STOPS = "stops at the start with *Error loading scenario file.*";
 
 /** Where the game reads a section, in a reader's words. */
 function gameReadText(name) {
-  if (GAME_NEVER.includes(name)) return "Editors only. The game never reads it.";
+  if (GAME_NEVER.includes(name)) return "Editors only.";
   if (REMASTERED_SECTIONS[name]) return REMASTERED_SECTIONS[name].readBy;
-  if (name === "TYPE") return "Nothing. The game looks for the section before every read but never reads its contents.";
-  if (name === "VER ") return "The game, first, before every read of the map: the revision decides which sections it reads next.";
+  if (name === "TYPE") return "Nothing. The game looks for it before every read, but never reads what it holds.";
+  if (name === "VER ") return "The game, before every read.";
   const u = readsOf(name);
-  if (u.list && u.melee.length === ALL) return "The game, every time it reads the map: for the map list, at the start of every game, and for the briefing.";
-  if (u.list) return "The game, for the map list. It reads it again when a game is created and when it starts.";
-  if (u.melee.length === ALL) return "The game, at the start of every game, whatever its type.";
-  if (u.melee.length) return "The game, at the start of every game, in a Brood War file (`VER` 205, or Remastered's 206). In a `VER` 59, 63 or 64 file the game never reads it.";
-  if (u.ums.length === ALL) return "The game, at the start of a Use Map Settings game. Melee and the other game types never read it.";
-  if (u.ums.length && u.umsOptional.length) return "The game, at the start of a Use Map Settings game, in a file of any revision.";
-  if (u.ums.length) return "The game, at the start of a Use Map Settings game, in a `VER` 59 or 63 file, or Remastered's 64. A Brood War file's copy is never read.";
+  if (u.list && u.melee.length === ALL) return "The game, in every read: the map list, the start of a game, and the briefing.";
+  if (u.list) return "The game, for the map list.";
+  if (u.melee.length === ALL) return "The game, at the start of every game.";
+  if (u.melee.length) return "The game, at the start of every game, in a Brood War file (`VER` 205 or 206).";
+  if (u.ums.length === ALL) return "The game, at the start of a Use Map Settings game.";
+  if (u.ums.length && u.umsOptional.length) return "The game, at the start of a Use Map Settings game.";
+  if (u.ums.length) return "The game, at the start of a Use Map Settings game, in a `VER` 59, 63 or 64 file.";
   if (u.briefing) return "The game, for the briefing of a Use Map Settings game.";
   throw new Error(`No reading rule for "${name}"`);
 }
@@ -320,30 +320,30 @@ function gameRequiredText(name) {
   if (REMASTERED_SECTIONS[name]) return REMASTERED_SECTIONS[name].required;
   if (GAME_NEVER.includes(name) || REMASTERED_ONLY.includes(name) || name === "TYPE") return "No.";
   const u = readsOf(name);
-  if (u.list) return "Yes. Without it the map list shows the map as *Invalid Scenario*, and it cannot be played.";
-  if (u.melee.length === ALL) return `Yes. Without it the map is listed, but every game on it ${STOPS}`;
-  if (u.melee.length) return `In a Brood War file (\`VER\` 205, or Remastered's 206). Without it every game on the map ${STOPS}`;
-  if (u.ums.length === ALL) return `For Use Map Settings. Without it a Use Map Settings game ${STOPS} Melee and the other game types play without it.`;
-  if (u.ums.length && u.umsOptional.length) return "For Use Map Settings in a Brood War file (`VER` 205, or Remastered's 206). In a `VER` 59, 63 or 64 file it is optional, and read after the original table when present.";
-  if (u.ums.length) return "For Use Map Settings in a StarCraft 1.00 or hybrid file (`VER` 59 or 63), and in Remastered's `VER` 64.";
-  if (u.briefing) return "No. Without it there is no briefing, and nothing else changes.";
+  if (u.list) return "Yes. Without it the map list shows the map as *Invalid Scenario*.";
+  if (u.melee.length === ALL) return `Yes. Without it every game on the map ${STOPS}`;
+  if (u.melee.length) return `In a Brood War file. Without it every game on the map ${STOPS}`;
+  if (u.ums.length === ALL) return `For Use Map Settings. Without it such a game ${STOPS}`;
+  if (u.ums.length && u.umsOptional.length) return "For Use Map Settings in a Brood War file (`VER` 205 or 206). In a `VER` 59, 63 or 64 file it is optional, and read after the original table.";
+  if (u.ums.length) return "For Use Map Settings in a `VER` 59, 63 or 64 file.";
+  if (u.briefing) return "No. Without it there is no briefing.";
   throw new Error(`No requirement rule for "${name}"`);
 }
 
-/** The lengths the game accepts. */
+const REJECTS = "The game rejects any other length.";
+/** A byte count, with a thousands separator from 10,000 up, as the prose writes them. */
+const bytes = (n) => (n >= 10000 ? n.toLocaleString("en-US") : String(n));
+
+/** What the game makes of a length other than the section's own; null where it never reads the section. */
 function gameSizeText(name, layout) {
-  if (REMASTERED_SECTIONS[name]) return REMASTERED_SECTIONS[name].accepts;
   const rule = GAME_SIZES[name];
   if (!rule) return null;
-  if (rule.any) return "Any length.";
-  if (rule.multiple && name === "MBRF") return `Whole ${layout.record}s only. With any other length the map plays without a briefing.`;
-  if (rule.multiple) return `Whole ${layout.record}s only. If the length is not a multiple of ${rule.multiple}, the game rejects the map.`;
-  if (rule.atMost && name === "FORC") return `Up to ${rule.atMost} bytes. A shorter section is padded with zeros. With a longer one the game rejects the map.`;
-  if (rule.atMost) return `Up to ${rule.atMost} bytes, the most a 256 × 256 map needs. A shorter section is accepted. With a longer one the game rejects the map.`;
-  if (typeof rule.exactly === "object") {
-    return `Exactly ${rule.exactly[59]} bytes (64 locations) in a \`VER\` 59 file, and ${rule.exactly[205]} (255 locations) in \`VER\` 63 and 205, and Remastered's 64 and 206. With any other length the game rejects the map.`;
-  }
-  return `Exactly ${rule.exactly} bytes. With any other length the game rejects the map.`;
+  if (rule.any) return "The game accepts any length.";
+  if (rule.multiple && name === "MBRF") return `With a length that is not a multiple of ${rule.multiple}, the map plays without a briefing.`;
+  if (rule.multiple) return `The game rejects a length that is not a multiple of ${rule.multiple}.`;
+  if (rule.atMost && layout.grid) return `The game accepts a shorter section, and rejects one longer than ${bytes(rule.atMost)} bytes, the most a 256 × 256 map needs.`;
+  if (rule.atMost) return "The game pads a shorter section with zeros, and rejects a longer one.";
+  return REJECTS;
 }
 
 /** One cell of the index: whether a read needs the section, by revision. */
@@ -356,29 +356,36 @@ function indexCell(versions, optional = []) {
   return parts.join(", ");
 }
 
+/** The section's own size, and what the game makes of any other. */
 function sizeText(name, spec, layout) {
-  if (layout.grid) return `${layout.grid === "u8" ? "1 byte" : "2 bytes"} per tile: width × height${layout.grid === "u8" ? "" : " × 2"}.`;
-  if (layout.isom) return "(width ÷ 2 + 1) × (height + 1) × 8 bytes.";
-  if (layout.strings) return "Whatever the text needs.";
-  if (spec.stride) return `${spec.stride} bytes per ${layout.record}${layout.count ? `, ${layout.count} of them: ${spec.size ?? layout.count * spec.stride} bytes` : ""}.`;
-  if (layout.count) return `${layout.count * layoutSize(layout.rows)} bytes: ${layout.count} ${layout.record}s of ${layoutSize(layout.rows)}.`;
-  return `${spec.size} bytes.`;
+  if (REMASTERED_SECTIONS[name]) return REMASTERED_SECTIONS[name].accepts;
+  const rule = GAME_SIZES[name];
+  const exact = rule?.exactly !== undefined ? "Exactly " : "";
+  const game = gameSizeText(name, layout);
+  const own = () => {
+    if (layout.grid) return `${layout.grid === "u8" ? "1 byte" : "2 bytes"} per tile: width × height${layout.grid === "u8" ? "" : " × 2"}.`;
+    if (layout.isom) return "(width ÷ 2 + 1) × (height + 1) × 8 bytes.";
+    if (layout.strings) return "As long as its text needs.";
+    if (typeof rule?.exactly === "object") return `${spec.stride} bytes per ${layout.record}: exactly ${bytes(rule.exactly[59])} bytes (64 ${layout.record}s) in a \`VER\` 59 file, and ${bytes(rule.exactly[205])} (255 ${layout.record}s) in any later one.`;
+    if (spec.stride) return `${spec.stride} bytes per ${layout.record}.`;
+    if (layout.count) return `${exact}${bytes(layout.count * layoutSize(layout.rows))} bytes: ${layout.count} ${layout.record}s of ${layoutSize(layout.rows)}.`;
+    return `${exact}${bytes(spec.size)} bytes.`;
+  };
+  return game ? `${own()} ${game}` : own();
 }
 
 function sectionBlock(spec, defs) {
   const name = spec.name;
   const layout = LAYOUTS[trimName(name)];
   if (!layout) throw new Error(`No layout for section "${name}"`);
+  const copies = REMASTERED_SECTIONS[name]?.copies ?? COPY_RULES[GAME_COPIES[name]];
   const lines = [
     `| Name | ${code(name)} (${hexOf(name)}) |`,
     "| --- | --- |",
     `| Size | ${sizeText(name, spec, layout)} |`,
     `| Read by | ${gameReadText(name)} |`,
     `| Required | ${gameRequiredText(name)}${REMASTERED_NEEDS[name] ? ` ${REMASTERED_NEEDS[name]}` : ""} |`,
-    ...(gameSizeText(name, layout) ? [`| The game accepts | ${gameSizeText(name, layout)} |`] : []),
-    ...(GAME_COPIES[name] ? [`| More than one copy | ${COPY_RULES[GAME_COPIES[name]]} |`] : []),
-    ...(REMASTERED_SECTIONS[name] ? [`| More than one copy | ${REMASTERED_SECTIONS[name].copies} |`] : []),
-    `| In scmJS | ${defs.MODELLED_SECTIONS.has(name) ? "Read, and written again when you change what it holds." : name === "VCOD" ? "Kept as it is, unless it fails the game's check for the map's players: then Save writes StarEdit's table in its place." : "Kept as it is and written back unchanged."} |`,
+    ...(copies ? [`| More than one copy | ${copies} |`] : []),
   ];
   if (layout.rows) {
     const each = layout.record ? `Each ${layout.record}:` : "Layout:";
@@ -392,8 +399,8 @@ function sectionBlock(spec, defs) {
 }
 
 /**
- * The first sentence of each section's page, for the index: the prose stays in the
- * document, and the index cannot describe a section differently from its own page.
+ * The first sentence of each section's entry, for the index: the prose stays in the
+ * document, and the index cannot describe a section differently from its own entry.
  */
 function pageSummaries(markdown) {
   const out = new Map();
@@ -439,16 +446,16 @@ function sizesTable() {
   for (const [name, rule] of Object.entries(GAME_SIZES)) {
     if (name === "TYPE") continue;
     if (rule.any) groups.any.push(code(name));
-    else if (rule.multiple) groups.multiple.push(`${code(name)} ${rule.multiple}`);
-    else if (rule.atMost) groups.atMost.push(`${code(name)} ${rule.atMost}`);
-    else if (typeof rule.exactly === "object") groups.exactly.push(`${code(name)} ${rule.exactly[59]} (\`VER\` 59) or ${rule.exactly[205]}`);
-    else groups.exactly.push(`${code(name)} ${rule.exactly}`);
+    else if (rule.multiple) groups.multiple.push(`${code(name)} ${bytes(rule.multiple)}`);
+    else if (rule.atMost) groups.atMost.push(`${code(name)} ${bytes(rule.atMost)}`);
+    else if (typeof rule.exactly === "object") groups.exactly.push(`${code(name)} ${bytes(rule.exactly[59])} (\`VER\` 59) or ${bytes(rule.exactly[205])}`);
+    else groups.exactly.push(`${code(name)} ${bytes(rule.exactly)}`);
   }
   return [
     "| The game requires | Sections | With any other length |",
     "| --- | --- | --- |",
     `| Exactly this many bytes | ${groups.exactly.join(", ")} | The map is rejected |`,
-    `| A multiple of this record size | ${groups.multiple.join(", ")} | The map is rejected |`,
+    `| A multiple of this record size | ${groups.multiple.join(", ")} | The map is rejected; with \`MBRF\`, it plays without a briefing |`,
     `| At most this many bytes | ${groups.atMost.join(", ")} | Longer: the map is rejected. Shorter: accepted |`,
     `| Any length | ${groups.any.join(", ")} | — |`,
   ].join("\n");
@@ -687,11 +694,11 @@ function availabilityExample(defs) {
   const per = 12 * 228;
   const at = (o, what) => [o, hex(bytes.subarray(o, o + 1)), what];
   return dump([
-    at(defs.puniIndex(0, carrier), "Player 1, Carrier: may not build it, but see below"),
-    at(defs.puniIndex(player, carrier), "Player 3, Carrier: may not build it"),
+    at(defs.puniIndex(0, carrier), "Player 1's own byte for Carriers: may not build them"),
+    at(defs.puniIndex(player, carrier), "Player 3's own byte: may not build them"),
     at(per + carrier, "the default for Carriers: may build them"),
     at(per + 228 + defs.puniIndex(0, carrier), "Player 1 uses the default, so may build them"),
-    at(per + 228 + defs.puniIndex(player, carrier), "Player 3 does not, so may not"),
+    at(per + 228 + defs.puniIndex(player, carrier), "Player 3 uses its own byte, so may not"),
   ]);
 }
 
@@ -774,7 +781,8 @@ function isomExample() {
 function textCodeTable(defs) {
   const lines = ["| Byte | Written | What it does |", "| --- | --- | --- |"];
   for (const c of defs.TEXT_CODES) {
-    const what = c.effect === "color" ? `Colour: ${c.label}${c.rgb ? ` (${c.rgb})` : ""}` : c.label;
+    const label = c.label.replace(" — ", ", ");
+    const what = c.effect === "color" ? `Colour: ${label}${c.rgb ? ` (${c.rgb})` : ""}` : label;
     lines.push(`| 0x${c.byte.toString(16).toUpperCase().padStart(2, "0")} | \`${c.code}\` | ${what} |`);
   }
   return lines.join("\n");

@@ -139,7 +139,7 @@ export function referenceBlocks(defs) {
 
 /**
  * The document with every generated block rewritten. `missing` lists the blocks the
- * tables have and the document does not — a condition or action with no page — and
+ * tables have and the document does not — a condition or action with no entry — and
  * `unknown` the markers the tables do not recognise.
  */
 export const fillReference = (markdown, defs) => fillBlocks(markdown, referenceBlocks(defs));

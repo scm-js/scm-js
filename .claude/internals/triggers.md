@@ -32,16 +32,16 @@ outside the organisation.
 The Classic editor's player pick carries an EPD box (`epdOf` / `addressOfEpd` over
 `DEATHS_TABLE_ADDRESS`) for EUD work.
 
-`docs/triggers.md` is the trigger reference (a docs-site guide, one page per condition and action).
+`docs/triggers.md` is the trigger reference (a docs-site guide, one entry per condition and action;
+the site's pages are its `##` parts, so all the conditions are one page).
 Its tables — each entry's number, text form and argument byte offsets, the player groups, the
 argument values, the record layout — are blocks between `<!-- generated: KEY -->` markers that
 `scripts/lib/trigger-reference.mjs` writes from this file's tables (`npm run docs:reference`; the
 script loads the `.ts` in plain Node through `scripts/lib/load-ts.mjs`, two resolve hooks for
 extensionless and JSON imports). `tests/triggerReference.test.ts` fails when a block is stale, when
-a def has no page, when an offset in the generator's `CONDITION_FIELDS` / `ACTION_FIELDS` is not
+a def has no entry, when an offset in the generator's `CONDITION_FIELDS` / `ACTION_FIELDS` is not
 where the codec writes the field, and when a ```` ```trigedit ```` example does not parse. So a
-change to `triggerDefs.ts` means `npm run docs:reference`, and a new condition or action means a
-page. The prose is hand-written and states only what is settled: the melee triggers are from
+change to `triggerDefs.ts` means `npm run docs:reference`, and a new condition or action means an entry. The prose is hand-written and states only what is settled: the melee triggers are from
 Blizzard's maps, Set Deaths' wrap/saturate is TrigScript's tested number contract, and details
 nobody here has verified (Remove Unit and death counts, Move Location with no unit, command-the-most
 ties) are deliberately left out rather than guessed.
@@ -249,8 +249,24 @@ reference is worded*): each rule once, in the present tense, with the game it ho
 and no account of how it was learned — no "(found playing Remastered)", "(run in 1.16.1)",
 "has been read". The user asked for those to go (2026-12-04). The opening paragraph says
 once that the page is 1.16.1 checked by test maps; *In StarCraft: Remastered* lists the
-known differences and ends with one "Not checked in Remastered" sentence. The game *checks*
-a condition (not "asks" it), and a trigger *continues* after a Wait (not "goes on").
+known differences and ends with one "Not checked in Remastered" sentence. The game *checks* a condition (not "asks" it), and a trigger *continues* after a Wait (not "goes on").
+
+A second pass (2026-12-04, with the CHK reference's) cut what was said more than once:
+
+- The tie rule of the eight Most / Least / Highest / Lowest conditions is stated once, in the
+  *Conditions* intro. Each entry reads "True when no player has fewer … than the player the
+  trigger runs for", which is right for a tie without the paragraph.
+- *Counting units* and *Deaths and kills* are the homes for what Command, Bring, Kill Unit
+  and Set Deaths used to retell; the entries give one sentence and the link.
+- No "Remastered does the same" in an entry. *In StarCraft: Remastered* opens with what is
+  the same (the loop, the results, Create Unit's limits, Bring on an inverted location),
+  lists the differences, and ends with the one "Not checked" sentence.
+- What scmJS's own dialogs do (which owners the Trigger Editor offers, the Create Unit unit
+  list) is in `docs/guide.md`, not here. A menu path that tells the reader where to do the
+  thing stays ("Triggers ▸ Unit Properties Slots… edits them").
+- "Pass" is the page's word for one run through the triggers; "cycle" is only the 31-frame
+  cycle. "Entry" and "this reference", not "page", for the reason in `chk-format.md`.
+- The text form writes a Create Unit count of 0 as `0`, and the page had still said `All`.
 
 The evidence the page no longer carries:
 

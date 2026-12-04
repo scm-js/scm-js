@@ -7,9 +7,9 @@ maps in the game. The known differences in StarCraft: Remastered are under [In S
 Remastered](#in-starcraft-remastered).
 
 Each condition and action has a number, a line in the text form, and a table of where its
-arguments are stored. These come from the same tables the editor reads and writes maps
-with. The text form is SCMDraft 2's TrigEdit syntax, so an example line can be pasted into
-SCMDraft or into the editor's Text Trigger Editor.
+arguments are stored. These come from the same tables scmJS reads and writes maps with.
+The text form is SCMDraft 2's TrigEdit syntax, so an example line can be pasted into
+SCMDraft or into scmJS's Text Trigger Editor.
 
 In scmJS, triggers are edited in:
 
@@ -63,7 +63,7 @@ how long a Wait lasts ([Waits](#waits)).
 
 A Wait of 0 runs out on the frame after it starts, and the pass it brings forward comes
 the frame after that. So the fastest the game goes through the triggers is once every **2
-frames**. It never manages every frame.
+frames**, never every frame.
 
 *Hyper triggers* use this: two or three preserved triggers of 62 or 63 Wait(0) actions
 each, owned by one player. Each pass starts another of their Waits, so the passes keep
@@ -93,12 +93,11 @@ anyone else. Only these owners get copies:
 
 A trigger owned only by anything else (Players 9 to 12, Current Player, Foes, Allies,
 Neutral Players, Non-Allied Victory Players, None or the Unused groups) is dropped when
-the game loads and never runs. Other editors let you tick those owners, but the game
-ignores them. scmJS's Trigger Editor offers only the owners above; when a map's trigger
-already has another ticked, it is shown with a note so you can clear it.
+the game loads and never runs. Some editors let you tick those owners, but the game
+ignores them.
 
 Only Use Map Settings games read a map's triggers at all. Melee and the other game types
-run triggers built into the game. (See [`TRIG`](chk-format.md#trig) in the CHK reference.)
+run triggers built into the game ([`TRIG`](chk-format.md#trig) in the CHK reference).
 
 Each owner gets its own copies, so a player reached twice, as with both "Player 1" and
 "Force 1" ticked, has two copies of the trigger and runs it twice in every pass.
@@ -278,14 +277,15 @@ In text, a disabled line starts with `;`.
 Conditions are numbered up to 23, actions up to 59 and briefing actions up to 9. StarCraft
 1.16.1 does not check the number: when a trigger reaches a condition or action whose
 number is past the end, the game crashes. Remastered checks it: an unknown condition
-counts as false, so the trigger does not run, and an unknown action is skipped. scmJS
-keeps such a record as it is, and Check Map reports it.
+counts as false, so the trigger does not run, and an unknown action is skipped. Check Map
+reports such a record.
 
 ### In StarCraft: Remastered
 
 Remastered goes through a trigger's conditions and actions as 1.16.1 does, and settles
-Victory, Defeat and Draw the same way at the end of a pass. These are the known
-differences:
+Victory, Defeat and Draw the same way at the end of a pass. [Create Unit](#create-unit)
+has the same limits on players and unit types, and [Bring](#bring) finds nothing in an
+inverted location, as in 1.16.1. These are the known differences:
 
 - An unknown condition or action number does not crash the game (see above).
 - A [Map Revealer](#create-unit) made by Create Unit stays. 1.16.1 creates it and
@@ -296,8 +296,8 @@ differences:
   mode, where Deaths conditions and Set Deaths actions reach the game's memory.
 
 Not checked in Remastered: which owners get copies of a trigger when the map loads, the
-timing of the passes, and most individual conditions and actions. For those, this page
-describes 1.16.1.
+timing of the passes, and most individual conditions and actions. For those, this
+reference describes 1.16.1.
 
 ## Conditions
 
@@ -333,6 +333,10 @@ through its actions. These are all of them:
 Conditions that compare a number take a [comparison](#comparisons): At least, At most or
 Exactly. All of a trigger's conditions must hold for it to run.
 
+The Most, Least, Highest and Lowest conditions take no player. Each compares the player
+the trigger runs for with every player in the game, rescuable and neutral slots included,
+and a tie counts: when every player has 0, the condition is true for all of them.
+
 ### Accumulate
 
 True when the player has at least, at most or exactly the amount of ore, gas, or ore and
@@ -355,7 +359,7 @@ Accumulate("Current Player", At least, 500, ore);
 
 ### Always
 
-Always true. A trigger that should run as soon as the game starts, or on every cycle with
+Always true. A trigger that should run as soon as the game starts, or on every pass with
 [Preserve Trigger](#preserve-trigger), has this as its condition. A trigger with no
 conditions at all behaves the same.
 
@@ -372,18 +376,13 @@ Always();
 ### Bring
 
 True when the player has at least, at most or exactly the number of units of the type
-inside the location. A location's elevation settings (which of low, middle and high ground
-and air it covers) decide which units it counts.
-
-A unit counts when its box touches the location. With At least or Exactly, Bring counts
-finished units and the units aboard a transport in the location; with At most, it counts
-every unit there, finished or not, but nothing aboard. See [Counting
-units](#counting-units).
+inside the location. A unit is inside when its box touches the location, on the elevations
+the location covers. At most counts differently from At least and Exactly, and units
+aboard a transport count only with those two: see [Counting units](#counting-units).
 
 A location stored inverted, with its right edge left of its left edge or its bottom above
 its top, holds nothing for Bring: the condition finds no units in it, so At least 1 is
-never true. This is the same in Remastered. Create Unit uses only a location's middle,
-which is the same point for an inverted location.
+never true.
 
 <!-- generated: condition 3 -->
 **Condition 3** · `Bring(Player, Unit, Location, Comparison, Amount);`
@@ -404,10 +403,9 @@ Bring("Current Player", "Terran Marine", "Beacon", At least, 1);
 ### Command
 
 True when the player has at least, at most or exactly the number of units of the type
-anywhere on the map. With At least or Exactly it counts finished units; with At most,
-every unit, including buildings still going up and eggs. The counts are taken once in each
-pass, so a unit created later in the pass is not seen until the next one. See [Counting
-units](#counting-units).
+anywhere on the map. At most counts differently from At least and Exactly, and the counts
+are taken once in each pass, so a unit created later in the pass is not seen until the
+next one: see [Counting units](#counting-units).
 
 The example is the standard melee defeat rule, which every melee game runs: a player who
 commands no buildings loses.
@@ -429,11 +427,8 @@ Command("Current Player", "Buildings", At most, 0);
 
 ### Command the Least
 
-True when the player the trigger runs for has fewer units of the type than any other
-player. It counts finished units.
-
-A tie counts: when every player has 0, the condition is true for all of them. The game
-compares the player with every player in the game, rescuable and neutral slots included.
+True when no player has fewer units of the type than the player the trigger runs for. It
+counts finished units.
 
 <!-- generated: condition 16 -->
 **Condition 16** · `Command the Least(Unit);`
@@ -466,11 +461,8 @@ Command the Least At("Men", "Arena");
 
 ### Command the Most
 
-True when the player the trigger runs for has more units of the type than any other
-player. It counts finished units.
-
-A tie counts: when every player has 0, the condition is true for all of them. The game
-compares the player with every player in the game, rescuable and neutral slots included.
+True when no player has more units of the type than the player the trigger runs for. It
+counts finished units.
 
 <!-- generated: condition 6 -->
 **Condition 6** · `Command the Most(Unit);`
@@ -569,10 +561,8 @@ Elapsed Time(At least, 600);
 
 ### Highest Score
 
-True when the player the trigger runs for has the highest score of the [kind](#scores).
-
-A tie counts: when every player has 0, the condition is true for all of them. The game
-compares the player with every player in the game, rescuable and neutral slots included.
+True when no player has a higher score of the [kind](#scores) than the player the trigger
+runs for.
 
 <!-- generated: condition 9 -->
 **Condition 9** · `Highest Score(Score);`
@@ -609,11 +599,8 @@ Kill("Current Player", "Zerg Zergling", At least, 20);
 
 ### Least Kills
 
-True when the player the trigger runs for has killed fewer units of the type than any
-other player.
-
-A tie counts: when every player has 0, the condition is true for all of them. The game
-compares the player with every player in the game, rescuable and neutral slots included.
+True when no player has killed fewer units of the type than the player the trigger runs
+for.
 
 <!-- generated: condition 18 -->
 **Condition 18** · `Least Kills(Unit);`
@@ -629,10 +616,7 @@ Least Kills("Men");
 
 ### Least Resources
 
-True when the player the trigger runs for has less of the resource than any other player.
-
-A tie counts: when every player has 0, the condition is true for all of them. The game
-compares the player with every player in the game, rescuable and neutral slots included.
+True when no player has less of the resource than the player the trigger runs for.
 
 <!-- generated: condition 20 -->
 **Condition 20** · `Least Resources(Resource);`
@@ -648,10 +632,8 @@ Least Resources(ore);
 
 ### Lowest Score
 
-True when the player the trigger runs for has the lowest score of the [kind](#scores).
-
-A tie counts: when every player has 0, the condition is true for all of them. The game
-compares the player with every player in the game, rescuable and neutral slots included.
+True when no player has a lower score of the [kind](#scores) than the player the trigger
+runs for.
 
 <!-- generated: condition 19 -->
 **Condition 19** · `Lowest Score(Score);`
@@ -678,11 +660,8 @@ It takes no arguments.
 
 ### Most Kills
 
-True when the player the trigger runs for has killed more units of the type than any other
-player.
-
-A tie counts: when every player has 0, the condition is true for all of them. The game
-compares the player with every player in the game, rescuable and neutral slots included.
+True when no player has killed more units of the type than the player the trigger runs
+for.
 
 <!-- generated: condition 8 -->
 **Condition 8** · `Most Kills(Unit);`
@@ -698,10 +677,7 @@ Most Kills("Men");
 
 ### Most Resources
 
-True when the player the trigger runs for has more of the resource than any other player.
-
-A tie counts: when every player has 0, the condition is true for all of them. The game
-compares the player with every player in the game, rescuable and neutral slots included.
+True when no player has more of the resource than the player the trigger runs for.
 
 <!-- generated: condition 10 -->
 **Condition 10** · `Most Resources(Resource);`
@@ -860,8 +836,9 @@ An action is what a trigger does once its conditions hold. These are all of them
 | [Disable Debug Mode](#disable-debug-mode) | stops the Esc key from skipping the trigger |
 | [Enable Debug Mode](#enable-debug-mode) | lets the Esc key skip the trigger again |
 
-Actions are carried out in order, for the player the trigger is running for. Actions that
-act on "the player" — showing text, moving the screen, winning — act on that player.
+Actions are carried out in order, for the player the trigger is running for. An action
+that acts on "the player", such as showing text, moving the screen or winning, acts on
+that player.
 
 ### Center View
 
@@ -884,8 +861,7 @@ Center View("Base");
 
 ### Comment
 
-Does nothing in the game. Editors show the text as the trigger's name in the trigger list,
-which is what it is for.
+Does nothing in the game. Editors show the text as the trigger's name in the trigger list.
 
 <!-- generated: action 47 -->
 **Action 47** · `Comment(Text);`
@@ -905,13 +881,13 @@ Creates the number of units of the type for the player, at the middle of the loc
 unit that does not fit there is placed at the nearest spot it fits, up to 128 pixels away;
 a unit with no room that close is not created. A building is not moved: it is not created
 on ground it cannot stand on, or where something is in the way. Mineral fields and geysers
-are always created for Player 12. A count of 0 creates one unit, although the text form
-writes it as All.
+are always created for Player 12. A count of 0, which means All in other actions, creates
+one unit here.
 
 Not every unit can be created:
 
 - **Only Players 1 to 8.** Create Unit makes nothing for Players 9 to 12 or None, and with
-  All Players it makes units only for Players 1 to 8. Remastered does the same.
+  All Players it makes units only for Players 1 to 8.
 - **Not a class.** Any unit, Men, Buildings and Factories make nothing; it needs a unit
   type.
 - **Only the types StarEdit's unit palette offers.** With the game's own unit data that is
@@ -919,12 +895,9 @@ Not every unit can be created:
   Goliath turrets, interceptors, scarabs, the nuclear missile, Scanner Sweep, Disruption
   Web, Dark Swarm, the doors and traps, start locations, the race markers, the minerals
   and gas a worker carries, the four heroes Arcturus Mengsk (Battlecruiser), Aldaris,
-  Raszagal and Gerard DuGalle, and the unused types. Remastered makes the same check.
+  Raszagal and Gerard DuGalle, and the unused types.
 - **A Map Revealer** is created and immediately removed as unplaceable in 1.16.1.
   Remastered keeps it.
-
-The scmJS Trigger Editor's unit list for Create Unit shows only the types that can be
-created, once the game data is installed.
 
 The action has a properties field, bytes 20–23, like [Create Unit with
 Properties](#create-unit-with-properties). The game reads it for Create Unit too: a value
@@ -950,10 +923,10 @@ Create Unit("Player 8", "Zerg Zergling", 6, "Spawn");
 As [Create Unit](#create-unit), and the new units take the properties of one of the map's
 64 *unit properties slots*: hit points, shields and energy as percentages, resources,
 hangar count, and states such as cloaked, burrowed, lifted or hallucinated. The slots are
-stored in the map's `UPRP` section; the editor's Triggers ▸ Unit Properties Slots… edits
-them. A unit is created cloaked or burrowed only if its owner has the technology that lets
-it, and resources are kept to 16 bits. It can create the same units, for the same players,
-as Create Unit.
+stored in the map's [`UPRP`](chk-format.md#uprp) section, and Triggers ▸ Unit Properties
+Slots… edits them. A unit is created cloaked or burrowed only if its owner has the ability
+that lets it, and resources are kept to 16 bits. It can create the same units, for the
+same players, as Create Unit.
 
 <!-- generated: action 11 -->
 **Action 11** · `Create Unit with Properties(Player, Unit, Count, Location, Properties);`
@@ -1051,9 +1024,8 @@ Give Units to Player("Player 12", "Current Player", "Any unit", All, "Rescue");
 
 Kills every unit of the type the player owns, anywhere on the map, with their death
 animation. A unit killed this way adds nothing to anyone's [death count](#deaths), kills
-or score: only a unit that dies in the game, shot or killed by a spell, does. A death
-counter meant to see a unit die therefore never sees Kill Unit. *Any unit* means every
-unit the player owns, mineral fields included.
+or score ([Deaths and kills](#deaths-and-kills)). *Any unit* means every unit the player
+owns, mineral fields included.
 
 <!-- generated: action 22 -->
 **Action 22** · `Kill Unit(Player, Unit);`
@@ -1430,9 +1402,10 @@ Modify Unit Shield Points("Current Player", "Protoss Zealot", 100, All, "Anywher
 ### Move Location
 
 Centres the second location (*Move*) on a unit of the type owned by the player inside the
-first (*Unit at*). Following a unit with a location, so that other triggers can act around
-it, is done with this. With no such unit, the second location is centred on the first. The
-moved location keeps its size and is kept inside the map. Anywhere can be moved too.
+first (*Unit at*). This is how a map makes a location follow a unit, so that other
+triggers can act around it. With no such unit, the second location is centred on the
+first. The moved location keeps its size and is kept inside the map. Anywhere can be moved
+too.
 
 <!-- generated: action 38 -->
 **Action 38** · `Move Location(Player, Unit, Unit at, Move);`
@@ -1540,13 +1513,13 @@ Pause Timer();
 
 ### Play WAV
 
-Plays a sound for the player. The file is one stored in the map archive, which the
-editor's Sound Editor adds, or one of the game's own sounds by its path, such as
-`sound\Terran\Marine\TMaYes00.wav`. A sound of the game's needs no file in the map; the
-Trigger Editor's **Browse…** lists them. Duration is the sound's length in milliseconds,
-which editors fill in from the file. The game does not use it: Play WAV never holds the
-trigger, so the next action runs while the sound plays. Only the player the trigger runs
-for hears it.
+Plays a sound for the player. The sound is a file in the map archive, or one of the game's
+own sounds by its path, such as `sound\Terran\Marine\TMaYes00.wav`, which needs no file in
+the map. In scmJS the Sound Editor adds files to the map, and the Trigger Editor's
+**Browse…** lists the game's sounds. Duration is the sound's length in milliseconds, which
+editors fill in from the file. The game does not use it: Play WAV never holds the trigger,
+so the next action runs while the sound plays. Only the player the trigger runs for hears
+it.
 
 <!-- generated: action 8 -->
 **Action 8** · `Play WAV(WAV, Duration);`
@@ -1563,7 +1536,7 @@ Play WAV("staredit\\wav\\alarm.wav", 1500);
 
 ### Preserve Trigger
 
-Keeps the trigger after it runs, so it runs again on every cycle its conditions hold.
+Keeps the trigger after it runs, so it runs again on every pass its conditions hold.
 Without it a trigger runs once for each player it runs for. The trigger's Preserved flag
 (0x04) does the same.
 
@@ -1696,9 +1669,9 @@ Set Countdown Timer(Set To, 300);
 
 ### Set Deaths
 
-Changes the player's [death count](#deaths) for the unit type. It is how maps keep
-numbers: nothing but Set Deaths and units dying in the game changes a death count, so the
-counts of unit types a map never uses can hold anything.
+Changes the player's [death count](#deaths) for the unit type. Maps keep their own numbers
+this way, in the counts of unit types they never use: nothing but Set Deaths and a unit
+dying in the game changes a death count.
 
 Add past 4,294,967,295 wraps around to 0, and Subtract stops at 0. It writes nothing for a
 player above Player 8 or a unit number above 232, so in 1.16.1 it cannot reach memory
@@ -2020,7 +1993,7 @@ A mission briefing is the screen before a single-player mission: portraits, text
 speech, one briefing per player. It is stored in the map's `MBRF` section, in the same
 record as a trigger, with the condition [Mission Briefing](#mission-briefing) and its own
 set of actions, numbered separately from a trigger's. Four portrait slots, 0 to 3, hold
-the portraits. The editor's Triggers ▸ Mission Briefing Editor… edits them.
+the portraits. Triggers ▸ Mission Briefing Editor… edits them.
 
 The game keeps the briefing triggers owned by the person playing, by All Players, or by
 the person's force, and plays a briefing trigger only when its first condition is Mission
@@ -2199,13 +2172,14 @@ Unit, Set Deaths, Set Resources and Set Score do nothing for Players 9 to 12, wh
 are named or reached through All Players, except Set Deaths in Remastered's [EUD
 mode](#eud). As a trigger's owner, All Players is only the players in the game.
 
-**None** is no player. As a condition's player it reads somewhere unexpected, and a player
-value past this table reads outside the game's tables; see [EUD](#eud).
+**None** is no player, but as a condition's player it does not mean nobody: it reads
+Player 1's value for the next unit type or resource. A player value past this table reads
+outside the game's tables. Both are under [EUD](#eud).
 
 ## Argument values
 
 These are the values the enumerated arguments take, and the number each is stored as. The
-names in parentheses are the other spellings the editor's text format accepts.
+names in parentheses are the other spellings the text form accepts.
 
 ### Comparisons
 
@@ -2233,7 +2207,7 @@ Set To replaces the value, Add and Subtract change it.
 
 A map has 256 switches, each either set or clear, and every one starts clear. The
 [Switch](#switch) condition tests one and [Set Switch](#set-switch) changes it. Their
-names are for the editor; the game only uses the numbers.
+names are for editors; the game only uses the numbers.
 
 The Switch condition's states:
 
@@ -2435,10 +2409,10 @@ The trigger's flags:
 
 | Bit | Meaning |
 | --- | --- |
+| 0x01 | The trigger is part way through its actions; byte 2399 says which is next |
+| 0x02 | Each time the trigger's actions run, the player counts as having won without winning: every other player still in the game with no result is defeated, and the player's own game continues. A Defeat or Draw in the same trigger never takes effect. Some editors call it "ignore Defeat and Draw", which is not what it does |
 | 0x04 | Preserved: the same as a [Preserve Trigger](#preserve-trigger) action |
 | 0x08 | Disabled, or finished: the trigger never runs. Editors set it to disable a trigger, and the game sets it on a trigger that has run and is not preserved |
-| 0x02 | Each time the trigger's actions run, the player counts as having won without winning: every other player still in the game with no result is defeated, and the player's own game continues. A Defeat or Draw in the same trigger never takes effect. Some editors call it "ignore Defeat and Draw", which is not what it does |
-| 0x01 | The trigger is part way through its actions; byte 2399 says which is next |
 | 0x10 | Esc is skipping the trigger's Waits, transmissions and text |
 | 0x20 | The trigger paused the game, and unpauses it when it finishes |
 | 0x40 | Esc may not skip the trigger ([Disable Debug Mode](#disable-debug-mode)) |
@@ -2492,7 +2466,7 @@ All numbers are little-endian. An unused action slot is all zeros.
 ## EUD
 
 An *EUD* trigger uses a player or unit value outside the game's tables to reach other
-parts of the game's memory. The editor's player pick has an EPD box that turns a memory
+parts of the game's memory. scmJS's Trigger Editor has an EPD box that turns a memory
 address into the player value that reaches it.
 
 A condition with a player value past the [players and groups](#players-and-groups) table
@@ -2512,9 +2486,9 @@ counts.
 
 In EUD mode, EUD conditions and Set Deaths use the addresses they would in 1.16.1, for the
 parts of the game's memory Remastered allows, and Set Deaths also writes Players 9 to 12's
-death counts. This is what EUD maps for Remastered, and the editor's TrigScript and
-Magenta plugins, are built on. In a map with no EUD trigger, Set Deaths writes nothing for
-Players 9 to 12, as in 1.16.1.
+death counts. EUD maps for Remastered are built on this, and so are the TrigScript and
+Magenta plugins. In a map with no EUD trigger, Set Deaths writes nothing for Players 9 to
+12, as in 1.16.1.
 
 **None** as a condition's player does not check anything: it reads the cell after Player
 12's, which is Player 1's count of the *next* unit type. Deaths(None, unit 7) is Player
@@ -2522,11 +2496,11 @@ Players 9 to 12, as in 1.16.1.
 
 ## In the source
 
-For developers. Where the editor reads, writes and describes triggers.
+For developers: where scmJS reads, writes and describes triggers.
 
 | What | Where |
 | --- | --- |
 | The trigger record, its flags and the numbers of every condition and action | `src/formats/chk/sections/triggers.ts` |
 | Which field holds which argument, the argument values, the AI scripts | `src/data/triggerDefs.ts` |
 | The text form, printed and parsed | `src/formats/triggers/text.ts` |
-| The generated blocks of this page | `scripts/lib/trigger-reference.mjs`, written by `npm run docs:reference` |
+| The generated blocks of this reference | `scripts/lib/trigger-reference.mjs`, written by `npm run docs:reference` |

@@ -85,7 +85,7 @@ failed executable blocks the release as a failed installer does. The recipes the
 the bucket take the version at once (`cli-distribution.md`, "The release tells the tap and the bucket"); winget is by hand. No macOS capacity trap is recorded
 here: the matrix uses the same `macos-latest` label as `desktop`, one Mac job per run, not a second
 (Intel) Mac runner.
-**Both hosted builds are releases**: the `pages` job serves the *tag* at `editor.scmjs.dev` (main's
+**Both hosted builds are releases**: the `pages` job serves the *tag* at `scmjs.dev/editor/` (main's
 HEAD would be the one artifact whose version nobody could get back to) — which needs the
 `github-pages` **environment** to allow the tag: a deployment policy listing the `main` branch alone
 rejects the deploy in two seconds with "Tag vX.Y.Z is not allowed to deploy to github-pages due to
@@ -142,7 +142,22 @@ as `text/html`, is dropped from the list. Paths in the list are checked against
 Pages' 1 GB. The editor's side of the same failure (`ChunkLoadError`, the Reload notice) is in
 `viewport-ui.md`.
 
-**`editor.scmjs.dev` is proxied through Cloudflare (orange cloud, SSL Full)**
+**The Pages custom domain is `pages.scmjs.dev`, DNS only (grey), and must stay grey.** GitHub
+renews a custom domain's certificate only when the name resolves to its own servers; behind the
+proxy it cannot, and the certificate of `editor.scmjs.dev` (the Pages domain until then, proxied
+since the move) lapsed on 2026-12-03 — Cloudflare answered 526 on the whole editor until a
+Configuration Rule (Hostname → SSL Full) let the expired certificate through, and the domain then
+moved to `pages.scmjs.dev`. `editor.scmjs.dev` is still proxied, as the Worker's address (redirects,
+`moved.html`), with nothing behind it. The site's own Pages domain had the same fault (the apex
+`scmjs.dev`, proxied, `bad_authz`, certificate to 2026-12-06). Since 2026-12-05 the site is not on
+GitHub Pages: it is `scmjs-site`, a Worker of static files only (scm-js/site, `wrangler.jsonc`), on
+`scmjs.dev/*`, deployed by that repository's workflow. Static-file requests are not counted against
+the free plan, and Cloudflare issues the apex's certificate. The editor's Worker keeps its own, more
+specific routes and reaches the site's through the `SITE_WORKER` service binding for the site's paths
+under them (the Replays page). `www.scmjs.dev` is a Redirect Rule in the zone. A route of the site's
+must never be the editor's Worker's catch-all: that counted every site request (tried and undone the
+same day, cloudflare-link-previews #11 → #12).
+**The scmjs.dev zone is proxied through Cloudflare (orange cloud, SSL Full)**
 for the link-preview Worker (private repo `scm-js/cloudflare-link-previews`, deployed as
 `scmjs-link-previews`). The Worker runs only on `/map/*` and `/share/*` (zone routes, fail open):
 it fetches the Pages page, asks `api.scmjs.dev/v1/previews/…` what the link is, writes Open Graph
@@ -152,7 +167,7 @@ tags into the head and makes the status 200. It rewrites only a page containing
 **`nightly.editor.scmjs.dev` must stay grey**: the free Universal certificate is `scmjs.dev` +
 `*.scmjs.dev`, one level only, and proxying the two-level name failed the TLS handshake outright
 (tried). Its routes exist but do nothing. After a proxy change, check the Pages
-settings still show the custom domain's certificate as fine (Pages renews by seeing its own IPs). nginx and the dev server fall back to `index.html` on their own. The nightly prerelease's notes
+certificate (`gh api repos/<owner>/<repo>/pages --jq .https_certificate`; `bad_authz` = no renewal). nginx and the dev server fall back to `index.html` on their own. The nightly prerelease's notes
 carry a paragraph linking that site — the release page is the only thing most people open, and the
 site is the same run's zip, so it is the cheapest way to try a nightly. That paragraph is written
 only when `NIGHTLY_DOMAIN` *and* `NIGHTLY_PAT` are both set (`SITE:` in the `release` job's env is
@@ -171,14 +186,14 @@ manage both. Nothing in the editor is path-aware beyond Vite's `base` (and `site
 which reads the page's address to decide whether the site's items go in the menu bar — `viewport-ui.md`): `SCMJS_BASE` also
 serves forks, game data is fetched under `import.meta.env.BASE_URL`, and the plugins' link
 helpers take the base off the page's own path. The parts:
-- **Pages** stays this repository's site on `editor.scmjs.dev`, built
+- **Pages** is this repository's site on `pages.scmjs.dev` (grey, above), built
   a second time for `/editor/` (`Build (Pages)`), so the hosted bundle is not the release zip
   byte for byte; it differs in the base path alone. The browser tests run before that second build,
   at the root; `SCMJS_BASE=/editor/ npm run build`, `vite preview` with the same variable and
   `SCMJS_E2E_URL=http://localhost:<port>/editor/` run them under the path (the fixture matches game
   data paths under the base for that).
 - **The worker** (`scm-js/cloudflare-link-previews`, the editor's front door) answers
-  `scmjs.dev/editor*` by fetching `editor.scmjs.dev` with the prefix taken off, and does the cards
+  `scmjs.dev/editor*` by fetching `pages.scmjs.dev` (its `PAGES`) with the prefix taken off, and does the cards
   on the way. On `editor.scmjs.dev/*` it takes the prefix off too — the `/editor/` build is deployed
   *before* the old address redirects, and the page there asks for `/editor/assets/…` — until its
   `MOVED` variable is `"1"`, when it answers 301 to the new address, path and query kept. Order:

@@ -26,7 +26,7 @@
 #             prerelease's notes link that site, so someone who opens the release can try
 #             the build before deciding to download it.
 #   vX.Y.Z    a tag — a permanent release with the same assets, the container image on
-#             GHCR, the GitHub Pages deploy of editor.scmjs.dev, and notes: `docs/releases/<version>.md` from the tag's own tree (or
+#             GHCR, the GitHub Pages deploy behind scmjs.dev/editor/, and notes: `docs/releases/<version>.md` from the tag's own tree (or
 #             the `notes` dispatch input, which wins) above GitHub's generated list of
 #             commits, and the generated list alone when neither is there. These are the
 #             only releases that accumulate, which is the point. `release.yml` is what
@@ -73,7 +73,7 @@
 #   scmjs.dev/editor/         the newest tag, deployed by the `pages` job on the stable
 #                             channel — the same commit as the installers, the same
 #                             version in About, the same notes to read. Pages serves it
-#                             at editor.scmjs.dev, built for the /editor/ path
+#                             at pages.scmjs.dev, built for the /editor/ path
 #                             (PAGES_BASE); a Cloudflare Worker in front answers
 #                             scmjs.dev/editor/* with those files and sends the old
 #                             address on (scm-js/cloudflare-link-previews).
@@ -659,7 +659,7 @@ jobs:
   pages:
     name: Deploy Pages
     needs: [channel, web]
-    # editor.scmjs.dev is the newest tag, not main's HEAD: what the hosted editor is
+    # scmjs.dev/editor/ is the newest tag, not main's HEAD: what the hosted editor is
     # running has a version number, release notes and an installer that matches it. Main
     # goes to scmjs.dev/nightly/ below, once a night. `release.yml` dispatches this
     # workflow on the tag it writes, because a tag pushed with GITHUB_TOKEN starts no run.

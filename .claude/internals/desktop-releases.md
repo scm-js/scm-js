@@ -148,8 +148,13 @@ proxy it cannot, and the certificate of `editor.scmjs.dev` (the Pages domain unt
 since the move) lapsed on 2026-12-03 — Cloudflare answered 526 on the whole editor until a
 Configuration Rule (Hostname → SSL Full) let the expired certificate through, and the domain then
 moved to `pages.scmjs.dev`. `editor.scmjs.dev` is still proxied, as the Worker's address (redirects,
-`moved.html`), with nothing behind it. The site's own Pages domain, the apex `scmjs.dev`, is proxied
-the same way and has the same `bad_authz` renewal (certificate to 2026-12-06).
+`moved.html`), with nothing behind it. The site's own Pages domain had the same fault (the apex
+`scmjs.dev`, proxied, `bad_authz`, certificate to 2026-12-06) and moved the same way on 2026-12-05: the
+site repository's Pages domain is now `site.scmjs.dev`, DNS only, and the Worker takes all of `scmjs.dev/*`,
+asking `site.scmjs.dev` for every path that is not the editor's, the nightly's, the game page's or its
+own (cloudflare-link-previews #11). `www.scmjs.dev` is the Worker's too (a 301 to the apex), since GitHub
+stopped sending it on. The apex's DNS record still names GitHub Pages, which no longer answers for it:
+nothing reaches `scmjs.dev` except through the Worker.
 **The scmjs.dev zone is proxied through Cloudflare (orange cloud, SSL Full)**
 for the link-preview Worker (private repo `scm-js/cloudflare-link-previews`, deployed as
 `scmjs-link-previews`). The Worker runs only on `/map/*` and `/share/*` (zone routes, fail open):

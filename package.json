@@ -67,7 +67,7 @@
     "@vitejs/plugin-react": "^6.1.0",
     "commander": "^15.0.0",
     "dts-bundle-generator": "^9.5.1",
-    "electron": "^44.1.1",
+    "electron": "^44.12.2",
     "electron-builder": "^26.15.3",
     "marked": "^18.0.11",
     "oxlint": "^1.79.0",

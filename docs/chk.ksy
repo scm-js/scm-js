@@ -1222,13 +1222,13 @@ enums:
     11: dark_aqua
     12: pale_green
     13: bluish_grey
-    14: pale_yellow_ii
-    15: cyan
-    16: pink
-    17: olive
-    18: lime
-    19: navy
-    20: dark_green
+    14: cyan
+    15: pink
+    16: olive
+    17: lime
+    18: navy
+    19: magenta
+    20: grey
     21: black
   color_mode:
     0: random

@@ -28,9 +28,10 @@ function fakePalette(): Uint8Array {
 }
 
 describe("playerTeamColor", () => {
-  it("uses the tunit row for the sixteen classic colours", () => {
+  it("uses the tunit row for ids 0-13, and tunit's Cyan row (15) for Cyan (14)", () => {
     expect(playerTeamColor([0, 1, 2, 3, 4, 5, 6, 7], null, 0)).toEqual({ row: 0 });
-    expect(playerTeamColor([15, 1, 2, 3, 4, 5, 6, 7], null, 0)).toEqual({ row: 15 });
+    expect(playerTeamColor([13, 1, 2, 3, 4, 5, 6, 7], null, 0)).toEqual({ row: 13 });
+    expect(playerTeamColor([14, 1, 2, 3, 4, 5, 6, 7], null, 0)).toEqual({ row: 15 });
     expect(playerTeamColor(null, null, 3)).toEqual({ row: 3 });
     // players 9–12 have no COLR byte and always use their own row
     expect(playerTeamColor([16, 16, 16, 16, 16, 16, 16, 16], null, 11)).toEqual({ row: 11 });
@@ -38,9 +39,9 @@ describe("playerTeamColor", () => {
 
   it("hands the later table entries (Pink … Black) over as an RGB, since tunit.pcx has no row for them", () => {
     const pink = PLAYER_COLORS.find((c) => c.name === "Pink")!;
-    expect(pink.id).toBeGreaterThanOrEqual(TEAM_COLOR_ROWS);
+    expect(pink.id).toBe(15);   // StarCraft: Remastered's numbering
     expect(playerTeamColor([pink.id, 1, 2, 3, 4, 5, 6, 7], null, 0)).toEqual({ rgb: [0xff, 0xc4, 0xe4] });
-    for (const c of PLAYER_COLORS.filter((c) => c.id >= TEAM_COLOR_ROWS)) {
+    for (const c of PLAYER_COLORS.filter((c) => c.id >= 15)) {
       const spec = playerTeamColor([c.id, 1, 2, 3, 4, 5, 6, 7], null, 0);
       expect("rgb" in spec).toBe(true);
     }

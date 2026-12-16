@@ -32,10 +32,13 @@ export interface UnitGhost {
   problem: PlacementProblem | null;
   /** The unit in the way, for collision problems. */
   blocker: number;
+  /** Why, in words: a plugin's placement rule gives its own; null when it may go here. */
+  reason: string | null;
 }
 
-function describeProblem(tables: UnitsDat | null, unitId: number, verdict: { problem: PlacementProblem | null; blocker: number }, scn: { units: UnitRecord[] }): string {
-  const reason = placementReason(tables, unitId, verdict.problem, verdict.blocker, scn.units);
+function describeProblem(tables: UnitsDat | null, unitId: number, verdict: { problem: PlacementProblem | null; blocker: number; reason?: string | null }, scn: { units: UnitRecord[] }): string {
+  // A plugin's placement rule says why in its own words; the built-in checks get the standard text.
+  const reason = verdict.reason ?? placementReason(tables, unitId, verdict.problem, verdict.blocker, scn.units);
   return verdict.problem === "terrain"
     ? t("Can't place {unit} here: {reason} (Placement ▸ Check terrain)", { unit: unitLabel(unitId), reason: reason ?? "" })
     : t("Can't place {unit} here: {reason} (Placement ▸ Check collision)", { unit: unitLabel(unitId), reason: reason ?? "" });
@@ -203,7 +206,7 @@ export function useUnitTools() {
   }, [store, tables, bump]);
 
   /** Whether the dragged units may be dropped where they are now (the moving set ignores itself). */
-  const dragProblem = useCallback((): { problem: PlacementProblem; index: number; blocker: number } | null => {
+  const dragProblem = useCallback((): { problem: PlacementProblem; index: number; blocker: number; reason: string | null } | null => {
     const scn = store.get(scenarioAtom);
     const d = drag.current;
     if (!scn || !d) return null;
@@ -214,7 +217,7 @@ export function useUnitTools() {
       const u = scn.units[i];
       if (!u) continue;
       const v = checkPlacement(scn, tileset, tables, opts, u.unitId, u.x, u.y, moving);
-      if (v.problem) return { problem: v.problem, index: i, blocker: v.blocker };
+      if (v.problem) return { problem: v.problem, index: i, blocker: v.blocker, reason: v.reason };
     }
     return null;
   }, [store, tables, tilesetOf]);

@@ -15,7 +15,10 @@ Zergling, Zealot, Hydralisk, …, whose top speed is a placeholder 1) — then t
 frames range from 8² to 256²; evicted canvases are zero-sized so the bitmap goes at once;
 `frameCacheUsage()` reads it; `tests/lru.test.ts`). Team colour =
 `tunit.pcx` row `playerColorIndex(scn.playerColors, owner)` (COLR-aware) remapping palette indices
-8–15, painted through the *tileset* palette — so sprites need the tileset loaded too. `unitName(id)` and
+8–15, painted through the *tileset* palette — so sprites need the tileset loaded too. `PLAYER_COLORS` 0–21 are
+StarCraft: Remastered's numbering and RGB (its colour-name switch and RGB switch); `playerTeamColor` uses
+`tunit.pcx` rows 0–13, row 15 for Cyan (14), and an RGB ramp for 15–21. `tunit.pcx` is byte-identical in 1.16.1
+and Remastered, so the table does not depend on the data source. `unitName(id)` and
 `UNIT_GROUPS` (ids, not names) live in `src/data/units.ts`; `activeUnitAtom` is a units.dat id.
 The special ids have one home each and nothing else may spell them out: `data/units.ts#START_LOCATION`
 is 214 (`editor/placement.ts`, `documentAtoms`'s `START_LOCATION_UNIT` and the bare ids in
@@ -275,7 +278,8 @@ race (group flags) / building / hero flags no longer fit StarEdit's group for th
 `UNIT_GROUPS`' labels: race groups' Units = !building !hero, Buildings = building, Heroes = hero; the neutral groups
 take any neutral). `starEditUnitGroups()` is `UNIT_GROUPS` less those ids (the same object when none moved);
 `dataSetUnitGroups()` lists them first in id order under the set's heading. The palette, `shownUnitGroups` (object
-dialogs, Unit Settings, the trigger unit pick) and `api.palette.unitGroups` read it. Why "renamed": a Remastered or
+dialogs, Unit Settings, the trigger unit pick) and `api.palette.unitGroups` read it. A plugin's
+`palette.setDataSetGroups` groups replace this (filtered to the set's ids; an empty result falls back). Why "renamed": a Remastered or
 StarEdit profile is not the default profile but has the game's data, whose flags do not fit StarEdit's groups either
 (turrets are Terran, the Overmind is in Special) — keyed on the names, the game's data moves nothing under any profile.
 The catalogue exists for a 228-type set that moved something. Cosmonarchy: Liiralisk (112) and Manifold (16) under

@@ -3244,6 +3244,15 @@ export interface PaletteApi {
 
   /** Every unit type, grouped the way the Units palette lists them. */
   unitGroups(): UnitGroup[];
+  /**
+   * Group the data set's own unit types (past the game's 228) in the Units palette and the unit lists, in place of the
+   * default grouping by StarEdit race bits (which lists the types of a data set's own races as Neutral). Only types the
+   * data set has are listed; an empty group is left out. Removed by the returned function or when the plugin is turned off.
+   *
+   * @example
+   * api.palette.setDataSetGroups([{ race: "neutral", label: "Human Units", units: [233, 235] }, { race: "neutral", label: "Orc Units", units: [234, 236] }]);
+   */
+  setDataSetGroups(groups: UnitGroup[]): () => void;
   unitName(unitId: number): string;
   unitSize(unitId: number): UnitSize;
 

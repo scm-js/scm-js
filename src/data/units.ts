@@ -111,9 +111,27 @@ export function starEditUnitGroups(): UnitGroup[] {
   return UNIT_GROUPS.map((g) => ({ ...g, units: g.units.filter((id) => !moved.has(id)) })).filter((g) => g.units.length > 0);
 }
 
-/** The palette groups for the types the data set groups itself (past the game's 228, and any it moved), by race and building, in id order; empty for the game's own data. */
+/** Groups a plugin gave the data set's types (`palette.setDataSetGroups`), or null for the default grouping. */
+let pluginDataSetGroups: readonly UnitGroup[] | null = null;
+
+/**
+ * Let a plugin group the data set's types itself: a data set's races beyond the game's three (a mod's own races) have
+ * no StarEdit race bits, so the default grouping lists all their types as Neutral. Returns the function that removes it.
+ */
+export function setPluginDataSetGroups(groups: readonly UnitGroup[] | null): () => void {
+  const mine = groups && groups.length > 0 ? groups.map((g) => ({ race: g.race, label: g.label, units: [...g.units] })) : null;
+  pluginDataSetGroups = mine;
+  return () => { if (pluginDataSetGroups === mine) pluginDataSetGroups = null; };
+}
+
+/** The palette groups for the types the data set groups itself (past the game's 228, and any it moved), by race and building, in id order; empty for the game's own data. A plugin's groups (`setPluginDataSetGroups`) replace the default ones, listing only the data set's own types. */
 export function dataSetUnitGroups(): UnitGroup[] {
   const extended = loadedCatalogue?.extended ?? [];
+  if (pluginDataSetGroups) {
+    const own = new Set(extended.map((u) => u.id));
+    const groups = pluginDataSetGroups.map((g) => ({ ...g, units: g.units.filter((id) => own.has(id)) })).filter((g) => g.units.length > 0);
+    if (groups.length > 0) return groups;
+  }
   const out: UnitGroup[] = [];
   for (const race of ["terran", "zerg", "protoss", "neutral"] as const) {
     for (const building of [false, true]) {

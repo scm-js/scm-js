@@ -52,7 +52,7 @@ import {
   viewFlagsAtom,
   type EditorLayer,
 } from "../../atoms/editorAtoms";
-import { gameDataRevisionAtom, gameDataSourceAtom } from "../../atoms/gameDataAtoms";
+import { gameDataRevisionAtom, gameDataSourceAtom, unitGroupsRevisionAtom } from "../../atoms/gameDataAtoms";
 import { openDialogAtom } from "../../atoms/uiAtoms";
 import { locationsAtom, scenarioAtom, terrainRevisionAtom } from "../../atoms/documentAtoms";
 import { isAnywhereIntact, locationCapacity, locationName } from "../../editor/locations";
@@ -296,6 +296,7 @@ function UnitPalette() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({ "Terran Units": true, "Special": true });
   const dataRevision = useAtomValue(gameDataRevisionAtom);
+  const groupsRevision = useAtomValue(unitGroupsRevisionAtom);
   const dataSet = useAtomValue(gameDataSourceAtom)?.profile.name ?? "";
   const { loaded: assets } = useUnitAssets();
 
@@ -308,7 +309,7 @@ function UnitPalette() {
     return [matching(starEditUnitGroups()), matching(dataSetUnitGroups())];
     // The revision and the tables are dependencies for the names and the data set's types: they follow the loaded data set.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, dataRevision, assets]);
+  }, [query, dataRevision, groupsRevision, assets]);
 
   const races: RaceKey[] = ["terran", "zerg", "protoss", "neutral"];
 
@@ -460,7 +461,9 @@ function SpritePalette() {
   }, [assets]);
   // `assets` for the names, which follow the loaded data set.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const unitGroups = useMemo<PickerGroup[]>(() => [...starEditUnitGroups(), ...dataSetUnitGroups()].map((g) => ({ label: g.label, items: g.units.map((id) => ({ id, label: unitLabel(id) })) })), [assets]);
+  const groupsRevision = useAtomValue(unitGroupsRevisionAtom);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision regroups the data set's types
+  const unitGroups = useMemo<PickerGroup[]>(() => [...starEditUnitGroups(), ...dataSetUnitGroups()].map((g) => ({ label: g.label, items: g.units.map((id) => ({ id, label: unitLabel(id) })) })), [assets, groupsRevision]);
 
   const pick = (k: SpriteKind, id: number) => { setKind(k); (k === "pure" ? setActive : setActiveUnit)(id); setPlacing(true); };
   const activeId = kind === "pure" ? active : activeUnit;

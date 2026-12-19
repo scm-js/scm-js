@@ -19,14 +19,14 @@ describe("palette.setDataSetGroups", () => {
     installNames(null, catalogue);
     expect(dataSetUnitGroups().map((g) => g.label)).toEqual(["Neutral Units", "Neutral Buildings"]);
     const remove = setPluginDataSetGroups([
-      { race: "neutral", label: "Human Units", units: [228, 999] },
-      { race: "neutral", label: "Orc Units", units: [229] },
+      { race: "neutral", label: "Race A Units", units: [228, 999] },
+      { race: "neutral", label: "Race B Units", units: [229] },
       { race: "neutral", label: "Empty", units: [500] },
       { race: "neutral", label: "Buildings", units: [230, 231] },
     ]);
     expect(dataSetUnitGroups()).toEqual([
-      { race: "neutral", label: "Human Units", units: [228] },
-      { race: "neutral", label: "Orc Units", units: [229] },
+      { race: "neutral", label: "Race A Units", units: [228] },
+      { race: "neutral", label: "Race B Units", units: [229] },
       { race: "neutral", label: "Buildings", units: [230, 231] },
     ]);
     remove();

@@ -3250,7 +3250,7 @@ export interface PaletteApi {
    * data set has are listed; an empty group is left out. Removed by the returned function or when the plugin is turned off.
    *
    * @example
-   * api.palette.setDataSetGroups([{ race: "neutral", label: "Human Units", units: [233, 235] }, { race: "neutral", label: "Orc Units", units: [234, 236] }]);
+   * api.palette.setDataSetGroups([{ race: "neutral", label: "Race A Units", units: [233, 235] }, { race: "neutral", label: "Race B Units", units: [234, 236] }]);
    */
   setDataSetGroups(groups: UnitGroup[]): () => void;
   unitName(unitId: number): string;

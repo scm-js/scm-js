@@ -9,13 +9,15 @@ import { peekUnitAssets } from "../../formats/units/load";
 import { gameDataSourceAtom } from "../../atoms/gameDataAtoms";
 import { currentAssetSource } from "../../gamedata/source";
 import { displayColorHex } from "../../data/players";
-import { dataSetUnitGroups, starEditUnitGroups, unitName } from "../../data/units";
+import { dataSetUnitGroups, setPluginDataSetGroups, starEditUnitGroups, unitName } from "../../data/units";
+import { unitGroupsRevisionAtom } from "../../atoms/gameDataAtoms";
 import { spriteCatalogue, spriteName } from "../../data/sprites";
 import { unitGeometry } from "../../editor/units";
+import { addPlacementRule } from "../../editor/placement";
 import type { DoodadInfo, PaletteApi, SelectionApi } from "../api";
 import { soundAxes } from "../../editor/stretch";
 import { doodadTwin } from "../../editor/doodadTwin";
-import type { Store } from "./shared";
+import type { Contributions, Store } from "./shared";
 
 function doodadInfoOf(def: DoodadDef): DoodadInfo {
   return { id: def.id, name: doodadLabel(def), category: def.category, width: def.width, height: def.height, ramp: def.ramp, required: [...def.required] };
@@ -42,7 +44,7 @@ export function selectionApi(store: Store): SelectionApi {
 }
 
 /** `api.palette`: the object palettes' picks and the options beside them. */
-export function paletteApi(store: Store): PaletteApi {
+export function paletteApi(store: Store, bag: Contributions): PaletteApi {
   const scenario = () => store.get(scenarioAtom);
   const loaded = (): LoadedTileset | null => peekTileset(store.get(tilesetFileNameAtom));
   return {
@@ -80,6 +82,13 @@ export function paletteApi(store: Store): PaletteApi {
     playerColor: (owner) => { const scn = scenario(); return displayColorHex(scn?.playerColors, scn?.playerRgb, owner); },
     placementOptions: () => ({ ...store.get(placementOptionsAtom) }),
     setPlacementOptions: (patch) => store.set(placementOptionsAtom, { ...store.get(placementOptionsAtom), ...patch }),
+    addPlacementRule: (rule) => bag.add(addPlacementRule(rule)).dispose,
+    setDataSetGroups: (groups) => {
+      const refresh = () => store.set(unitGroupsRevisionAtom, (r) => r + 1);
+      const remove = setPluginDataSetGroups(groups);
+      refresh();
+      return bag.add(() => { remove(); refresh(); }).dispose;
+    },
     doodadPlacement: () => ({ ...store.get(doodadPlacementAtom) }),
     setDoodadPlacement: (patch) => store.set(doodadPlacementAtom, { ...store.get(doodadPlacementAtom), ...patch }),
     locationSnap: () => store.get(locationSnapAtom),

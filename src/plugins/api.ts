@@ -43,7 +43,7 @@ import type { Issue, IssueLevel, IssueTarget } from "../editor/validate";
 import type { MapStatistics } from "../editor/statistics";
 import type { FindKind, FindOptions, FindResult } from "../editor/find";
 import type { StringUsage } from "../editor/strings";
-import type { PlacementProblem, PlacementVerdict } from "../editor/placement";
+import type { PlacementProblem, PlacementRule, PlacementRuleContext, PlacementVerdict } from "../editor/placement";
 import type { FlingyDat, ImagesDat, Race, SpritesDat, TechdataDat, UnitsDat, UpgradesDat, WeaponsDat } from "../formats/dat/dat";
 import type {
   ForcePatch, ForceView, MapVersionView, PlayerPatch, PlayerSlotView, TechPatch, TechView, UnitTypePatch, UnitTypeView, UpgradePatch, UpgradeView, WeaponView,
@@ -73,7 +73,7 @@ import type { IconKind, IconLook } from "../formats/units/icons";
 export type {
   TriggerRecord, ConditionRecord, ActionRecord, ConditionDef, ActionDef, ArgDef, ArgKind, Choice, TriggerNames, TextTrigger,
   TriggerRef, TriggerRefs, TriggerRefKind, TriggerRefAccess,
-  Issue, IssueLevel, IssueTarget, MapStatistics, FindKind, FindOptions, FindResult, StringUsage, PlacementVerdict, PlacementProblem,
+  Issue, IssueLevel, IssueTarget, MapStatistics, FindKind, FindOptions, FindResult, StringUsage, PlacementVerdict, PlacementProblem, PlacementRule, PlacementRuleContext,
   UnitsDat, WeaponsDat, UpgradesDat, TechdataDat, SpritesDat, FlingyDat, ImagesDat, Race, ViewFlags,
 };
 export type {
@@ -3223,6 +3223,18 @@ export interface PaletteApi {
   /** The Units palette's placement checks and snapping — what `placeUnit`, `canPlaceUnit` and `query.placement` apply, and whether an edit removes stranded units. */
   placementOptions(): PlacementOptions;
   setPlacementOptions(patch: Partial<PlacementOptions>): void;
+  /**
+   * Add a placement rule of the plugin's own, asked after the built-in checks wherever the editor checks a unit's
+   * placement (the Units palette and its ghost, paste and moves, `placeUnit`'s `canPlaceUnit`, `query.placement`).
+   * It gets the placement options, so it can follow Check terrain / Check collision. Removed by the returned function
+   * or when the plugin is turned off.
+   *
+   * @example
+   * // A data set's ships only on open water.
+   * api.palette.addPlacementRule(({ unitId, x, y, options }) =>
+   *   options.checkTerrain && SHIPS.has(unitId) && !onWater(x, y) ? { problem: "terrain", reason: "it goes on water only" } : null);
+   */
+  addPlacementRule(rule: PlacementRule): () => void;
   /** The Doodads palette's rules: place anywhere, snap to grid. */
   doodadPlacement(): DoodadPlacementOptions;
   setDoodadPlacement(patch: Partial<DoodadPlacementOptions>): void;
@@ -3232,6 +3244,15 @@ export interface PaletteApi {
 
   /** Every unit type, grouped the way the Units palette lists them. */
   unitGroups(): UnitGroup[];
+  /**
+   * Group the data set's own unit types (past the game's 228) in the Units palette and the unit lists, in place of the
+   * default grouping by StarEdit race bits (which lists the types of a data set's own races as Neutral). Only types the
+   * data set has are listed; an empty group is left out. Removed by the returned function or when the plugin is turned off.
+   *
+   * @example
+   * api.palette.setDataSetGroups([{ race: "neutral", label: "Race A Units", units: [233, 235] }, { race: "neutral", label: "Race B Units", units: [234, 236] }]);
+   */
+  setDataSetGroups(groups: UnitGroup[]): () => void;
   unitName(unitId: number): string;
   unitSize(unitId: number): UnitSize;
 

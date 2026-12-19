@@ -1822,13 +1822,13 @@ Layout:
 | 11 | Dark Aqua |
 | 12 | Pale Green |
 | 13 | Bluish Grey |
-| 14 | Pale Yellow II |
-| 15 | Cyan |
-| 16 | Pink |
-| 17 | Olive |
-| 18 | Lime |
-| 19 | Navy |
-| 20 | Dark Green |
+| 14 | Cyan |
+| 15 | Pink |
+| 16 | Olive |
+| 17 | Lime |
+| 18 | Navy |
+| 19 | Magenta |
+| 20 | Grey |
 | 21 | Black |
 <!-- /generated -->
 

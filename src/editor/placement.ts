@@ -35,6 +35,30 @@ export const DEFAULT_PLACEMENT: PlacementOptions = { checkCollision: true, check
 
 export type PlacementProblem = "terrain" | "collision";
 
+/**
+ * A data set's own placement rule (a plugin's `palette.addPlacementRule`): asked after the built-in checks for every
+ * placement they let through, with the same options, so it follows Check terrain / Check collision like they do. It
+ * answers the problem and its words ("it goes on open sea only"), or null when the unit may stand there. Rules see
+ * a unit type of their own only if they choose to; one that answers for every type should keep to its own ids.
+ */
+export interface PlacementRuleContext {
+  scenario: Scenario;
+  tileset: Tileset | null;
+  options: PlacementOptions;
+  unitId: number;
+  x: number;
+  y: number;
+  /** Unit indices that do not count as blockers (the units being moved). */
+  ignore?: ReadonlySet<number>;
+}
+export type PlacementRule = (ctx: PlacementRuleContext) => { problem: PlacementProblem; reason: string; blocker?: number } | null;
+const placementRules = new Set<PlacementRule>();
+/** Register a rule; the returned function removes it. */
+export function addPlacementRule(rule: PlacementRule): () => void {
+  placementRules.add(rule);
+  return () => { placementRules.delete(rule); };
+}
+
 const MINITILE = 8;
 
 function tileIndexRange(box: PixelBox, mapW: number, mapH: number) {
@@ -122,6 +146,11 @@ export function checkPlacement(
   if (opts.checkCollision) {
     const blocker = collidesWith(scn, tables, g, unitId, x, y, ignore);
     if (blocker >= 0) return { problem: "collision", blocker, reason: placementReason(tables, unitId, "collision", blocker, scn.units) };
+  }
+  for (const rule of placementRules) {
+    let v: ReturnType<PlacementRule> = null;
+    try { v = rule({ scenario: scn, tileset, options: opts, unitId, x, y, ignore }); } catch { v = null; }
+    if (v) return { problem: v.problem, blocker: v.blocker ?? -1, reason: v.reason };
   }
   return { problem: null, blocker: -1, reason: null };
 }

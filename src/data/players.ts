@@ -1,7 +1,7 @@
 /** Player / force / colour reference data. */
 
 import { ColorMode, PlayerRace, PlayerType, type PlayerRgb } from "../formats/chk/sections/players";
-import { TEAM_COLOR_ROWS, type TeamColorSpec } from "../formats/units/teamColor";
+import type { TeamColorSpec } from "../formats/units/teamColor";
 import { msg } from "../i18n";
 
 /** OWNR controller bytes as StarEdit's Player Settings lists them, with the rest for maps that use them. */
@@ -39,7 +39,11 @@ export interface PlayerColor {
   hex: string;
 }
 
-/** The classic StarCraft player colour table (COLR indices). */
+/**
+ * The player colours by id, as StarCraft: Remastered numbers and draws them (StarCraft.exe 1.23.10: the colour-name
+ * switch 0x14024f190, the RGB switch 0x1401af9d0; the same values are in every replay's CCLR section). 0–11 are also
+ * the COLR rows; the lobby and CRGB mode 3 use the whole list.
+ */
 export const PLAYER_COLORS: PlayerColor[] = [
   { id: 0, name: msg("Red"), hex: "#f40404" },
   { id: 1, name: msg("Blue"), hex: "#0c48cc" },
@@ -54,15 +58,15 @@ export const PLAYER_COLORS: PlayerColor[] = [
   { id: 10, name: msg("Tan"), hex: "#ecc4b0" },
   { id: 11, name: msg("Dark Aqua"), hex: "#4068d4" },
   { id: 12, name: msg("Pale Green"), hex: "#74a47c" },
-  { id: 13, name: msg("Bluish Grey"), hex: "#9090b8" },
-  { id: 14, name: msg("Pale Yellow II"), hex: "#fcfc7c" },
-  { id: 15, name: msg("Cyan"), hex: "#00e4fc" },
-  { id: 16, name: msg("Pink"), hex: "#ffc4e4" },
-  { id: 17, name: msg("Olive"), hex: "#787800" },
-  { id: 18, name: msg("Lime"), hex: "#d2f53c" },
-  { id: 19, name: msg("Navy"), hex: "#0000e6" },
-  { id: 20, name: msg("Dark Green"), hex: "#006400" },
-  { id: 21, name: msg("Black"), hex: "#141414" },
+  { id: 13, name: msg("Bluish Grey"), hex: "#7290b8" },
+  { id: 14, name: msg("Cyan"), hex: "#00e4fc" },
+  { id: 15, name: msg("Pink"), hex: "#ffc4e4" },
+  { id: 16, name: msg("Olive"), hex: "#808000" },
+  { id: 17, name: msg("Lime"), hex: "#d2f53c" },
+  { id: 18, name: msg("Navy"), hex: "#000080" },
+  { id: 19, name: msg("Magenta"), hex: "#f032e6" },
+  { id: 20, name: msg("Grey"), hex: "#808080" },
+  { id: 21, name: msg("Black"), hex: "#3c3c3c" },
 ];
 
 /**
@@ -107,15 +111,20 @@ export function displayColorHex(colors: readonly number[] | null | undefined, rg
 }
 
 /**
- * What the sprite renderer paints a player's units with. The sixteen classic colours are
- * `tunit.pcx` rows; the later table entries (Pink … Black) and a custom RGB have no row,
- * so they go out as an RGB for the renderer to build a ramp from (`synthesizeRamp`).
+ * What the sprite renderer paints a player's units with. Ids 0–13 are `tunit.pcx` rows of the same number, Cyan (14)
+ * is its row 15 (row 14 repeats Pale Yellow); the later entries (Pink … Black) and a custom RGB have no row, so they go
+ * out as an RGB for the renderer to build a ramp from (`synthesizeRamp`).
  */
+const CYAN = 14;
+/** tunit.pcx's Cyan row (its row 14 is Pale Yellow again). */
+const TUNIT_CYAN_ROW = 15;
+
 export function playerTeamColor(colors: readonly number[] | null | undefined, rgb: PlayerRgb | null | undefined, owner: number): TeamColorSpec {
   const custom = customRgb(rgb, owner);
   if (custom) return { rgb: custom };
   const index = playerColorIndex(colors, owner);
-  if (index < TEAM_COLOR_ROWS) return { row: index };
+  if (index < CYAN) return { row: index };
+  if (index === CYAN) return { row: TUNIT_CYAN_ROW };
   return { rgb: hexToRgb(PLAYER_COLORS[index].hex) ?? [0, 0, 0] };
 }
 

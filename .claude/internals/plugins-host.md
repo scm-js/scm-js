@@ -167,6 +167,12 @@ and answers names, groups, `unitSize` (placement box) and `doodadInfo`; the `"pa
 covers those atoms plus the terrain brush. `tx.placeUnit` snaps through `snapPlacement` with the
 palette's snap option, `tx.canPlaceUnit` is `checkPlacement` with `placementOptionsAtom`,
 `tx.placeSprite` is make + add + `clampSprite`.
+`palette.addPlacementRule` adds a data set's own rule, asked after the built-in checks by every placement
+check (ghost, drop, move, `canPlaceUnit`, `query.placement`); a refusal's `reason` wins over
+`placementReason` in `useUnitTools#describeProblem`, the ghost and the drag. `palette.setDataSetGroups` sets
+`units.ts#setPluginDataSetGroups`, which `dataSetUnitGroups()` prefers (filtered to the set's ids); it bumps
+`unitGroupsRevisionAtom`, which `PalettePanel` reads, **not** `gameDataRevisionAtom` (that reloads tilesets,
+unit art and sounds and fires other plugins' events). Both disposers go in the plugin's bag.
 
 A plugin writes to the map in exactly the three ways the editor itself does, and the API names
 them: `document.edit` (terrain and objects, one `HistoryEntry`), **`document.update`**

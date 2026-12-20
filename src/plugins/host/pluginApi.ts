@@ -55,7 +55,7 @@ export function createPluginApi(store: Store, info: PluginInfo, bag: Contributio
     selection: selectionApi(store),
     clipboard: clipboardApi(store),
     exchange: exchangeApi(store),
-    palette: paletteApi(store),
+    palette: paletteApi(store, bag),
     sync: syncApi(store, info, bag, gone),
     ui: uiApi(store, info, bag),
     menu: menuApi(store, info, bag),

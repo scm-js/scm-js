@@ -2735,6 +2735,14 @@ stretched along (a ramp along its cliff, a bridge along and across its deck) and
 `doodadTwin` names the doodad that is its mirror image, the ramp for the cliff running the
 other way.
 
+A data set's own rules plug in here too. `addPlacementRule(rule)` adds a placement rule of
+the plugin's own (a ship only on water, a resource only where the data set allows one),
+asked after the built-in checks by every placement check: the palette's ghost, a drop, a
+move, `canPlaceUnit` and `query.placement`. A refusal shows the rule's own `reason`.
+`setDataSetGroups(groups)` sorts a data set's unit types into the Units palette's groups,
+so races beyond the game's three are not all listed under Neutral. Both return a function
+that undoes them, and both are undone when the plugin unloads.
+
 ### `api.names`
 
 [Reference](https://docs.scmjs.dev/api/names/)

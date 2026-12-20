@@ -13,8 +13,9 @@ import { dataSetUnitGroups, setPluginDataSetGroups, starEditUnitGroups, unitName
 import { unitGroupsRevisionAtom } from "../../atoms/gameDataAtoms";
 import { spriteCatalogue, spriteName } from "../../data/sprites";
 import { unitGeometry } from "../../editor/units";
-import { addPlacementRule } from "../../editor/placement";
-import type { DoodadInfo, PaletteApi, SelectionApi } from "../api";
+import { addPlacementRule, type PlacementRule } from "../../editor/placement";
+import { logError } from "../../app/log";
+import type { DoodadInfo, PaletteApi, PluginInfo, SelectionApi } from "../api";
 import { soundAxes } from "../../editor/stretch";
 import { doodadTwin } from "../../editor/doodadTwin";
 import type { Contributions, Store } from "./shared";
@@ -43,8 +44,28 @@ export function selectionApi(store: Store): SelectionApi {
   };
 }
 
+/**
+ * A plugin's placement rule as the editor asks it. A rule that throws raises no objection, since a broken plugin must
+ * not stop anyone placing units, and its first failure is logged under the plugin's name so the plugin's author can
+ * find it. Only the first: the palette asks on every pointer move while a unit is being placed.
+ */
+export function guardedPlacementRule(plugin: string, rule: PlacementRule): PlacementRule {
+  let logged = false;
+  return (ctx) => {
+    try {
+      return rule(ctx);
+    } catch (err) {
+      if (!logged) {
+        logged = true;
+        logError(plugin, "A placement rule failed and was skipped; later failures of the same rule are not logged", err, { unitId: ctx.unitId });
+      }
+      return null;
+    }
+  };
+}
+
 /** `api.palette`: the object palettes' picks and the options beside them. */
-export function paletteApi(store: Store, bag: Contributions): PaletteApi {
+export function paletteApi(store: Store, info: PluginInfo, bag: Contributions): PaletteApi {
   const scenario = () => store.get(scenarioAtom);
   const loaded = (): LoadedTileset | null => peekTileset(store.get(tilesetFileNameAtom));
   return {
@@ -82,7 +103,7 @@ export function paletteApi(store: Store, bag: Contributions): PaletteApi {
     playerColor: (owner) => { const scn = scenario(); return displayColorHex(scn?.playerColors, scn?.playerRgb, owner); },
     placementOptions: () => ({ ...store.get(placementOptionsAtom) }),
     setPlacementOptions: (patch) => store.set(placementOptionsAtom, { ...store.get(placementOptionsAtom), ...patch }),
-    addPlacementRule: (rule) => bag.add(addPlacementRule(rule)).dispose,
+    addPlacementRule: (rule) => bag.add(addPlacementRule(guardedPlacementRule(info.name, rule))).dispose,
     setDataSetGroups: (groups) => {
       const refresh = () => store.set(unitGroupsRevisionAtom, (r) => r + 1);
       const remove = setPluginDataSetGroups(groups);

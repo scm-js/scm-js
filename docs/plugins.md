@@ -2748,7 +2748,8 @@ already let through, so it cannot allow what they refuse: with *Check terrain* o
 ground unit is refused on water before any rule is asked. A rule for a ship that goes on
 water only therefore works for a type the built-in check lets stand there, which is an air
 unit. The first rule to refuse decides, and a rule that throws counts as having no
-objection.
+objection. View ▸ Debug Console shows the rule's first failure under the plugin's name;
+later ones are not logged, since the rule is asked on every move of the pointer.
 
 The rule is called with the unit type (`unitId`), where the unit's centre would be in
 pixels (`x`, `y`), the placement options (`options`), on a move the indices of the units

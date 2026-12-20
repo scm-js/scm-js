@@ -600,7 +600,7 @@ function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit
             placed = placeOneDoodad(api, tx, bridges, cx, cy, { within: 10, route, random: chanceOf(e.seed) });
           }
           if (!placed) refuse(reshaped
-            ? t("No bridge spans the water between the two points, even across a straight channel shaped at {x0},{y0}–{x1},{y1}. Check that the points are on opposite banks, on walkable ground.", { ...reshaped })
+            ? t("No bridge spans the water between the two points, even across a straight channel shaped at {x0},{y0}–{x1},{y1}. Bridges suit water running east–west or on a diagonal: choose points where the river runs that way, away from a sharp bend, one on each bank.", { ...reshaped })
             : t("The line between the two points crosses no water to bridge. Give a point on each bank."));
         }
         if (!placed) {

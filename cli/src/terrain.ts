@@ -319,10 +319,11 @@ export function terrainExtent(api: PluginApi, id: number, diamonds: readonly Dia
  */
 export function shapeBridgeChannel(api: PluginApi, tx: EditTransaction, route: Route, seed: number): TileRect | null {
   const { from, to } = route;
-  const bank = api.terrain.terrainAt(from.x, from.y);
   const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
   const line = Array.from({ length: steps + 1 }, (_, i) => ({ x: Math.round(from.x + (to.x - from.x) * i / steps), y: Math.round(from.y + (to.y - from.y) * i / steps) }));
-  const across = line.filter((p) => api.terrain.terrainAt(p.x, p.y) !== bank);
+  // The bank is the first terrain along the line: an end on a shore tile has none of its own.
+  const bank = line.map((p) => api.terrain.terrainAt(p.x, p.y)).find((k) => k !== null) ?? null;
+  const across = line.filter((p) => { const k = api.terrain.terrainAt(p.x, p.y); return k !== null && k !== bank; });
   const kinds = new Map<number, number>();
   for (const p of across) { const k = api.terrain.terrainAt(p.x, p.y); if (k !== null && k !== bank) kinds.set(k, (kinds.get(k) ?? 0) + 1); }
   if (!across.length || !kinds.size || bank === null) return null;
@@ -346,19 +347,26 @@ export function shapeBridgeChannel(api: PluginApi, tx: EditTransaction, route: R
   const diagonals = [{ x: 2 / Math.sqrt(5), y: 1 / Math.sqrt(5) }, { x: 2 / Math.sqrt(5), y: -1 / Math.sqrt(5) }];
   let u = diagonals.reduce((best, v) => (Math.abs(v.x * d.x + v.y * d.y) > Math.abs(best.x * d.x + best.y * d.y) ? v : best));
   if (u.x * d.x + u.y * d.y < 0) u = { x: -u.x, y: -u.y };
-  // Where the channel meets the river again on each side: the water's middle ten to fourteen tiles along.
+  // Where the channel meets the river again on each side: the water's middle fifteen to nineteen tiles along, past the
+  // straight stretch, so the bends back into the river stay clear of the bridge's footprint (14 × 10 at most).
   const clamp = (p: { x: number; y: number }) => ({ x: Math.max(0, Math.min(tx.width, Math.round(p.x))), y: Math.max(0, Math.min(tx.height, Math.round(p.y))) });
   const meet = (sign: number) => {
     const ring = [];
-    for (let y = c.y - 14; y <= c.y + 14; y++) for (let x = c.x - 14; x <= c.x + 14; x++) {
+    for (let y = c.y - 19; y <= c.y + 19; y++) for (let x = c.x - 19; x <= c.x + 19; x++) {
       const r = Math.hypot(x - c.x, y - c.y);
-      if (r >= 10 && r <= 14 && sign * ((x - c.x) * d.x + (y - c.y) * d.y) > 0 && api.terrain.terrainAt(x, y) === water) ring.push({ x, y });
+      if (r >= 15 && r <= 19 && sign * ((x - c.x) * d.x + (y - c.y) * d.y) > 0 && api.terrain.terrainAt(x, y) === water) ring.push({ x, y });
     }
-    const m = ring.length ? { x: ring.reduce((a, p) => a + p.x, 0) / ring.length, y: ring.reduce((a, p) => a + p.y, 0) / ring.length } : { x: c.x + sign * 13 * d.x, y: c.y + sign * 13 * d.y };
+    const m = ring.length ? { x: ring.reduce((a, p) => a + p.x, 0) / ring.length, y: ring.reduce((a, p) => a + p.y, 0) / ring.length } : { x: c.x + sign * 17 * d.x, y: c.y + sign * 17 * d.y };
     return clamp({ x: m.x + sign * 2 * d.x, y: m.y + sign * 2 * d.y });
   };
-  const area = { x0: Math.max(0, c.x - 10), y0: Math.max(0, c.y - 9), x1: Math.min(tx.width, c.x + 10), y1: Math.min(tx.height, c.y + 9) };
-  const points = [meet(-1), clamp({ x: c.x - 8 * u.x, y: c.y - 8 * u.y }), clamp({ x: c.x + 8 * u.x, y: c.y + 8 * u.y }), meet(1)]
+  const area = { x0: Math.max(0, c.x - 14), y0: Math.max(0, c.y - 11), x1: Math.min(tx.width, c.x + 14), y1: Math.min(tx.height, c.y + 11) };
+  // The straight stretch runs through diamond centres, an even column x with x / 2 + y even: off them its shores step
+  // and no bridge's shore pieces match (measured: 16–24 cells wrong on an east–west river, none once aligned).
+  const sx = 2 * Math.round(c.x / 2);
+  let sy = Math.round(c.y);
+  if ((sx / 2 + sy) % 2 !== 0) sy += c.y >= sy ? 1 : -1;
+  const step = { x: 10 * Math.sign(u.x), y: 5 * Math.sign(u.y) };
+  const points = [meet(-1), clamp({ x: sx - step.x, y: sy - step.y }), clamp({ x: sx + step.x, y: sy + step.y }), meet(1)]
     .filter((p, i, all) => i === 0 || p.x !== all[i - 1].x || p.y !== all[i - 1].y);
   const paint = (terrain: number, cells: TileRect, stroke: Stroke) => tx.paintIsomDiamonds(strokeDiamonds(api, tx, cells, stroke), terrain, seeded(seed), true);
   paint(bank, area, { shape: "ellipse" });

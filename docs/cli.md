@@ -1517,7 +1517,10 @@ between the points crosses it, paints it again as a straight channel five tiles 
 the diagonal nearest the river's own direction, joined to the river on both sides, and
 places the bridge there. The result names the area it reshaped. The bridge has to open the
 walk between the points, as a ramp does. For final checks on a whole proposal, see [Design
-terrain and check ground routes](ai-tools.md#design-terrain-and-check-ground-routes).
+terrain and check ground routes](ai-tools.md#design-terrain-and-check-ground-routes). This
+works for water running east–west or on a diagonal. A river running north–south, or a
+crossing at a sharp bend, may take no bridge: choose points where the river runs straight
+for about 20 tiles.
 
 `scatter_doodads` places `count` doodads, or as many as cover the `density` share of the
 area's tiles (0.1 without either), each where it fits and whole inside the area. A

@@ -160,7 +160,11 @@ inverted and off-map refused), `unitsWhere`.
   finds where the line crosses water, the river's local axis (principal axis of the water within 10 tiles), the
   diagonal nearest it, paints the bank's terrain over an ellipse of 20 × 18 there and a 5-wide Water path through the
   water's centroid 10–14 tiles out on each side and ±8 tiles along the diagonal, then searches again within 10.
-  The result carries `reshaped`. One shaping attempt per edit (a second would need the first undone). Before this
+  The straight stretch is snapped to diamond centres (even x, x/2 + y even), ±(10, 5): off them its shores step and
+  every bridge misses by 16–24 cells. Measured over 8 rivers (`east-west`, `north-south`, the eval's, a zigzag at two
+  widths and two pairs of points, 45°, 8 wide): 6 take a bridge; a north–south river and points at a sharp bend do
+  not, and the error says to pick a stretch running east–west or on a diagonal. The result carries `reshaped`. One
+  shaping attempt per edit (a second would need the first undone). Before this
   the eval's agent forced a bridge and painted dirt landings that filled 35% of the river.
 - **A doodad that does not fit** says why (`whyNotHere`: off the map, another doodad's tiles, or the ground under the
   failing cells by name) and the nearest place it fits within 16 tiles (`nearestFit`), so one retry puts it right.

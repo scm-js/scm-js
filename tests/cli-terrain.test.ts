@@ -432,6 +432,12 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
     const rows = (await terrain(path)).grid.rows;
     expect(rows.some((row) => row[0] === "w")).toBe(true);
     expect(rows.some((row) => row[63] === "w")).toBe(true);
+    // A straight east–west river: the channel has to run through diamond centres or no bridge's shores match.
+    const straight = await fresh();
+    await edit(straight, [{ op: "paint_terrain", terrain: "Water", shape: "path", width: 6, points: [{ x: 0, y: 32 }, { x: 64, y: 32 }] }]);
+    const across = (await edit(straight, [{ op: "place_doodad", doodad: "bridge", points: [{ x: 30, y: 24 }, { x: 30, y: 40 }] }])).edits[0] as { reshaped?: object; route?: { before: unknown } };
+    expect(across.reshaped).toBeDefined();
+    expect(across.route?.before).toBeNull();
   });
 
   it("asks two points of a ramp or a bridge, and says why a doodad does not fit and where it would", async () => {

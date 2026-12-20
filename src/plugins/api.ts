@@ -1186,11 +1186,14 @@ export interface EditTransaction {
    * of blocks improved and how many additional visible seams the block search removed.
    * Pass [] for contextual blending using this map, or same-tileset examples to also
    * favour transitions observed there. Contextual blending spares likely hand-laid
-   * tiles when ISOM is available. Without ISOM, handLaidSkipped is null.
+   * tiles when the ISOM is in step with the tiles (`checkIsom` not `stale`) and describes
+   * at least half of them. Otherwise, or without ISOM, handLaidSkipped is null. `decided`
+   * counts the tiles the context laid otherwise than a heal without it (`byContext`) and,
+   * given examples, otherwise than this map's own joins alone (`byReferences`, else null).
    */
   healPatches(cells: Cells, references?: readonly PieceMap[]): {
     tiles: number; patches: number; extraSeamsRemoved: number;
-    context?: { references: number; joins: number; handLaidSkipped: number | null };
+    context?: { references: number; joins: number; handLaidSkipped: number | null; decided: { byContext: number; byReferences: number | null } };
   };
   /**
    * Pin (or with `on` false, unpin) tiles. A pinned tile is left as it is by everything

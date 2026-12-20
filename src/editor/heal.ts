@@ -236,7 +236,8 @@ export function healTiles(scn: Scenario, tileset: Tileset, indices: Iterable<num
       const before = shows(megatile, x, y);
       // Only a tile on a join that shows: ground that already meets its neighbours is left as laid.
       if (before.lines === 0) continue;
-      let best = tile, bestLines = before.lines, bestSteps = before.steps - HEAL_GAIN;
+      // The tile in place pays its own context cost, so a candidate wins by fitting better, not by having one.
+      let best = tile, bestLines = before.lines, bestSteps = before.steps - HEAL_GAIN + (contextCost?.(at, tile) ?? 0);
       for (const candidate of candidates(tile)) {
         const other = megatileForTile(tileset, candidate);
         const after = shows(other, x, y);

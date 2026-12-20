@@ -12,7 +12,8 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
-import { openMapBytes } from "../src/editor/mapFile";
+import { openMapBytes, writeMapBytes } from "../src/editor/mapFile";
+import { markDirty } from "../src/formats/chk/scenario";
 import { buildAtlas } from "../src/formats/tileset/atlas";
 import { headlessApi, loadGameCopy } from "../src/plugins/headless";
 import { writeNewMap } from "../cli/src/create";
@@ -50,9 +51,13 @@ describe("terrain and doodad edits: the list", () => {
   });
 
   it("prefers required routes and connected starts over a better looking but broken layout", () => {
-    const score = { failures: 0, blockedRoutes: 0, blockedStarts: 0, disconnectedPairs: 0, lostExpansions: 0, newWarnings: 0, rankSpread: 0, missingDecorations: 0, seams: 50, routeLength: 80, changedTiles: 100 };
+    const score = { failures: 0, blankTiles: 0, blockedRoutes: 0, blockedStarts: 0, disconnectedPairs: 0, lostExpansions: 0, cutOffGround: 0, newWarnings: 0, rankSpread: 0, missingDecorations: 0, seams: 50, changedTiles: 100, routeLength: 80 };
     expect(compareScores(score, { ...score, failures: 1, seams: 0 })).toBeLessThan(0);
     expect(compareScores({ ...score, failures: 1 }, { ...score, failures: 1, blockedRoutes: 1, routeLength: 0 })).toBeLessThan(0);
+    // A longer or shorter walk is reported, never ranked: it is as often the design as a flaw.
+    expect(compareScores(score, { ...score, routeLength: 20 })).toBe(0);
+    expect(compareScores(score, { ...score, cutOffGround: 1, newWarnings: -1, seams: 0 })).toBeLessThan(0);
+    expect(explainRank(score, { ...score, cutOffGround: 2 })).toMatch(/cut-off ground pockets \(0 vs 2\)/);
     expect(compareScores(score, { ...score, disconnectedPairs: 1, seams: 0 })).toBeLessThan(0);
     expect(compareScores(score, { ...score, rankSpread: 0.2, seams: 0 })).toBeLessThan(0);
     expect(compareScores(score, { ...score, missingDecorations: 1, seams: 0 })).toBeLessThan(0);
@@ -410,6 +415,37 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
     expect(r.edits[1]).toMatchObject({ op: "paint_terrain", terrain: "Water", blank: 0 });
   });
 
+  it("spares placed scenery under a plain rectangle stroke, not only under paths", async () => {
+    const path = await fresh();
+    const plateau = { op: "paint_terrain", terrain: "High Dirt", tiles: { x0: 20, y0: 16, x1: 44, y1: 40 }, shape: "ellipse" };
+    await edit(path, [plateau, { op: "place_doodad", doodad: "ramp", tileX: 30, tileY: 38, within: 8 }]);
+    const before = (await open(path)).doc.scenario;
+    const under = [...before.tiles.keys()].filter((at) => before.tiles[at] !== before.editorTiles[at]);
+    expect(under.length).toBeGreaterThan(0);
+    const r = await edit(path, [{ op: "paint_terrain", terrain: "Jungle", tiles: { x0: 8, y0: 8, x1: 56, y1: 56 } }]);
+    expect((r.edits[0] as { kept: number }).kept).toBeGreaterThanOrEqual(under.length);
+    const after = (await open(path)).doc.scenario;
+    for (const at of under) expect(after.tiles[at]).toBe(before.tiles[at]);
+  });
+
+  it("heals around hand-laid ground unless told to heal it too", async () => {
+    const path = await fresh();
+    await edit(path, [{ op: "paint_terrain", terrain: "High Dirt", tiles: { x0: 20, y0: 16, x1: 44, y1: 40 }, shape: "ellipse" }]);
+    // Lay a High Dirt tile by hand on the Dirt: no lattice puts it there, and it joins its neighbours visibly.
+    const { doc } = await open(path);
+    const scn = doc.scenario, at = 6 * 64 + 6;
+    scn.tiles[at] = scn.editorTiles[at] = scn.tiles[28 * 64 + 32];
+    markDirty(scn, "MTXM", "TILE");
+    writeFileSync(path, await writeMapBytes(scn, { format: "scx", extras: doc.extras }));
+    const area = { tiles: { x0: 2, y0: 2, x1: 10, y1: 10 } };
+    const spared = await edit(path, [{ op: "heal_terrain", ...area }], { dryRun: true });
+    expect(spared.edits[0]).toMatchObject({ handLaidSkipped: 1 });
+    expect(printEdits("t.scx", spared).map(visible)[0]).toMatch(/skipped 1 likely hand-laid tiles/);
+    const all = await edit(path, [{ op: "heal_terrain", ...area, handLaid: true }], { dryRun: true });
+    expect(all.edits[0]).toMatchObject({ handLaidSkipped: 0 });
+    expect((await failure(edit(path, [{ op: "heal_terrain", ...area, strategy: "context", handLaid: true }]))).message).toMatch(/always spares hand-laid ground/);
+  });
+
   it("puts a building on the building grid and refuses ground it cannot stand on", async () => {
     const path = await fresh();
     const lake = { op: "paint_terrain", terrain: "Water", tiles: { x0: 36, y0: 36, x1: 60, y1: 56 } };
@@ -502,11 +538,11 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
         const west = { ...river, terrain: "Dirt", width: 10, points: [routes[0].from, routes[0].to] };
         const args = { path, edits: [river, west], routes };
         const cut = await call("map_terrain_plan", { ...args, routes: routes.map((r) => ({ ...r, corridor: 4 })) });
-        expect(cut.structuredContent).toMatchObject({ validation: { failures: ["Route 2 is blocked."] } });
+        expect(cut.structuredContent).toMatchObject({ validation: { failures: [expect.stringMatching(/^Route 2 is blocked: no walk stays within 4 tiles of the line\. The shortest walk outside it is \d+\.\d tiles\.$/)] } });
         const result = await call("map_terrain_plan", { ...args, explore: { attempts: 4, seed: 3, crossingTerrain: "Dirt", overlay: "routes" } });
         expect(result.isError, text(result)).toBeFalsy();
         expect(result.structuredContent).toMatchObject({
-          duplicates: 3, alternatives: [{ applicable: true, initialFailures: ["Route 2 is blocked."],
+          duplicates: 3, alternatives: [{ applicable: true, initialFailures: [expect.stringMatching(/^Route 2 is blocked: no walk stays within 4 tiles/)],
             repairs: [{ points: [{ x: 46 }, { x: 46 }] }] }],
           validation: { after: { routes: [{ distance: 32 }, { distance: 32 }] } },
         });
@@ -552,7 +588,7 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
         expect(alternatives[0].planId).toBe(planId);
         for (const [i, a] of alternatives.entries()) {
           expect(a).toMatchObject({ rank: i + 1, applicable: true, failures: [], healing: { tiles: expect.any(Number) },
-            initialFailures: expect.arrayContaining(["Route 1 is blocked.", "Route 2 is blocked."]),
+            initialFailures: expect.arrayContaining(["Route 1 is blocked: no ground path joins its ends.", "Route 2 is blocked: no ground path joins its ends."]),
             repairs: expect.arrayContaining([expect.objectContaining({ terrain: "Dirt", shape: "path" })]) });
           if (i) expect(compareScores(alternatives[i - 1].score, a.score)).toBeLessThanOrEqual(0);
         }
@@ -621,7 +657,7 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
         const ramp = { op: "place_doodad", doodad: "ramp", points: [from, to] };
         const routes = [{ from, to }];
         const blocked = await call("map_terrain_plan", { path, edits: [plateau], routes });
-        expect(blocked.structuredContent).toMatchObject({ validation: { failures: ["Route 1 is blocked."] } });
+        expect(blocked.structuredContent).toMatchObject({ validation: { failures: ["Route 1 is blocked: no ground path joins its ends."] } });
         const pin = { op: "pin_terrain", tiles: { x0: 8, y0: 15, x1: 56, y1: 46 } };
         const held = await call("map_terrain_plan", { path, edits: [plateau, pin, ramp] });
         expect(held.isError, text(held)).toBe(true);

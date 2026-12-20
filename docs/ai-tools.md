@@ -559,7 +559,9 @@ improved and how many extra seams that removed. Nothing has changed on the map y
   widen the stroke, or paint the ground between first.
 
 Plans stay in memory on the same server for up to 15 minutes. It keeps at most eight plans
-and 64 MiB of map data, dropping the oldest first. Restarting the server clears them.
+and 64 MiB of map data, dropping the one used least recently first. A plan being refined
+is never dropped to make room for its own options, and refining it renews its 15 minutes.
+Restarting the server clears them.
 
 ### Design terrain and check ground routes
 
@@ -607,6 +609,13 @@ an existing map, `map_analyze` gives the full layout and a picture of the walks.
 - Set `overlay` to `routes` in a preview or inside `explore` to see the actual walks. Cyan
   marks passing walks. Red squares mark failed endpoints and a red path means the walk is
   too narrow. Amber rings mark the narrowest points.
+- A blocked route says why: an end tile with no walkable ground, no walk at all, or, with
+  a corridor, no walk inside it. In the last case it gives the length of the shortest walk
+  outside the corridor. That is how an original map can read as blocked before the edit:
+  its walk goes around, outside the corridor you asked for.
+- When an edit splits ground that used to be joined, the report names each piece of four
+  tiles or more that it cut off, with a tile in it and its size. Smaller pockets are left
+  out as cosmetic. This is a warning, not a failure, but it ranks against a design.
 
 A plan that fails a requirement can still be previewed. Applying it is blocked, even to a
 separate file. Without requirements the report is advisory, so island maps are possible.
@@ -652,13 +661,15 @@ marked `applicable: false` is for preview only.
   base `seed`, which defaults to 1.
 - The planner blends changed ground unless you set `"heal":false` or include an explicit
   `heal_terrain` edit. It ranks passing plans first, then favours ground access, expansion
-  sites and balance before comparing decoration shortfalls, visible seams, route lengths
-  and tiles changed.
+  sites, ground left joined and balance before comparing decoration shortfalls, visible
+  seams and tiles changed. Route lengths are reported but do not rank: a longer walk is
+  often the point of a design.
 - Only supply `crossingTerrain` when you want land paths. This sets a default corridor
   radius of four tiles for each route. The planner paints short strokes across
   obstructions or at a bottleneck and can try widening them once. The brush may also
-  change terrain along the banks. It checks the whole result after each try and keeps a
-  repair only if the score improves.
+  change terrain along the banks. It checks the whole result after each try. It keeps a
+  repair only if it improves how the map plays, such as a route opened or starts joined.
+  Fewer seams alone are not enough.
 
 Omit `explore` to try just the edits you supplied.
 
@@ -708,10 +719,16 @@ the top level of `map_terrain_plan`. Give up to three local maps of the same til
 inside the server's working folder. Only the observed joins influence the choice of
 compatible tiles. The server leaves the examples untouched and keeps no training data.
 
-This strategy keeps gameplay flags, pins and placed doodads. When ISOM is available, it
-also skips likely hand-laid tiles. Check the `protection` overlay first, especially on
-maps with stale ISOM. Without ISOM the report shows `handLaidSkipped: null`. Pin any
-details you want to protect before painting.
+This strategy keeps gameplay flags, pins and placed doodads. Like every heal, it skips
+likely hand-laid tiles when the map's ISOM is up to date and describes most of its ground.
+Check the `protection` overlay first. Without such ISOM the report shows
+`handLaidSkipped: null` and nothing is spared, so pin any details you want to protect
+before painting.
+
+The report's `context.decided` says how much the context mattered. `byContext` counts the
+tiles laid otherwise than a heal without context would lay them. With `blendFrom`,
+`byReferences` counts those laid otherwise than this map's own joins alone would choose.
+When it is 0, the examples changed nothing.
 
 ### Decorate a shoreline
 

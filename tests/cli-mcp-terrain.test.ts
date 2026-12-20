@@ -152,7 +152,7 @@ it("keeps a failed requirement attached to its plan, including for a separate ou
   const routes = [{ from: { x: 5, y: 4 }, to: { x: 19, y: 10 } }];
   const proposal = await call("map_terrain_plan", { starcraft, edits: [heal], routes });
   expect(proposal.isError, text(proposal)).toBeFalsy();
-  expect(proposal.structuredContent).toMatchObject({ validation: { failures: ["Route 1 is blocked."] } });
+  expect(proposal.structuredContent).toMatchObject({ validation: { failures: ["Route 1 is blocked: its start tile 5,4 has no walkable ground."] } });
   const planId = proposal.structuredContent!.planId;
   const preview = await call("map_terrain_preview", { planId });
   expect(preview.structuredContent!.validation).toEqual(proposal.structuredContent!.validation);
@@ -189,13 +189,32 @@ it("refines a cached plan without replaying its edits, preserving pins, exact pr
   expect(text(await call("map_terrain_plan", args))).toMatch(/changed/);
 });
 
+it("keeps a refined plan's parent cached and renewed while its children need it", async () => {
+  const start = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+  try {
+    const basePlanId = await plan([pin]);
+    const others = [];
+    for (let i = 0; i < 7; i++) others.push(await plan([{ ...pin, tiles: { x0: i, y0: 0, x1: i + 1, y1: 1 } }]));
+    // The cache is full and the parent is the oldest entry. Refining it, 14 minutes on, keeps and renews it.
+    clock.mockReturnValue(start + 14 * 60_000);
+    const child = await call("map_terrain_plan", { basePlanId, edits: [heal] });
+    expect(child.isError, text(child)).toBeFalsy();
+    expect((await call("map_terrain_preview", { planId: others[0] })).isError).toBe(true);
+    clock.mockReturnValue(start + 28 * 60_000);
+    const step = await call("map_terrain_preview", { planId: child.structuredContent!.planId, compareToBase: true });
+    expect(step.isError, text(step)).toBeFalsy();
+    expect(step.structuredContent).toMatchObject({ delta: { pins: 0 } });
+  } finally { clock.mockRestore(); }
+});
+
 it("keeps failed checks and connectivity when branching from a preview-only result", async () => {
   const route = { from: { x: 5, y: 4 }, to: { x: 19, y: 10 }, minWidth: 2 };
   const p = await call("map_terrain_plan", { starcraft, edits: [pin], requireConnected: true, routes: [route] });
   const basePlanId = p.structuredContent!.planId;
   const child = await call("map_terrain_plan", { basePlanId, edits: [heal], routes: [{ ...route, minWidth: 1 }], requireConnected: false });
   expect(child.structuredContent).toMatchObject({ validation: { requireConnected: true, routes: [route],
-    failures: expect.arrayContaining(["Route 1 is blocked."]) } });
+    failures: expect.arrayContaining(["Route 1 is blocked: its start tile 5,4 has no walkable ground."]) } });
   expect((await call("map_terrain_apply", { planId: child.structuredContent!.planId })).isError).toBe(true);
   expect(readFileSync(path)).toEqual(original);
 });
@@ -207,8 +226,9 @@ it("confines and deduplicates blend examples, leaving the original and examples 
   const proposal = await call("map_terrain_plan", { ...args, blendFrom: [sample, path, sample] });
   expect(proposal.isError, text(proposal)).toBeFalsy();
   expect(proposal.structuredContent).toMatchObject({
-    edits: [{}, { strategy: "context", pinned: 1, context: { references: 1, joins: expect.any(Number), handLaidSkipped: 3 } }],
-    delta: { tiles: 0, pins: 1, gameplayTiles: 0 },
+    // The lattice describes none of this ground, so nothing can be told apart as hand-laid: it is all healed.
+    edits: [{}, { strategy: "context", pinned: 1, context: { references: 1, joins: expect.any(Number), handLaidSkipped: null, decided: { byContext: expect.any(Number), byReferences: expect.any(Number) } } }],
+    delta: { tiles: 3, pins: 1, gameplayTiles: 0 },
   });
   for (const name of ["-", join(starcraft, "..", "outside.scx"), "https://scmjs.dev/m/abc"]) {
     expect((await call("map_terrain_plan", { ...args, blendFrom: [name] })).isError).toBe(true);

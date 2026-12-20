@@ -347,6 +347,10 @@ is wrong: ground laid with the Rect brush does not match the lattice either
 (Rect never writes ISOM), so a brush that protected every mismatch could not paint a plateau over
 Rect-laid dirt, and protecting only what it reached by propagation left the plateau without its cliff
 edge. An explicit, visible set is the only version that does not break mixed Rect/isometric work.
+The CLI and MCP heal (`heal_terrain`, the plan's automatic heal) do spare the set, since an AI's heal
+is not watched stroke by stroke: Rect-laid ground there is skipped and counted, and `handLaid: true`
+heals it. The interactive Heal brush and `tx.heal` / `tx.healPatches` without references do not
+(`cli-map-edit.md`).
 Overlay: `paint/ground.ts` draws a wash and a corner tab per pinned tile when `viewFlags.pins` or the
 Pin tab is open.
 

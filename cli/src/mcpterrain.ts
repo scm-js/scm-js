@@ -16,7 +16,7 @@ import { ok, path, starcraftArg, tool, written, type Reg } from "./mcpkit";
 import { doodadArt, type DoodadArt } from "./doodadart";
 import { openHost } from "./run";
 import { needTileset } from "./terrain";
-import { geometry, type Route } from "./terraincheck";
+import { blockedText, geometry, type Route } from "./terraincheck";
 import { explainRank, exploreSchema, terrainAlternatives, type Candidate } from "./terrainsearch";
 import { comparisonPicture, LEGEND, OVERLAYS, PLAN_OVERLAYS, terrainView, viewRect } from "./terrainview";
 import { CliError } from "./ui";
@@ -33,8 +33,13 @@ const terrainEdit = EDIT_ARGUMENT.pick({
   tiles: true, rect: true, location: true, strategy: true, on: true, handLaid: true, terrain: true, shape: true, cover: true,
   points: true, width: true, curve: true, roughness: true,
   grain: true, seed: true, symmetry: true, doodad: true, tileX: true, tileY: true, within: true, force: true,
-  count: true, density: true, decoration: true, indices: true, where: true,
-}).extend({ op: z.enum(TERRAIN_OPS) });
+  count: true, density: true, decoration: true, indices: true,
+}).extend({
+  op: z.enum(TERRAIN_OPS),
+  // Only remove_doodads filters here: map_edit's unit, sprite and player filters would be dead weight.
+  where: z.strictObject({ doodad: EDIT_ARGUMENT.shape.where.unwrap().shape.doodad, tiles: EDIT_ARGUMENT.shape.tiles }).optional()
+    .describe("remove_doodads: those matching all of these, in place of indices"),
+});
 
 const PLAN_MS = 15 * 60_000;
 const MAX_BYTES = 64 * 1024 * 1024;
@@ -96,11 +101,16 @@ function checks(v: Plan["validation"]): string[] {
   const lines = [
     `Small-unit ground regions ${before.regions.count} → ${after.regions.count}. Disconnected start pairs ${blocked(before)} → ${blocked(after)}. Expansion sites ${before.expansions.length} → ${after.expansions.length}.`,
   ];
+  const { cutOff } = after.regions;
+  if (cutOff.length) {
+    const where = cutOff.slice(0, 4).map((p) => `${p.at.x},${p.at.y} (${p.tiles} tiles)`).join(", ");
+    lines.push(`The edit cuts off ${cutOff.length} ${cutOff.length === 1 ? "pocket" : "pockets"} of once-joined ground: ${where}${cutOff.length > 4 ? ", …" : ""}. Units there can no longer walk to the rest.`);
+  }
   if (!v.unitData) lines.push("No unit tables. Building footprints may be missing.");
   if (after.blockedStarts.length) lines.push(`Blocked start tiles for players ${after.blockedStarts.join(", ")}.`);
   for (const [i, r] of after.routes.entries()) {
     const old = before.routes[i];
-    lines.push(`Route ${i + 1} in tiles ${old ? old.distance.toFixed(1) : "blocked"} → ${r ? r.distance.toFixed(1) + ", narrowest " + r.width.toFixed(2) + " at " + r.at.x + "," + r.at.y : "blocked"}.`);
+    lines.push(`Route ${i + 1} in tiles ${old ? old.distance.toFixed(1) : blockedText(before.blocked[i])} → ${r ? r.distance.toFixed(1) + ", narrowest " + r.width.toFixed(2) + " at " + r.at.x + "," + r.at.y : blockedText(after.blocked[i])}.`);
   }
   lines.push(...after.warnings.filter((w) => !before.warnings.includes(w)).slice(0, 5));
   if (v.failures.length) lines.push("Preview only. " + v.failures.join(" "));
@@ -137,15 +147,19 @@ async function applyPlan(plan: Plan, file: string, out?: string): Promise<Writte
 }
 
 export function addTerrainTools(reg: Reg): void {
+  // Oldest use first. Looking a plan up moves it to the end, so the plan being refined outlives idle ones.
   const plans = new Map<string, Plan>();
-  function remember(plan: Plan) {
+  /** Evict the least recently used plans, never one in keep: the parent of
+   * this call and the choices it has already stored. */
+  function remember(plan: Plan, keep: ReadonlySet<string>) {
     let size = plan.bytes.length;
     for (const [id, p] of plans) {
-      if (p.expires <= Date.now()) plans.delete(id);
+      if (p.expires <= Date.now() && !keep.has(id)) plans.delete(id);
       else size += p.bytes.length;
     }
     for (const [id, p] of plans) {
       if (plans.size < 8 && size <= MAX_BYTES) break;
+      if (keep.has(id)) continue;
       plans.delete(id);
       size -= p.bytes.length;
     }
@@ -160,6 +174,8 @@ export function addTerrainTools(reg: Reg): void {
       throw new CliError("Unknown, expired or already applied terrain plan. Run map_terrain_plan again.");
     }
     if (isWebAddress(file) || resolve(file) !== plan.file) throw new CliError("This plan belongs to another map. Use its original path.");
+    plans.delete(id);
+    plans.set(id, plan);
     return plan;
   }
 
@@ -190,7 +206,7 @@ export function addTerrainTools(reg: Reg): void {
 
   reg("map_terrain_plan", {
     title: "Propose terrain edits without writing",
-    description: "Prepare proposals from map_edit's terrain and doodad operations, including pin_terrain, paint_terrain and heal_terrain. Healing tries neighbouring tiles together by default. For comparison, plan again with strategy 'single'. Paint polygons or paths from tile points {x,y}, with optional path width per point, curve and seeded roughness. For place_doodad with doodad 'ramp', two points ask for a ramp that opens or shortens the route. For clustered scenery use scatter_doodads with doodad 'vegetation', 'trees', 'bushes' or 'rocks', or any palette id/category with decoration: {}. Use decoration: {ground: 'Dirt', near: 'Water', distance: 6, clusters: 3} for shorelines. Decoration protects pins, starts, bases, and existing or requested walks. Each edit has its own area (the whole map by default). Terrain changes affecting gameplay report before/after ground access and map_analyze warnings. Failed requirements allow preview only. For design choices, pass explore to vary the seed and optionally bend paths, heal changed terrain and compare up to three distinct results side by side. Returns a planId per choice. Rank prioritizes requirements, access, balance and decoration count before seam count. Preview or apply on this server within 15 minutes. Up to 8 plans and 64 MiB of map bytes are kept. Needs tileset data.",
+    description: "Propose map_edit's terrain and doodad edits, with its fields, without writing. Each edit has its own area, the whole map by default. For shoreline scenery use scatter_doodads with decoration {near: 'Water'}; decoration spares pins, starts, bases and walks. Changes that affect play report ground access, why a route is blocked, ground cut off and map_analyze warnings. Failed requirements or new blank tiles allow preview only. explore varies seeds, can bend paths and heals changed ground, returning up to three distinct ranked results side by side, each with a planId. Preview or apply on this server within 15 minutes (8 plans, 64 MiB). Needs tileset data.",
     inputSchema: {
       path, edits: z.array(terrainEdit).min(1), starcraft: starcraftArg,
       blendFrom: z.array(z.string().min(1)).min(1).max(3).optional().describe("Optional local maps of the same tileset to guide contextual blending. Use strategy context or explore.heal context."),
@@ -210,6 +226,8 @@ export function addTerrainTools(reg: Reg): void {
     const parent = basePlanId ? lookup(basePlanId, file) : undefined;
     if (parent) {
       if (parent.source !== source || parent.revision !== input.liveRevision) stale();
+      // Refining renews the parent, so the comparison with its children stays available as long as they do.
+      parent.expires = Date.now() + PLAN_MS;
       starcraft ??= parent.starcraft;
       requireConnected ||= !!parent.validation?.requireConnected;
       routes = inheritRoutes(parent.validation?.routes ?? [], routes);
@@ -236,7 +254,7 @@ export function addTerrainTools(reg: Reg): void {
       bytes: parent.bytes, modified: parent.modified } : undefined;
     const { choices, attempts, duplicates, refused } = await terrainAlternatives({
       input, before: doc, base, edits: list, starcraft, routes, requireConnected, explore, references,
-    }, MAX_BYTES);
+    }, MAX_BYTES - (parent?.bytes.length ?? 0));
     // Load optional overlays only for the finalists and their two comparison maps.
     const graphics = new Set(doc.scenario.doodads.map((d) => d.doodadId));
     for (const d of base?.doc.scenario.doodads ?? []) graphics.add(d.doodadId);
@@ -250,10 +268,15 @@ export function addTerrainTools(reg: Reg): void {
       doc: await openMapBytes(c.bytes, input.name), ts: c.tileset, bounds: c.refinement?.delta.bounds ?? c.delta.bounds, routes: c.validation?.after[geometry],
     }))), explore.overlay ?? "none", art) : null;
     const expires = Date.now() + PLAN_MS;
-    const ids = choices.map(({ bytes, tileset, delta, validation, modified, refinement, stepBefore }) => remember({
-      file: resolve(file), source, revision: input.liveRevision, expires, bytes,
-      format: outputFormat(doc, file, null), tileset, art, delta, validation, modified, starcraft, refinement, stepBefore,
-    }));
+    const keep = new Set(basePlanId ? [basePlanId] : []);
+    const ids = choices.map(({ bytes, tileset, delta, validation, modified, refinement, stepBefore }) => {
+      const id = remember({
+        file: resolve(file), source, revision: input.liveRevision, expires, bytes,
+        format: outputFormat(doc, file, null), tileset, art, delta, validation, modified, starcraft, refinement, stepBefore,
+      }, keep);
+      keep.add(id);
+      return id;
+    });
     const first = choices[0];
     const primary = { planId: ids[0], expiresAt: new Date(expires).toISOString(), modified: first.modified,
       edits: first.edits, delta: first.delta, validation: first.validation, refinement: first.refinement };
@@ -280,7 +303,7 @@ export function addTerrainTools(reg: Reg): void {
       ...alternatives.map((a) => {
         const s = a.score!;
         const placement = a.decorations?.map((d) => ` · ${d.placed}/${d.target} decorations in ${d.clusters} clusters`).join("") ?? "";
-        return `#${a.rank} · ${a.planId} · attempt ${a.attempt} · ${a.applicable ? "eligible" : "preview only, " + a.failures.join(" ")} · ${s.disconnectedPairs} disconnected pairs · ${s.newWarnings} new warnings${placement} · ${s.seams} seams · ${s.changedTiles} tiles changed · ${a.repairs.length} crossing edits. ${a.ranking}`;
+        return `#${a.rank} · ${a.planId} · attempt ${a.attempt} · ${a.applicable ? "eligible" : "preview only, " + a.failures.join(" ")} · ${s.disconnectedPairs} disconnected pairs${s.cutOffGround ? ` · ${s.cutOffGround} ground pockets cut off` : ""} · ${s.newWarnings} new warnings${placement} · ${s.seams} seams · ${s.changedTiles} tiles changed · ${a.repairs.length} crossing edits. ${a.ranking}`;
       }),
       "Preview a candidate with map_terrain_preview or apply its planId using map_terrain_apply.",
     ], { ...primary, attempts, duplicates, refused, alternatives, comparison: view });
@@ -299,7 +322,9 @@ export function addTerrainTools(reg: Reg): void {
     const input = await readInput(file);
     if (input.liveRevision !== plan.revision || digest(input.bytes) !== plan.source) stale();
     if (compareToBase && !plan.refinement) throw new CliError("This plan has no parent. Omit compareToBase.");
-    const parent = compareToBase ? lookup(plan.refinement!.basePlanId, file) : undefined;
+    const parentId = plan.refinement?.basePlanId;
+    if (compareToBase && !plans.has(parentId!)) throw new CliError("The parent plan was applied or has expired. Omit compareToBase to compare with the original map.");
+    const parent = compareToBase ? lookup(parentId!, file) : undefined;
     const before = parent ? await openMapBytes(parent.bytes, input.name) : await loadMapInput(input);
     const after = await openMapBytes(plan.bytes, input.name);
     const delta = parent ? plan.refinement!.delta : plan.delta;

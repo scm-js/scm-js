@@ -8,7 +8,7 @@ import { megatileForTile, type Tileset } from "../formats/tileset/decode";
 import { SEAM_SHOWS, seamStep, SIDES, type Side } from "./blend";
 import { HEAL_GAIN, healTiles, patchCandidates, shownSeams } from "./heal";
 import { healContext, type TerrainSample } from "./healContext";
-import { hasIsom, latticeMisses } from "./isom";
+import { hasIsom, isomReport, latticeMisses } from "./isom";
 import type { TileChange } from "./terrain";
 
 // A block has at most 12 distinct edges. One visible seam outweighs all their
@@ -85,10 +85,38 @@ function patchWindows(width: number, height: number, tiles: Uint16Array, tileset
  * strongest seams first. A block may remove seams but never move one to a clean edge.
  * Only cells supplied by the caller can change. Pins must be omitted from indices.
  */
-export function healPatches(scn: Scenario, tileset: Tileset, indices: Iterable<number>, references?: readonly TerrainSample[]) {
-  const { width, height } = scn;
+export interface PatchHeal {
+  changes: TileChange[];
+  patches: number;
+  extraSeamsRemoved: number;
+  context?: { references: number; joins: number; handLaidSkipped: number | null; decided: { byContext: number; byReferences: number | null } };
+}
+
+export function healPatches(scn: Scenario, tileset: Tileset, indices: Iterable<number>, references?: readonly TerrainSample[]): PatchHeal {
+  const cells = [...indices];
   const context = references && healContext(scn, tileset, references);
-  const handLaid = context && hasIsom(scn) ? latticeMisses(scn, tileset) : null;
+  // A stale lattice, or one describing less than half the ground, calls everything hand-laid: nothing can be told apart.
+  const misses = context && hasIsom(scn) && isomReport(scn, tileset)?.stale === false ? latticeMisses(scn, tileset) : null;
+  const handLaid = misses && misses.reduce((n, m) => n + m, 0) * 2 <= misses.length ? misses : null;
+  const { protectedTiles, ...result } = patchHeal(scn, tileset, cells, context, handLaid);
+  if (!context) return result;
+  // What the context decided: the tiles laid otherwise than a heal without it would lay them, and, with
+  // examples, otherwise than this map's own joins alone would. Spared hand-laid tiles are not compared.
+  const open = handLaid ? cells.filter((at) => !handLaid[at]) : cells;
+  const differ = (other: TileChange[]) => {
+    const laid = new Map(result.changes.map((c) => [c.at, c.after]));
+    const alt = new Map(other.map((c) => [c.at, c.after]));
+    let n = 0;
+    for (const at of new Set([...laid.keys(), ...alt.keys()])) if ((laid.get(at) ?? scn.tiles[at]) !== (alt.get(at) ?? scn.tiles[at])) n++;
+    return n;
+  };
+  const byContext = differ(patchHeal(scn, tileset, open, undefined, null).changes);
+  const byReferences = references!.length ? differ(patchHeal(scn, tileset, open, healContext(scn, tileset, []), null).changes) : null;
+  return { ...result, context: { references: references!.length, joins: context.joins, handLaidSkipped: handLaid ? protectedTiles : null, decided: { byContext, byReferences } } };
+}
+
+function patchHeal(scn: Scenario, tileset: Tileset, indices: Iterable<number>, context: ReturnType<typeof healContext> | undefined, handLaid: Uint8Array | null) {
+  const { width, height } = scn;
   let protectedTiles = 0;
   const tiles = scn.tiles.slice();
   const candidates = patchCandidates(tileset);
@@ -112,7 +140,7 @@ export function healPatches(scn: Scenario, tileset: Tileset, indices: Iterable<n
     let lines = 0;
     for (const at of cells) {
       const base = mega(tiles[at]);
-      const cell: Cell = { at, choices: [{ tile: tiles[at], mega: base, cost: 0 }], links: [] };
+      const cell: Cell = { at, choices: [{ tile: tiles[at], mega: base, cost: context?.cost(at, tiles[at]) ?? 0 }], links: [] };
       const shared: { earlier: number; side: Side; visible: boolean }[] = [];
       const border: { side: Side; other: number; visible: boolean }[] = [];
       for (const side of SIDES) {
@@ -164,6 +192,5 @@ export function healPatches(scn: Scenario, tileset: Tileset, indices: Iterable<n
   }
   const changes: TileChange[] = [];
   for (const at of open) if (tiles[at] !== scn.tiles[at]) changes.push({ at, before: scn.tiles[at], after: tiles[at] });
-  return { changes: changes.sort((a, b) => a.at - b.at), patches, extraSeamsRemoved,
-    ...(context ? { context: { references: references!.length, joins: context.joins, handLaidSkipped: handLaid ? protectedTiles : null } } : {}) };
+  return { changes: changes.sort((a, b) => a.at - b.at), patches, extraSeamsRemoved, protectedTiles };
 }

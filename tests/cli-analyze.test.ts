@@ -236,7 +236,9 @@ describe("a map laid out", () => {
     const check = checkTerrain(scn, scn, files, [route, { ...route, corridor: 4 }], false);
     expect(check.after.routes[0]!.distance).toBeGreaterThan(48);
     expect(check.after.routes[1]).toBeNull();
-    expect(check.failures).toEqual(["Route 2 is blocked."]);
+    // The first route's walk goes round through the other crossing: outside the second's corridor.
+    expect(check.after.blocked).toEqual([null, { reason: "corridor", corridor: 4, outside: check.after.routes[0]!.distance }]);
+    expect(check.failures).toEqual([`Route 2 is blocked: no walk stays within 4 tiles of the line. The shortest walk outside it is ${check.after.routes[0]!.distance.toFixed(1)} tiles.`]);
     expect(check.after[geometry][1].gaps).toEqual([
       [{ x: 23, y: 16 }, { x: 25, y: 16 }], [{ x: 31, y: 16 }, { x: 33, y: 16 }],
     ]);
@@ -257,7 +259,11 @@ describe("a map laid out", () => {
     expect(check.after.pairs[0].ground).toBeNull();
     expect(check.after.routes).toEqual([null]);
     expect(check.after.regions.count).toBe(2);
-    expect(check.failures).toEqual(["No ground path between players 1 and 2.", "Route 1 is blocked."]);
+    expect(check.before.regions.cutOff).toEqual([]);
+    expect(check.after.regions.cutOff).toHaveLength(1);
+    expect(check.after.regions.cutOff[0].at.x).toBeGreaterThan(32);
+    expect(check.after.blocked).toEqual([{ reason: "noPath" }]);
+    expect(check.failures).toEqual(["No ground path between players 1 and 2.", "Route 1 is blocked: no ground path joins its ends."]);
     expect(checkTerrain(before, after, files, [], false).failures).toEqual([]);
     const narrow = checkTerrain(after, before, files, [{ ...route, minWidth: 2 }], true);
     expect(narrow.failures).toEqual(["Route 1 narrows to 1.00 tiles. Required width is 2."]);

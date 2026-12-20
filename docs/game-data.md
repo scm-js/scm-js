@@ -608,8 +608,10 @@ map loads minerals, geysers and start locations and nothing else.
 
 Team colour is palette indices 8 to 15 of a GRP, remapped through the row of `tunit.pcx`
 for the owning player's colour and painted through the tileset's palette. Sprites
-therefore need the tileset loaded as well. Pink and the custom RGB colours a Remastered
-map can set have no row to remap to, so the editor makes a ramp for them.
+therefore need the tileset loaded as well. The file has a row for each of the first
+fifteen player colours, Red to Cyan. The seven after them in StarCraft: Remastered's list,
+Pink to Black, and the custom RGB colours a Remastered map can set have no row to remap
+to, so the editor makes a ramp for them.
 
 ### Animation
 

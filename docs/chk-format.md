@@ -1789,8 +1789,9 @@ section was read. Slot 0 is Player 1's, slot 1 Player 2's and so on, and the tab
 names each by its usual colour. So a byte naming the player's own slot leaves its colour
 alone, and two players whose bytes name each other's slots swap colours. Only the twelve
 colours 0 to 11 work here: 1.16.1 shows a wrong colour for 12 and up, and Remastered skips
-such a value, which leaves the player its usual colour. The later colours in the table are
-ones a `CRGB` entry can name.
+such a value, which leaves the player its usual colour. The table goes on to 21 because it
+is StarCraft: Remastered's list of player colours, under Remastered's numbers. The colours
+from 12 up are ones a `CRGB` entry can name.
 
 <!-- generated: section COLR -->
 | Name | `COLR` (43 4F 4C 52) |

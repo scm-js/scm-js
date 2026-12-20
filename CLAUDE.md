@@ -49,6 +49,7 @@ reach, and the traps in them are not visible from the code.
 | `services/preload.ts`, `usePreload`, the splash, `devReactTracks.ts` | `startup.md` |
 | `e2e/**`, `playwright.config.ts` — the browser tests | `e2e.md` |
 | `cli/**` — the `scmjs` command | `cli.md`, which routes to the `cli-*.md` note for the area |
+| `evals/**`, `scripts/eval-terrain.mjs` — an agent driving the MCP server on terrain tasks | `cli-mcp.md` |
 | `useOpenerHandoff`, `services/{editorLink,inbox}.ts` — a map handed or linked to the editor by `scmjs` | `cli-editor.md` |
 | `bot/**`, `scripts/build-bot-types.mjs` — the `@scm-js/bot` types | `cli-bots-plugins.md` |
 | `scripts/build-cli*.mjs`, `scripts/lib/cli-bundle.mjs`, `action/**`, `packaging/**` — how the command is built and shipped | `cli-distribution.md` |

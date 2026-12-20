@@ -137,3 +137,28 @@ export async function bundleWeigh({ outDir }) {
     },
   });
 }
+
+/**
+ * A tool that runs the command's own code in this repository, not shipped (the terrain eval, evals/terrain/eval.ts):
+ * the same defines and left-out modules as the command, built into `outDir` as one ES module.
+ */
+export async function bundleTool({ entry, outDir, fileName }) {
+  const { version, commit } = cliVersion();
+  await build({
+    configFile: false,
+    logLevel: "warn",
+    publicDir: false,
+    define: {
+      __SCMJS_VERSION__: JSON.stringify(version),
+      __SCMJS_COMMIT__: JSON.stringify(commit),
+      __SCMJS_BUILT__: JSON.stringify(new Date().toISOString().slice(0, 10)),
+      __SCMJS_INSTALL__: JSON.stringify("npm"),
+    },
+    plugins: plugins(version).slice(0, 1),
+    ssr: { noExternal: true, target: "node" },
+    build: {
+      ssr: entry, outDir, emptyOutDir: true, target: "node22", minify: false, reportCompressedSize: false,
+      rollupOptions: { output: { entryFileNames: fileName, format: "es", codeSplitting: false } },
+    },
+  });
+}

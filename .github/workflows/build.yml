@@ -158,7 +158,7 @@ env:
   NODE_VERSION: 22
   # The Node the single executables of `scmjs` carry (`cli-binary`): 24 or newer, whose
   # single executable imports files from disk (TypeScript, plugins, the engine's runners).
-  SEA_NODE_VERSION: 24.22.3
+  SEA_NODE_VERSION: 24
 
 jobs:
   channel:
@@ -548,6 +548,8 @@ jobs:
             targets: win-x64
           - os: macos-latest
             targets: darwin-arm64,darwin-x64
+          - os: macos-15-intel
+            targets: darwin-x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

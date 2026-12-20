@@ -2754,8 +2754,8 @@ later ones are not logged, since the rule is asked on every move of the pointer.
 The rule is called with the unit type (`unitId`), where the unit's centre would be in
 pixels (`x`, `y`), the placement options (`options`), on a move the indices of the units
 being moved (`ignore`), and the map and its tileset as the editor holds them (`scenario`,
-and `tileset`, which is null without the game's graphics). Read those two and never change
-them. It returns null when the unit may stand there, and otherwise an object:
+and `tileset`, which is null without the game's graphics), both read-only. It returns null
+when the unit may stand there, and otherwise an object:
 
 - `problem` is `"terrain"` or `"collision"`, the one of the palette's two checks the
   refusal counts under. The status bar names that check as the one to untick, but a rule

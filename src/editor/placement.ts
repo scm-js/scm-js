@@ -14,6 +14,8 @@
  * Start locations are markers rather than units and skip both checks.
  */
 import type { Scenario } from "../formats/chk/scenario";
+// Types only: a plugin's rule is handed the map read-only, as the plugin API hands it out everywhere else.
+import type { DeepReadonly, ReadonlyScenario } from "../plugins/api";
 import type { UnitsDat } from "../formats/dat/dat";
 import { groupBuildable, megatileForTile, TileFlag, tileGroupOf, type Tileset } from "../formats/tileset/decode";
 import { placementBox, TILE_PX, unitBox, unitGeometry, type PixelBox, type UnitGeometry } from "./units";
@@ -42,10 +44,10 @@ export type PlacementProblem = "terrain" | "collision";
  * types only and follows `options` itself.
  */
 export interface PlacementRuleContext {
-  /** The open map, as the editor holds it. Read it; never change it. */
-  scenario: Scenario;
-  /** The map's tileset, or null when there are no tileset graphics to ask. Read it; never change it. */
-  tileset: Tileset | null;
+  /** The open map, to read: a rule never changes it. */
+  scenario: ReadonlyScenario;
+  /** The map's tileset, to read, or null when there are no tileset graphics to ask. */
+  tileset: DeepReadonly<Tileset> | null;
   /** The Units palette's placement options. Return null when the check the rule follows is off. */
   options: PlacementOptions;
   /** The unit type, a units.dat id. */

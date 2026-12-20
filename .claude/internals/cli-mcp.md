@@ -378,3 +378,31 @@ touched 26 of the 59 and none of the mod, replay or account tools. So `scmjs mcp
   Windows Defender minds the unsigned exe once it runs, and macOS quarantine on what the app unpacks.
 - `account_login` by code (`--device`) for a server with no browser: it would have to answer the code and keep
   waiting in a second call.
+
+## The terrain eval (`evals/terrain/`, `scripts/eval-terrain.mjs`)
+
+What the AI tools let an agent do, measured on real requests rather than reasoned about. `TASKS.md` is the list a
+person reviews; `tasks.ts` holds each task's setup, request and checks, `maps.ts` the starting maps and the map probe
+(terrain letters from `listTerrain`, scenery kinds, starts, seams, blank tiles, Check Map, a picture), `eval.ts` the
+runner. `scripts/eval-terrain.mjs` builds the command (the MCP server the agent talks to runs `cli/dist/scmjs.mjs`)
+and bundles the eval with `bundleTool` (`scripts/lib/cli-bundle.mjs`: the command's defines and left-out modules,
+since the eval imports the command's own code). `tsconfig.cli.json` type-checks `evals/`.
+
+- **The agent is `claude -p`, not an API loop**: it is what users run, MCP over stdio included, and needs no API key.
+  `--tools ""` leaves only MCP tools, `--strict-mcp-config` only this server, `--setting-sources ""` none of the
+  person's CLAUDE.md, memory or hooks, `--allowedTools mcp__scmjs` no permission prompts, `--max-budget-usd` a cap.
+  `CLAUDECODE` and `CLAUDE_CODE_ENTRYPOINT` are dropped from the child's environment so a run started inside a
+  Claude Code session is not taken for it. It bills the signed-in account (a claude.ai plan's usage, on this
+  machine Max); `total_cost_usd` is Claude Code's API-equivalent estimate. The server's config file lives beside the
+  task's folder, not in it, and `mcp --folder` keeps the tools to the folder.
+- **Grading is the map, not the reply**: programmatic checks per task plus `common` (Check Map errors, blank tiles,
+  units and locations unchanged). The reply is kept and read by people; the pilot's lake reply described a plan it
+  had not applied, which only a judge or a reader catches.
+- **Layout** is the claude-api skill's eval layout (`.claude/hillclimb/terrain-mcp/`: `_state.json`, `baseline/
+  results.jsonl`, `traces/`, `pictures/`), so its report builder renders it; git ignores it because transcripts and
+  pictures show local Blizzard maps. Rows are written as each task ends and a (task, rep) already written is skipped.
+- **`--dry`** lays every map and runs every check against the unchanged map: free, and how a new task's checks are
+  tested (every check but `impossible-connect`'s should fail on the starting map).
+- **Baseline, 2026-12-20, Opus 5.5, main 0419b8a**: 15 of 18, about $8 estimated, 169 calls of which 16 failed.
+  Failed: `bridge-river` (forced a bridge, filled 35% of the river), `intricate-cliffs`, `lake` (open water 10 tiles
+  across, reported as 16). Most frequent failed call: `roughness` on an ellipse (5 tasks).

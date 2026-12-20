@@ -46,3 +46,7 @@ fixtures
 
 # Install recipes filled for a release (scripts/release-recipes.mjs)
 /packaging/out/
+
+# The terrain eval's build and results (npm run eval:terrain): transcripts and pictures of local maps stay here
+/evals/terrain/.dist/
+/.claude/hillclimb/

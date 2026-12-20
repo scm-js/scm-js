@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["cli/src"]
+  "include": ["cli/src", "evals"]
 }

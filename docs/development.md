@@ -199,6 +199,7 @@ packaging/      The Scoop, winget and Homebrew recipes for the scmjs program, wi
 trailer/        The demo video's script and shot list, recorded by scripts/trailer.mjs
 scripts/        Extraction, vendoring, the desktop and docs builds, plugin typings, screenshots
 tests/          vitest suites; tests/maps holds the maps they open, made by tests/support
+evals/          Tasks an AI agent is given through the command's MCP server, and the checks on the result
 e2e/            Browser tests: Playwright specs that drive the built editor
 docs/           These documents, the release notes, the pictures
 docker/         The container image
@@ -480,6 +481,35 @@ without touching the spec; one that renders nothing without a payload must be ad
 `NEEDS_PAYLOAD` list. A failure leaves a trace under `test-results/`;
 `npx playwright show-trace <trace.zip>` replays it. CI runs the specs in the web build and
 keeps the report of a failed run.
+
+### The terrain eval
+
+The AI tools ([AI tools](ai-tools.md)) are measured by handing an agent real requests and
+checking the maps it leaves. `evals/terrain/TASKS.md` lists the tasks: a lake, a river the
+players can still cross, a plateau with a ramp, trees along a shore, a bridge, and so on,
+each with the request word for word and what is checked afterwards.
+
+```sh
+npm run eval:terrain -- --dry                         # lay each task's maps and run its checks, no agent
+npm run eval:terrain -- --tasks lake,bridge-river     # two tasks
+npm run eval:terrain                                  # all of them
+```
+
+Each task runs headless Claude Code (`claude -p`, signed in) with only the `scmjs mcp`
+server: the default map tools, no shell or file tools and none of your own settings, which
+is what a Claude Desktop user's agent has. It starts from maps made fresh for the run; two
+tasks also use a Blizzard map from `fixtures/maps/` and are skipped without it. After the
+session the map is checked: Water where it was asked for, starts still joined by ground,
+no blank tiles, Check Map clean and so on. The runner records the tool calls, the failed
+ones, the time and Claude Code's cost estimate, and keeps the transcript and a picture
+before and after.
+
+Every task is a paid session on the signed-in account. A task stops at $10 or 20 minutes
+(`--budget`, `--timeout`); the 18 tasks together took about $8 and 15 minutes. Results go
+to `.claude/hillclimb/terrain-mcp/`, which is not committed: the transcripts and pictures
+can show your own maps. A finished task is not run again; delete its line from
+`results.jsonl`, or give another `--out`, to run it afresh. Run the eval before and after
+a change to the terrain tools and compare.
 
 ## Translations
 

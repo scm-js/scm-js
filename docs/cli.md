@@ -1328,7 +1328,7 @@ unit counts as one removed and one added.
 | `place_sprite` | `sprite` (a sprites.dat id) or `unit` (a unit drawn as a sprite), then `player`, a position, `flipped`, `disabled` |
 | `remove_sprites` | `indices`, or `where` with any of `sprite`, `unit`, `player` and an area |
 | `set_fog` | `players` (a list of 1 to 8), `mode` (`fog` or `clear`), and an area; the whole map without one |
-| `paint_terrain`, `place_doodad`, `scatter_doodads`, `remove_doodads` | [Terrain and doodads](#painting-terrain-and-placing-doodads) |
+| `paint_terrain`, `heal_terrain`, `pin_terrain`, `place_doodad`, `scatter_doodads`, `remove_doodads` | [Terrain and doodads](#painting-terrain-and-placing-doodads) |
 
 - **A unit type** is a name ("Terran Marine", "Zergling") or a units.dat id. **A player**
   is 1 to 12; 12 is neutral.
@@ -1381,9 +1381,10 @@ plugin's `api.document.edit` would write it.
 
 ### Painting terrain and placing doodads
 
-Four kinds of edit change the ground. They go in the same list as the others, and they
-read the tileset from [your copy of StarCraft](#commands-that-need-starcraft). This list
-turns a flat map into the one pictured: lakes, a plateau with a ramp down, and rubble.
+Terrain and doodad edits go in the same list as the others. Apart from pinning a whole
+area, they read the tileset from [your copy of StarCraft](#commands-that-need-starcraft).
+This list turns a flat map into the one pictured: lakes, a plateau with a ramp down, and
+rubble.
 
 ```json
 [
@@ -1397,7 +1398,7 @@ turns a flat map into the one pictured: lakes, a plateau with a ramp down, and r
 ```
 $ scmjs map edit ridge.scx --edits terrain.json
   0  paint_terrain    Water · 2,080 tiles changed
-  1  paint_terrain    High Dirt · 788 tiles changed
+  1  paint_terrain    High Dirt · 784 tiles changed
   2  place_doodad     Cliff #13 · 32,38 · 6 × 6 · doodad 0
   3  scatter_doodads  22 doodads placed
 ✔ ridge.scx: 4 edits · 5 sections changed · written to ridge.scx · 12 KB
@@ -1407,6 +1408,8 @@ $ scmjs map edit ridge.scx --edits terrain.json
 
 | Kind of edit (`op`) | Its fields |
 | --- | --- |
+| `heal_terrain` | An area (the whole map without one) and `strategy` (`multi` or `single`) |
+| `pin_terrain` | An area (the whole map without one), `handLaid` and `on` |
 | `paint_terrain` | `terrain`, and an area (the whole map without one); `shape`, `cover`, `grain`, `seed`, `symmetry` |
 | `place_doodad` | `doodad`, and `tileX` and `tileY`, its top-left tile; `within`, `force`, `seed` |
 | `scatter_doodads` | `doodad`, and an area (the whole map without one); `count` or `density`, `seed` |
@@ -1423,8 +1426,28 @@ nearest diamonds and takes the brush's outline.
 | `shape` | `rect`, the area itself, or `ellipse`, the ellipse inside it |
 | `cover` | From 0 to 1: paint that share of the area, in patches, instead of all of it |
 | `grain` | How large a patch is, about, in tiles: 8 without it |
-| `seed` | Where the patches fall. The same seed paints the same patches |
+| `seed` | Controls the patches and the individual tile variations, even without `cover`. Defaults to 1 |
 | `symmetry` | Repeat the stroke at its images: `h` (left and right), `v` (top and bottom), `hv` (all four), `rot180`, and on a square map `rot90`, `diag` and `adiag` |
+
+**Pin** protects tiles from painting and healing. Set `handLaid` to `true` to select only
+tiles the isometric data cannot reproduce, such as custom blends. This requires isometric
+data. Set `on` to `false` to unpin. Pins are stored in a .scm or .scx archive. A bare .chk
+cannot store them. Placing a doodad can still cover pinned tiles.
+
+**Heal** starts with the editor's [Heal brush](guide.md#heal). It compares each tile with
+its neighbours, including those just outside the area. Only tiles inside the area can
+change. It skips pins and placed doodads and keeps the gameplay flags of every tile.
+
+- `multi` (default) then tries overlapping 2×2 patches around the remaining seams, worst
+  first. A smooth neighbour may change to complete a transition. Each patch has to remove
+  at least one visible seam without adding a new one. The report includes `patches`, the
+  number of patches improved, and `extraSeamsRemoved`, the number of seams they cleared
+  beyond the brush alone.
+- `single` stops after the brush. Use it to compare or to limit edits to individual tiles
+  on seams.
+
+When nothing changes the report says why. For pictures of a proposed edit, see [Inspect
+and blend terrain](ai-tools.md#inspect-and-blend-terrain).
 
 **A doodad** is an id, a name such as "Jungle #180", a category's name for any one of its
 doodads, or `ramp` for whichever of the tileset's ramps fits. `place_doodad` is refused
@@ -1444,8 +1467,8 @@ location on a cliff. Look at the result with [`map preview`](#a-picture-of-a-map
 [`map check`](#checking-a-map). Some older editors save a map without the isometric
 terrain data the brush paints with. Such a map cannot be painted by terrain type until the
 editor's Terrain palette rebuilds that data; `map terrain` tells you when that is the
-case. Repeating a list paints the same terrains in the same places, but the tiles can
-differ, since the brush picks among a terrain's variations at random.
+case. Starting with the same map and tileset, repeating the same list paints the same
+individual tiles.
 
 ### Triggers and strings as text
 

@@ -37,6 +37,8 @@ interface HealTables {
   kindOf: Map<number, string>;
   /** `megatile * 3` → mean R, G, B. */
   means: Float32Array;
+  /** Mean R, G, B per 8×8 square, in drawing order within each megatile. */
+  squares: Float32Array;
 }
 
 const tables = new WeakMap<Tileset, HealTables>();
@@ -57,10 +59,11 @@ function healTables(tileset: Tileset): HealTables {
     else byKind.set(key, [tile]);
   }
   const means = new Float32Array(tileset.megatileCount * 3);
+  const squares = new Float32Array(tileset.megatileCount * 48);
   const { palette, minitiles, megatileRefs } = tileset;
   for (let megatile = 0; megatile < tileset.megatileCount; megatile++) {
-    let r = 0, g = 0, b = 0;
     for (let m = 0; m < 16; m++) {
+      let r = 0, g = 0, b = 0;
       const at = (megatileRefs[megatile * 16 + m] >>> 1) * 64;
       for (let p = 0; p < 64; p++) {
         const index = (minitiles[at + p] ?? 0) * 4;
@@ -68,23 +71,68 @@ function healTables(tileset: Tileset): HealTables {
         g += palette[index + 1];
         b += palette[index + 2];
       }
+      const pos = (megatile * 16 + m) * 3;
+      squares[pos] = r / 64;
+      squares[pos + 1] = g / 64;
+      squares[pos + 2] = b / 64;
+      means[megatile * 3] += r / 1024;
+      means[megatile * 3 + 1] += g / 1024;
+      means[megatile * 3 + 2] += b / 1024;
     }
-    means[megatile * 3] = r / 1024;
-    means[megatile * 3 + 1] = g / 1024;
-    means[megatile * 3 + 2] = b / 1024;
   }
-  const out = { byKind, kindOf, means };
+  const out = { byKind, kindOf, means, squares };
   tables.set(tileset, out);
   return out;
 }
 
 const OFFSET: Record<Side, [number, number]> = { left: [-1, 0], top: [0, -1], right: [1, 0], bottom: [0, 1] };
 
+/** Share the brush's gameplay and colour tests with the multi-tile search. Cache for one edit. */
+function healCandidates(tileset: Tileset) {
+  const { byKind, kindOf, means } = healTables(tileset);
+  const matches = new Map<number, number[]>();
+  return (tile: number): number[] => {
+    const known = matches.get(tile);
+    if (known) return known;
+    const base = megatileForTile(tileset, tile) * 3;
+    const pool = byKind.get(kindOf.get(tile) ?? kindKey(tileset, tile)) ?? [];
+    const ids = pool.filter((candidate) => {
+      const other = megatileForTile(tileset, candidate) * 3;
+      const apart = Math.abs(means[other] - means[base]) + Math.abs(means[other + 1] - means[base + 1]) + Math.abs(means[other + 2] - means[base + 2]);
+      return other !== base && apart <= 3 * HEAL_SAME_GROUND;
+    });
+    matches.set(tile, ids);
+    return ids;
+  };
+}
+
+/** Nearby ground may change too in a patch. Keep the pattern of light and dark
+ * across the original tile, so a flat cliff cannot easily replace a rocky one. */
+export function patchCandidates(tileset: Tileset) {
+  const { squares } = healTables(tileset);
+  const candidates = healCandidates(tileset);
+  const cache = new Map<number, { tile: number; mega: number; difference: number }[]>();
+  return (original: number) => {
+    const known = cache.get(original);
+    if (known) return known;
+    const base = megatileForTile(tileset, original);
+    const matches = [{ tile: original, mega: base, difference: 0 }];
+    for (const tile of candidates(original)) {
+      const mega = megatileForTile(tileset, tile);
+      let difference = 0;
+      for (let i = 0; i < 48; i++) difference += Math.abs(squares[base * 48 + i] - squares[mega * 48 + i]);
+      if (difference <= 48 * HEAL_SAME_GROUND) matches.push({ tile, mega, difference: difference / 48 });
+    }
+    cache.set(original, matches);
+    return matches;
+  };
+}
+
 /**
  * How many joins the Seam Overlay draws on the cells of `indices`: each join between two
  * tiles once, when either of them is among the cells.
  */
-export function shownSeams(scn: Pick<Scenario, "width" | "height" | "tiles">, tileset: Tileset, indices: Iterable<number>): number {
+export function shownSeams(scn: Pick<Scenario, "width" | "height" | "tiles">, tileset: Tileset, indices: Iterable<number>, visit?: (at: number, side: Side, other: number, step: number) => void): number {
   const { width, height, tiles } = scn;
   const cells = new Set(indices);
   let shown = 0;
@@ -99,7 +147,12 @@ export function shownSeams(scn: Pick<Scenario, "width" | "height" | "tiles">, ti
       // A join between two of the cells is met from both sides: count it from the left or the top.
       if (cells.has(other) && (side === "left" || side === "top")) continue;
       const neighbour = megatileForTile(tileset, tiles[other]);
-      if (neighbour > 0 && seamStep(tileset, megatile, side, neighbour) > SEAM_SHOWS) shown++;
+      if (neighbour <= 0) continue;
+      const step = seamStep(tileset, megatile, side, neighbour);
+      if (step > SEAM_SHOWS) {
+        shown++;
+        visit?.(at, side, other, step);
+      }
     }
   }
   return shown;
@@ -150,7 +203,7 @@ export function healMiss(scn: Scenario, tileset: Tileset, indices: Iterable<numb
  */
 export function healTiles(scn: Scenario, tileset: Tileset, indices: Iterable<number>): TileChange[] {
   const { width, height } = scn;
-  const { byKind, kindOf, means } = healTables(tileset);
+  const candidates = healCandidates(tileset);
   const now = new Map<number, number>();
   const tileAt = (at: number) => now.get(at) ?? scn.tiles[at];
   const megatileAt = (x: number, y: number) => (x < 0 || y < 0 || x >= width || y >= height ? 0 : megatileForTile(tileset, tileAt(y * width + x)));
@@ -183,14 +236,9 @@ export function healTiles(scn: Scenario, tileset: Tileset, indices: Iterable<num
       const before = shows(megatile, x, y);
       // Only a tile on a join that shows: ground that already meets its neighbours is left as laid.
       if (before.lines === 0) continue;
-      const pool = byKind.get(kindOf.get(tile) ?? kindKey(tileset, tile));
-      if (!pool) continue;
       let best = tile, bestLines = before.lines, bestSteps = before.steps - HEAL_GAIN;
-      for (const candidate of pool) {
+      for (const candidate of candidates(tile)) {
         const other = megatileForTile(tileset, candidate);
-        if (other === megatile) continue;
-        const apart = (Math.abs(means[other * 3] - means[megatile * 3]) + Math.abs(means[other * 3 + 1] - means[megatile * 3 + 1]) + Math.abs(means[other * 3 + 2] - means[megatile * 3 + 2])) / 3;
-        if (apart > HEAL_SAME_GROUND) continue;
         const after = shows(other, x, y);
         if (after.lines < bestLines || (after.lines === bestLines && after.steps < bestSteps - 1e-6)) {
           bestLines = after.lines;

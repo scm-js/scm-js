@@ -183,9 +183,14 @@ Each edit is an object with an "op" and its fields:
   place_sprite      sprite (a sprites.dat id) or unit, then player, x, y (or tileX, tileY), flipped, disabled
   remove_sprites    indices or where {sprite, unit, player, rect, tiles, location}
   set_fog           players (1 to 8), mode fog or clear, and rect, tiles or location (the whole map without one)
+  heal_terrain      rect, tiles or location (the whole map without one). Mend visible seams, preserving gameplay.
+                    strategy: multi (default) tries 2×2 patches after the single-tile brush. single uses only the brush.
+  pin_terrain       same area. Protect tiles from painting and healing in .scm or .scx. Use on: false to unpin
+                    or handLaid: true to target just the tiles the isometric brush cannot reproduce.
   paint_terrain     terrain (a name or id, as scmjs map terrain lists them), and rect, tiles or location (the whole
                     map without one); shape rect or ellipse; cover (0 to 1: that share of the area, in patches),
-                    grain (a patch's size in tiles), seed; symmetry h, v, hv, rot180, rot90, diag or adiag
+                    grain (a patch's size in tiles), seed (patches and tile variations, default 1) and symmetry
+                    h, v, hv, rot180, rot90, diag or adiag
   place_doodad      doodad (an id or name, a category for any of its doodads, or "ramp"), tileX, tileY (its top-left
                     tile); within (tiles to look around for a place it fits), force, seed
   scatter_doodads   doodad, and rect, tiles or location; count or density (0 to 1), seed

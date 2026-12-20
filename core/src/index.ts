@@ -89,7 +89,7 @@ export { placeStartLocations, idealStarts, playableCount, DEFAULT_START_PLACEMEN
 export { DEFAULT_PLACEMENT, type PlacementOptions } from "../../src/editor/placement";
 // Terrain and doodads as the editor lays them: the isometric brush (it needs the tileset's CV5 to say which tile joins
 // which), a doodad checked against StarEdit's rule and placed, and the symmetry modes' maps (`scmjs map generate`).
-export { paintIsom, paintIsomDiamonds, checkIsom, hasIsom, isomTables, diamondAt, type Diamond, type IsomEdit } from "../../src/editor/isom";
+export { paintIsom, paintIsomDiamonds, checkIsom, isomReport, latticeMisses, hasIsom, isomTables, diamondAt, type Diamond, type IsomEdit } from "../../src/editor/isom";
 // Borrowed terrain: another tileset's isometric brush laying its ground in a tileset that holds copies of its pictures.
 export {
   borrowTable, borrowableTerrains, borrowBase, copiesOf, picturesOf, providedTable, tableCounts, tilesetHash, sourceTiles,
@@ -151,7 +151,9 @@ export {
   pieceSections, declaredTerrains, blockTiles, blockFits,
   type ProvidedPiece, type ProvidedPieceSet, type DeclaredTerrain, type ListedPiece, type PieceSection,
 } from "../../src/editor/modTerrain/pieceList";
-export { kindKey } from "../../src/editor/heal";
+export { kindKey, shownSeams, countSeams, healMiss } from "../../src/editor/heal";
+export { pinsOf } from "../../src/editor/pins";
+export { tileInfo } from "../../src/formats/tileset/palette";
 export { addedGroupsFrom } from "../../src/data/remasteredTiles";
 // The flat ground a new map is filled with: the tileset's own tiles when it is loaded, the base-ground ids without it (as the editor does without game data).
 export { baseTerrain, flatTerrain, DIRT, type BaseTerrain, type TerrainFill } from "../../src/formats/tileset/terrain";

@@ -173,6 +173,10 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
     expect(share(ga, "Water")).toBeGreaterThan(200);
     expect(share(ga, "Water")).toBeLessThan(2000);
     expect(gb.grid.rows).toEqual(ga.grid.rows);
+    const [sa, sb] = [(await open(a)).doc.scenario, (await open(b)).doc.scenario];
+    expect(sa.tiles).toEqual(sb.tiles);
+    expect(sa.editorTiles).toEqual(sb.editorTiles);
+    expect(sa.isom).toEqual(sb.isom);
     expect(gc.grid.rows).not.toEqual(ga.grid.rows);
     const turned = await fresh();
     await edit(turned, water(7, "rot180"));
@@ -184,7 +188,26 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
     for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { if (water180[y][x]) { all++; if (water180[63 - y][63 - x]) same++; } }
     expect(all).toBeGreaterThan(300);
     expect(same / all).toBeGreaterThan(0.9);
-    expect((await failure(edit(await fresh("wide.scx"), [{ op: "paint_terrain", terrain: "Water", grain: 4 }]))).message).toMatch(/^edits\[0\] \(paint_terrain\): `grain` and `seed` shape the patches of `cover`/);
+    expect((await failure(edit(await fresh("wide.scx"), [{ op: "paint_terrain", terrain: "Water", grain: 4 }]))).message).toMatch(/^edits\[0\] \(paint_terrain\): `grain` shapes the patches of `cover`/);
+  });
+
+  it("spares pinned ground in a single seeded stroke and finds it as hand-laid afterwards", async () => {
+    const a = await fresh(), b = await fresh();
+    const tiles = { x0: 30, y0: 30, x1: 34, y1: 34 };
+    const edits = [
+      { op: "pin_terrain", tiles },
+      { op: "paint_terrain", terrain: "High Dirt", tiles: { x0: 20, y0: 16, x1: 44, y1: 40 }, seed: 42 },
+    ];
+    const initial = (await open(a)).doc.scenario.tiles;
+    const result = await edit(a, edits);
+    expect(result.edits[1]).toMatchObject({ kept: 16 });
+    await edit(b, edits);
+    const first = (await open(a)).doc.scenario;
+    expect(first.tiles).toEqual((await open(b)).doc.scenario.tiles);
+    for (let y = 30; y < 34; y++) for (let x = 30; x < 34; x++) expect(first.tiles[y * 64 + x]).toBe(initial[y * 64 + x]);
+    expect(first.tiles[26 * 64 + 32]).not.toBe(initial[26 * 64 + 32]);
+    const hand = await edit(a, [{ op: "pin_terrain", tiles, handLaid: true, on: false }]);
+    expect(hand.edits[0]).toMatchObject({ tiles: 16, total: 0 });
   });
 
   it("names a terrain it does not know with the ones the tileset has", async () => {
@@ -222,7 +245,9 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
     const listed = await listDoodads(doc, "t.scx", { category: "ramp" });
     expect(listed.total).toBe(1);
     expect(listed.doodads).toEqual([{ index: 0, id: ramp.id, name: ramp.name, category: "Cliff", ramp: true, tileX: ramp.tileX, tileY: ramp.tileY, width: ramp.width, height: ramp.height }]);
-    expect(listed.palette!.length).toBeGreaterThan(10);
+    // Remastered has additional ramps. Both installations should list their entire ramp palette.
+    expect(listed.palette!.length).toBe(listed.categories.reduce((n, c) => n + c.ramps, 0));
+    expect(listed.palette!.some((d) => d.id === ramp.id)).toBe(true);
     expect(listed.palette!.every((d) => d.ramp)).toBe(true);
     expect(listed.categories.find((c) => c.name === "Cliff")!.ramps).toBeGreaterThan(0);
     expect(printDoodads("t.scx", listed).map(visible).slice(0, 3).join("\n")).toMatch(/^t\.scx {2}1 doodad · Jungle World\n\s+index\s+doodad\s+id\s+tile\s+size\n\s+0\s+Cliff #\d+ \(ramp\)\s+\d+\s+\d+,\d+\s+\d × \d$/);

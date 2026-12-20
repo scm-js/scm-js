@@ -61,7 +61,7 @@ on the play page), `map open --live` and the MCP `editor_*` tools (a map linked 
 `scmjs map open --live <map>` and the MCP `editor_open` hand the map over as `map open` does and keep the loopback
 page open as a relay, so the commands and tools work on the map the person sees.
 
-- **The whole design is two hooks**: `readInput` asks `linkedRead(path)` first and `writeOutput` asks
+- **The whole design is two hooks**: `readInput` asks `linkedSnapshot(path)` for bytes and revision first and `writeOutput` asks
   `linkedWrite(path, bytes)` first (`cli-shell.md`). So every command and tool that reads or writes a map works on a
   linked one with no code of its own: the map as the editor has it, unsaved changes included, and a changed map put
   back as **one undo step** (`applyDocumentAtom`, `clipboard.md` "Whole-document undo"). `--out` writes a file as

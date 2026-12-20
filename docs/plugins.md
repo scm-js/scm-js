@@ -2097,12 +2097,15 @@ Units palette's *Remove stranded units* is on), commits and repaints.
 
 - **Terrain:** read and set tiles (`tileAt`, `setTile`, `setTiles`), the editor's brushes
   (`stampTerrain`, `paintIsom`, `fillArea`, `placeBlend`, `replaceTerrain`, `fillFlat`,
-  `heal`), and the ISOM lattice (`rebuildIsom`, `tilesFromIsom`). Most brushes need the
-  tileset graphics. `pin` keeps tiles as they are: a pinned tile is skipped by everything
-  here that lays terrain by rule (`paintIsom`, `stampTerrain`, `fillFlat`, `fillArea`,
-  `replaceTerrain`, `tilesFromIsom`, `heal`), as it is by the editor's own brushes, and
-  still written by `setTile`, `setTiles`, `placeBlend`, `placeBlock`, `fillPattern`,
-  `paste` and the doodad calls.
+  `heal`, `healPatches`), and the ISOM lattice (`rebuildIsom`, `tilesFromIsom`). Most
+  brushes need the tileset graphics. `pin` keeps tiles as they are: a pinned tile is
+  skipped by everything here that lays terrain by rule (`paintIsom`, `stampTerrain`,
+  `fillFlat`, `fillArea`, `replaceTerrain`, `tilesFromIsom`, `heal`, `healPatches`), as it
+  is by the editor's own brushes, and still written by `setTile`, `setTiles`,
+  `placeBlend`, `placeBlock`, `fillPattern`, `paste` and the doodad calls.
+- **Blending** with `healPatches(cells)` runs `heal` and then searches overlapping 2×2
+  patches around remaining seams. It returns `tiles` (total changed), `patches` (blocks
+  improved) and `extraSeamsRemoved` (the additional seams cleared by those blocks).
 - **Blocks:** `placeBlock` lays a block of tiles with its top-left at a tile, as the Tile
   brush lays a block or a piece; `fillPattern` repeats one over an area, as Fill Map does
   with a block. Holes and cells off the map are skipped; ISOM is left alone.

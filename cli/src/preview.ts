@@ -87,7 +87,7 @@ export function plainShade(tile: number): [number, number, number] {
 }
 
 /** The terrain alone at `scale` pixels a tile (one of `PNG_SCALES`); an id with no megatile is black, as the editor draws it. */
-export function terrainPicture(scn: Scenario, tileset: Tileset | null, scale: number): Picture {
+export function terrainPicture(scn: Pick<Scenario, "width" | "height" | "tiles">, tileset: Tileset | null, scale: number): Picture {
   if (!(PNG_SCALES as readonly number[]).includes(scale)) throw new Error(`terrainPicture: scale ${scale} is not one of ${PNG_SCALES.join(", ")}`);
   const width = scn.width * scale, height = scn.height * scale;
   const pixels = new Uint8Array(width * height * 4);

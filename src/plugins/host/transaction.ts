@@ -19,7 +19,7 @@ import { peekUnitAssets } from "../../formats/units/load";
 import { addLocation, applyLocationChanges, editLocation, ensureLocationSlots, removeLocations, type LocationChange, restoreAnywhere } from "../../editor/locations";
 import { checkPlacement } from "../../editor/placement";
 import { applyChanges, stampTerrain, stampTile, Stroke, type Rect, type TileChange, floodRegion, replaceTerrain } from "../../editor/terrain";
-import { applyIsomChanges, hasIsom, isomWidth, paintIsom, rebuildIsomFromTiles, tilesFromIsom } from "../../editor/isom";
+import { applyIsomChanges, hasIsom, isomWidth, paintIsom, paintIsomDiamonds, rebuildIsomFromTiles, tilesFromIsom } from "../../editor/isom";
 import { hasEdits, hasMembers } from "../../editor/history";
 import { addUnits, applyUnitChanges, makeUnit, nextSerial, removeUnits, snapPlacement, unitGeometry, updateUnits, type UnitChange, moveUnits } from "../../editor/units";
 import { addSprites, applySpriteChanges, clampSprite, makeSprite, removeSprites, type SpriteChange, moveSprites, updateSprites } from "../../editor/sprites";
@@ -28,6 +28,7 @@ import { applyFogChanges, ensureMask, paintFog, copyFog, floodFog, invertFog } f
 import type { Cells, EditResult, EditTransaction } from "../api";
 import { placeBlend } from "../../editor/blend";
 import { healTiles } from "../../editor/heal";
+import { healPatches } from "../../editor/healPatches";
 import { countPins, PINS_MEMBER, pinsOf, withoutPinned } from "../../editor/pins";
 import { isStretched, STRETCH_AXES, stretchDoodad } from "../../editor/stretch";
 import { mirrorIndices, mirrorPixel } from "../../editor/symmetry";
@@ -84,6 +85,10 @@ export function runTransaction(store: Store, label: string, build: (tx: EditTran
   const applyTiles = (changes: TileChange[]) => { applyChanges(scn, changes); tiles.add(changes); return changes.length; };
   /** The pinned tiles as they stand now (`tx.pin` may have changed them). */
   const pinned = () => pinsOf(store.get(archiveExtrasAtom), scn);
+  const unpinnedCells = (cells: Cells) => {
+    const held = pinned();
+    return cellsOf(cells).filter((at) => !held?.[at]);
+  };
   /** What lays terrain by rule leaves pinned tiles as they are, as the editor's own brushes do. */
   const applyRuled = (changes: TileChange[]) => applyTiles(withoutPinned(changes, pinned()).changes);
   /** The pins file before the transaction's first change to it; undefined while it has made none. */
@@ -136,6 +141,14 @@ export function runTransaction(store: Store, label: string, build: (tx: EditTran
       tiles.add(edit.tiles);
       isom.add(edit.isom);
       return true;
+    },
+    paintIsomDiamonds: (diamonds, terrainId, random) => {
+      if (!hasIsom(scn) || !loaded) return null;
+      const edit = paintIsomDiamonds(scn, loaded.tileset, diamonds, terrainId, random, pinned());
+      if (!edit) return null;
+      tiles.add(edit.tiles);
+      isom.add(edit.isom);
+      return { tiles: edit.tiles.length, kept: edit.kept.length };
     },
     paintBorrowed: (diamonds, terrainId) => paintBorrowedIn(store, scn, diamonds ?? [], terrainId, pinned(), applyTiles, membersBefore, notes),
     paintCopy: (diamonds, terrainId) => paintCopyIn(store, scn, diamonds ?? [], terrainId, pinned(), applyTiles, (applied, isomChanges) => { tiles.add(applied); isom.add(isomChanges); }, membersBefore, notes),
@@ -320,7 +333,12 @@ export function runTransaction(store: Store, label: string, build: (tx: EditTran
     fillPattern: (cells, block, origin = { x: 0, y: 0 }) => applyTiles(layPattern(scn, checkedBlock(block, "fillPattern"), origin, cellsOf(cells))),
     heal: (cells) => {
       if (!loaded) { notes.push(t("healing seams needs the tileset graphics")); return 0; }
-      return applyRuled(healTiles(scn, loaded.tileset, cellsOf(cells)));
+      return applyTiles(healTiles(scn, loaded.tileset, unpinnedCells(cells)));
+    },
+    healPatches: (cells) => {
+      if (!loaded) { notes.push(t("healing seams needs the tileset graphics")); return { tiles: 0, patches: 0, extraSeamsRemoved: 0 }; }
+      const { changes, patches, extraSeamsRemoved } = healPatches(scn, loaded.tileset, unpinnedCells(cells));
+      return { tiles: applyTiles(changes), patches, extraSeamsRemoved };
     },
     pin: (cells, on = true) => {
       const before = store.get(archiveExtrasAtom).get(PINS_MEMBER) ?? null;

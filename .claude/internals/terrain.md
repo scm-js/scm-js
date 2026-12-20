@@ -297,6 +297,16 @@ order against the neighbours as already changed, twice. The brush goes through `
 Tile (`paintsTiles`), so symmetry, the stroke's undo entry and `commitTerrain` are theirs; `tools.heal(rect?)`
 is the tab's button (marked area or whole map, `shownSeams` before and after in the status line).
 ISOM is untouched. `tests/heal.test.ts`.
+
+**Multi-tile healing** (`src/editor/healPatches.ts`) runs the brush above then searches overlapping 2×2
+blocks around remaining seams in descending step order. `tx.healPatches` omits pins. Doodads, pins and
+cells outside the selection remain fixed neighbours. `patchCandidates` also compares the mean colours
+of corresponding minitiles to the original, limiting changes to the pattern of light and dark. Shortlist
+the current tile and up to seven alternatives per cell by fit to fixed neighbours, then score all shared
+edges once. A block must remove at least one line and cannot introduce one on any clean edge. Collect
+the final differences from the original in a single edit. `heal_terrain` defaults to this on the CLI
+and MCP. The interactive brush and `tx.heal` still use only the two single-cell passes.
+
 *The tab's UX (the user found Heal confusing — "what seams are"):* one word, **seam**, in
 every user-visible string (tab, status lines, Properties, guide); "join" stays in code and in the overlay's
 definition only. The map draws the seams while the Heal tab is open (`MapViewport`: `flags.seams` or terrain +

@@ -184,22 +184,6 @@ export function strokeDiamonds(api: PluginApi, tx: EditTransaction, cells: TileR
   }
 }
 
-export interface Painted { terrain: string; id: number; height: number; diamonds: number; refused: number; tiles: number }
-
-/**
- * Paint `type` on the diamonds with the isometric brush, one diamond a touch. A diamond the tileset cannot join to
- * its neighbours is refused by the brush and counted; the tiles counted are those that are different afterwards.
- */
-export function paintDiamonds(tx: EditTransaction, type: TerrainType, diamonds: readonly Diamond[]): Painted {
-  const tiles = (tx.scenario as OpenedMap["scenario"]).tiles;
-  const before = tiles.slice();
-  let refused = 0;
-  for (const d of diamonds) if (!tx.paintIsom(d, type.id, 1)) refused++;
-  let changed = 0;
-  for (let i = 0; i < tiles.length; i++) if (tiles[i] !== before[i]) changed++;
-  return { terrain: type.name, id: type.id, height: type.height, diamonds: diamonds.length - refused, refused, tiles: changed };
-}
-
 /* ── Doodads ────────────────────────────────────────────────── */
 
 export interface PlacedDoodad { id: number; name: string; tileX: number; tileY: number; width: number; height: number }

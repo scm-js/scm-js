@@ -2190,7 +2190,8 @@ export interface DataSetRace {
    * The unit types (units.dat ids) that are this race's, when the data set says: the Units palette and the unit lists
    * group them under the race's name, its units and then its buildings, in this order. Which race a type belongs to
    * is the mod's code, not its files (a type's StarEdit race flags may say Terran), so nothing fills it in. A type two
-   * races list goes to the race with the lower byte; a type the data set does not have is left out.
+   * races list goes to the race with the lower byte; a type the data set does not have is left out. An editor from
+   * before 0.21.0 keeps the field and groups the palette as before.
    */
   units?: number[];
 }
@@ -3238,6 +3239,7 @@ export interface PaletteApi {
    * plugin's name (View ▸ Debug Console). It is asked whether Check terrain and Check
    * collision are on or not, and gets the placement options so that it can follow them. `placeUnit`, `addUnits` and
    * a paste make no checks, so no rule is asked there. Removed by the returned function or when the plugin is turned off.
+   * Absent in an editor from before 0.21.0: call it as `api.palette.addPlacementRule?.(…)`.
    *
    * @example
    * // Wraiths (unit type 8) over water only: an air unit, which the built-in terrain check lets stand anywhere.

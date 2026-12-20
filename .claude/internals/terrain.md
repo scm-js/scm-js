@@ -359,6 +359,14 @@ high+mid ≥12 → mid); the CV5 height bits are masked off by the game (0xD8FA)
 of megatiles. Check Map counts creep tiles (info) and groups past the CV5 (warn: Remastered draws
 tile 0x20, 1.16.1 reads past the table).
 
+`paintIsomStroke` is what `tx.paintIsomDiamonds` (and so `map edit`'s `paint_terrain`) calls: `paintIsomDiamonds` once, and
+when that leaves new tile-0 rects (the squeeze below; measured 2026-12-20: a Water ellipse inside a Jungle ellipse on a fresh
+Jungle map left 8–24 blank tiles in 26 of 168 placements, a Water river across a generated map 22–24), it restores the tiles,
+editor tiles and ISOM and paints the same diamonds one `paintIsom(d, t, 1)` touch at a time (each touch may re-pick what the
+last laid, as StarEdit's drag does; 0 blank tiles in all 26), keeping whichever left fewer. 168 strokes: 50 ms one pass, 113 ms
+with the fallback. The fallback is order-dependent;
+the one pass stays the answer whenever it is clean. The generator keeps calling `paintIsomDiamonds` and fills squeezed diamonds itself.
+
 `paintIsomDiamonds(scn, tileset, diamonds, terrain)` (for `scmjs map generate`) is the brush with a footprint of
 any shape: `IsomPass.placeMany` sets every listed diamond at once and propagates from all of them, so a plateau or a lake
 painted as one stroke does not depend on the order of its diamonds. What the generator learned about the brush (details in

@@ -57,7 +57,14 @@ function stale(): never {
 }
 
 function summary(d: Plan["delta"]): string {
-  return `${d.tiles} tiles and ${d.pins} pins changed. Visible seams ${d.seams.before} → ${d.seams.after}. Gameplay flags changed on ${d.gameplayTiles} tiles, walkability on ${d.walkabilityMinitiles} minitiles. Net changes to units ${d.units}, doodads ${d.doodads}, sprites ${d.sprites}.`;
+  const blank = d.blank.after !== d.blank.before ? ` Blank tiles ${d.blank.before} → ${d.blank.after}.` : "";
+  return `${d.tiles} tiles and ${d.pins} pins changed. Visible seams ${d.seams.before} → ${d.seams.after}. Gameplay flags changed on ${d.gameplayTiles} tiles, walkability on ${d.walkabilityMinitiles} minitiles.${blank} Net changes to units ${d.units}, doodads ${d.doodads}, sprites ${d.sprites}.`;
+}
+
+/** Blank tiles draw black in the game. No proposal that adds them is written. */
+function blankTiles(d: Plan["delta"]): string | null {
+  const added = d.blank.after - d.blank.before;
+  return added > 0 ? `The plan leaves ${added} more blank tiles, where the tileset has no tile for the join. Change the stroke (move or widen it, or paint the ground between first) and plan again.` : null;
 }
 
 function checks(v: Plan["validation"]): string[] {
@@ -186,7 +193,8 @@ export function addTerrainTools(reg: Reg): void {
     const id = remember({ file: resolve(file), source, revision: input.liveRevision, expires, bytes, format: outputFormat(doc, file, null), tileset, delta, validation, modified: outcome.modified });
     const lines = outcome.edits.slice(0, EDIT_ROWS).map((edit) => `${edit.op} · ${editLine(edit)}`);
     if (outcome.edits.length > EDIT_ROWS) lines.push(`… and ${outcome.edits.length - EDIT_ROWS} more edits.`);
-    return ok([`Terrain plan ${id}. Nothing written. Use map_terrain_preview with this path and planId.`, ...lines, summary(delta), ...checks(validation)],
+    const blank = blankTiles(delta);
+    return ok([`Terrain plan ${id}. Nothing written. Use map_terrain_preview with this path and planId.`, ...lines, summary(delta), ...checks(validation), ...(blank ? ["Preview only. " + blank] : [])],
       { planId: id, expiresAt: new Date(expires).toISOString(), modified: outcome.modified, edits: outcome.edits, delta, validation });
   }));
 
@@ -218,6 +226,8 @@ export function addTerrainTools(reg: Reg): void {
     annotations: { destructiveHint: true },
   }, tool(async ({ path: file, planId: id, out }) => {
     const plan = lookup(id, file);
+    const blank = blankTiles(plan.delta);
+    if (blank) throw new CliError(blank);
     if (plan.validation?.failures.length) throw new CliError("This plan failed its ground requirements. " + plan.validation.failures.join(" "));
     if (plan.applying) throw new CliError("This terrain plan is already being applied.");
     plan.applying = true;

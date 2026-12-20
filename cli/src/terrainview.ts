@@ -29,7 +29,11 @@ export function terrainDelta(before: OpenedMap, after: OpenedMap, ts: Tileset) {
   const oldPins = pinsOf(before.extras, a), newPins = pinsOf(after.extras, b);
   let x0 = a.width, y0 = a.height, x1 = 0, y1 = 0;
   let tiles = 0, pins = 0, gameplayTiles = 0, walkabilityMinitiles = 0;
+  // Tile 0 is the blank tile: the brush lays it where no tile group joins the ground around.
+  const blank = { before: 0, after: 0 };
   for (let at = 0; at < a.tiles.length; at++) {
+    if (a.tiles[at] === 0) blank.before++;
+    if (b.tiles[at] === 0) blank.after++;
     const pinned = !!oldPins?.[at] !== !!newPins?.[at];
     const from = a.tiles[at], to = b.tiles[at];
     if (!pinned && from === to) continue;
@@ -48,7 +52,7 @@ export function terrainDelta(before: OpenedMap, after: OpenedMap, ts: Tileset) {
     }
   }
   return {
-    bounds: x1 ? { x0, y0, x1, y1 } : null, tiles, pins, gameplayTiles, walkabilityMinitiles,
+    bounds: x1 ? { x0, y0, x1, y1 } : null, tiles, pins, gameplayTiles, walkabilityMinitiles, blank,
     seams: { before: countSeams(a, ts), after: countSeams(b, ts) },
     units: b.units.length - a.units.length, doodads: b.doodads.length - a.doodads.length, sprites: b.sprites.length - a.sprites.length,
   };

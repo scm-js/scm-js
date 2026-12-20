@@ -554,7 +554,9 @@ improved and how many extra seams that removed. Nothing has changed on the map y
 - `map_terrain_apply` takes the same `path` and `planId` and writes exactly the previewed
   result. On a linked map this is one undo step. For a separate copy, use `out` with a new
   file name of the same format. If the map changed, make a fresh plan. A successful apply
-  uses up that plan.
+  uses up that plan. A plan that leaves more blank tiles than the map had (black squares
+  where the tileset has no tile for a join) can be previewed but not applied. Move or
+  widen the stroke, or paint the ground between first.
 
 Plans stay in memory on the same server for up to 15 minutes. It keeps at most eight plans
 and 64 MiB of map data, dropping the oldest first. Restarting the server clears them.

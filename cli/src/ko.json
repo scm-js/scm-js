@@ -1695,6 +1695,7 @@
   "no matching tile": "맞는 타일 없음",
   "{n, plural, one {# tile} other {# tiles}} changed": "타일 {n, plural, other {#개}} 변경",
   "{n} protected tiles spared": "보호된 타일 {n}개 유지",
+  "{n, plural, one {# tile} other {# tiles}} left blank: the tileset has no tile for that join": "빈 타일 {n, plural, other {#개}}: 타일셋에 그 경계를 잇는 타일이 없습니다",
   "doodad {index}": "장식물 {index}",
   "{n, plural, one {# doodad} other {# doodads}} placed": "장식물 {n, plural, other {#개}} 배치",
   "(of {n} asked for: no more fit)": "(요청한 {n}개 중. 더 맞는 자리가 없음)",

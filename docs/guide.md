@@ -1337,12 +1337,12 @@ and name. What the game shows depends on the map's revision:
 - **StarCraft 1.00, Hybrid and Remastered without Brood War**: StarCraft 1.16.1 shows
   every player in their slot's usual colour, whatever the map says. Remastered takes the
   colours from a second colour table in the map, which only it reads and which the editor
-  writes whenever a colour is not the slot's own.
+  writes whenever a colour is not the slot's own. All 22 colours work this way.
 
-In Remastered, a custom RGB gives the player any colour, including the ten past the first
-twelve. Random and the player's own choice both show as Random in the lobby; with the
-player's own choice, the player can change it from a list. A player left on Random gets a
-different colour each game.
+In Remastered, a custom RGB gives the player any colour, which is the way to the ten past
+the first twelve in a Brood War or Remastered 1.21+ map. Random and the player's own
+choice both show as Random in the lobby; with the player's own choice, the player can
+change it from a list. A player left on Random gets a different colour each game.
 
 ![Player Colors](images/player-colors.webp)
 

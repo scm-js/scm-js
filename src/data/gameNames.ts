@@ -332,5 +332,7 @@ export function unitCatalogue(assets: Pick<UnitAssets, "units"> & Partial<Pick<U
     extended.push(entry(id));
   }
   if (count <= UNIT_NAMES.length && extended.length === 0) return null;
-  return { count: Math.max(count, UNIT_NAMES.length), extended };
+  const buildings = new Set<number>();
+  for (let id = 0; id < count; id++) if (((units.flags[id] ?? 0) & UnitFlag.Building) !== 0) buildings.add(id);
+  return { count: Math.max(count, UNIT_NAMES.length), extended, buildings };
 }

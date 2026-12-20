@@ -280,8 +280,11 @@ Many mods change more than single files. A data set takes what the larger ones s
   file, only the types it names are listed (mods leave the rest of a wide table filled
   with copies). The types below 228 keep StarEdit's grouping, except one the data set
   renamed into something StarEdit's group no longer describes (a Zerg unit in the slot of
-  a Terran building), which is listed under the data set's heading by its own race. The
-  game's own data, installed as a data set under another name, moves nothing.
+  a Terran building), which is listed under the data set's heading by its own race. A race
+  the mod adds that lists its unit types ([Races a mod adds](mods.md#races-a-mod-adds))
+  gets groups of its own under that heading, its units and its buildings, and the types it
+  lists move there, the game's types too. The game's own data, installed as a data set
+  under another name, moves nothing.
 - **Placing, drawing and saving.** A new type is placed, drawn from its own pictures and
   saved in the map's unit list like any other.
 - **Extended tilesets.** A tileset's files are read at any size: more than 1,024 tile

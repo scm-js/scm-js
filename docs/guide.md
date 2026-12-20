@@ -979,8 +979,9 @@ mod that has more unit types than the game, the extra types appear under a headi
 for the data set, by race and buildings; see [Data sets made from a
 mod](game-data.md#data-sets-made-from-a-mod). A type of the game's that the mod renamed
 into something else (a Zerg unit where the game has a Terran building) moves under that
-heading too, by the race and kind the mod gives it. The Trigger Editor's unit lists follow
-the same groups.
+heading too, by the race and kind the mod gives it. When the mod's races are named and
+list their units ([Races a mod adds](mods.md#races-a-mod-adds)), those types are grouped
+under the race's name instead. The Trigger Editor's unit lists follow the same groups.
 
 ![The Units layer: marines placed, and a tank refused because it overlaps them](images/units.webp)
 

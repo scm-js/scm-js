@@ -39,7 +39,8 @@ export function dataSetOf(source: AssetSource | null): MapDataSet | null {
   if (!source || source.kind === "none" || isDefaultProfile(source.profile.id)) return null;
   const hash = source.stored?.hash ?? source.reader?.hash ?? "";
   const url = source.profile.url ?? source.stored?.profile?.url;
-  const races = normalizeRaces(source.profile.races);
+  // A map names the races for someone without the data set; which types are whose (`units`) is the data set's, not the map's.
+  const races = normalizeRaces(source.profile.races).map(({ units: _units, ...race }) => race);
   return { id: source.profile.id, name: source.profile.name, hash, ...(url ? { url } : {}), ...(races.length ? { races } : {}) };
 }
 

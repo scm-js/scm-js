@@ -2397,21 +2397,22 @@ Help ▸ Game Data…. The `"gameData"` event fires on every change.
 - **Races a set adds.** A race is a number, and 0 to 7 are the game's; a mod may give its
   players others, which no file of the mod names ([Races a mod
   adds](mods.md#races-a-mod-adds)). `races()` lists those the set in use declares,
-  `{ id, name, letter?, like? }` sorted by id (empty for the game's own), and
+  `{ id, name, letter?, like?, units? }` sorted by id (empty for the game's own), and
   `setRaces(races, id?)` declares them for the set in use or the set `id`, replacing what
   it had. They are kept with the set's id, so they come back after a new release of the
   mod and when a set is attached again with the same id; races in the profile given to
   `attach` or `install` are kept the same way. The game's own set takes none (`setRaces`
-  returns null). Declaring them fires `"gameData"`, `names.race` and `names.races` name
-  them, a map saved with the set records them, and Test Map hands them on in
-  `dataSet.races`. In an editor from before this, call `setRaces?.(…)` and read
-  `source()?.profile.races ?? []`. `raceCandidates()` resolves to what the set in use
-  suggests, `{ names, letters }`: the strings its `rez\network.tbl` has past the game's
-  own, and the letters other than z, t, p and n with a `game\<letter>console.pcx` or
-  `rez\statbtn<letter>.bin` of its own, less what is already declared, and nothing for the
-  game's own set. These are hints a person confirms, never names to fill in. A set
-  attached in memory is asked through its function; a stored copy keeps none of these
-  files and gives none.
+  returns null). A race's `units`, the unit types that are its own, group those types
+  under the race's name in the Units palette and the unit lists. Declaring them fires
+  `"gameData"`, `names.race` and `names.races` name them, a map saved with the set records
+  them (without `units`), and Test Map hands them on in `dataSet.races`. In an editor from
+  before this, call `setRaces?.(…)` and read `source()?.profile.races ?? []`.
+  `raceCandidates()` resolves to what the set in use suggests, `{ names, letters }`: the
+  strings its `rez\network.tbl` has past the game's own, and the letters other than z, t,
+  p and n with a `game\<letter>console.pcx` or `rez\statbtn<letter>.bin` of its own, less
+  what is already declared, and nothing for the game's own set. These are hints a person
+  confirms, never names to fill in. A set attached in memory is asked through its
+  function; a stored copy keeps none of these files and gives none.
 
 A mod's files replace the game's in the same formats, so `data`, `tileset`, `graphics` and
 `names` follow them automatically, at whatever width the mod's tables have: `data.units()`
@@ -2738,10 +2739,10 @@ other way.
 A data set's own rules plug in here too. `addPlacementRule(rule)` adds a placement rule of
 the plugin's own (a ship only on water, a resource only where the data set allows one),
 asked after the built-in checks by every placement check: the palette's ghost, a drop, a
-move, `canPlaceUnit` and `query.placement`. A refusal shows the rule's own `reason`.
-`setDataSetGroups(groups)` sorts a data set's unit types into the Units palette's groups,
-so races beyond the game's three are not all listed under Neutral. Both return a function
-that undoes them, and both are undone when the plugin unloads.
+move, `canPlaceUnit` and `query.placement`. A refusal shows the rule's own `reason`. It
+returns a function that removes the rule, and the rule goes when the plugin unloads. To
+group a data set's unit types by the races it adds, declare the races with their `units`
+(`api.gameData.setRaces`); the Units palette groups by them.
 
 ### `api.names`
 

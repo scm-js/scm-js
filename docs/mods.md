@@ -147,7 +147,7 @@ number: `Race 69` in `replay info`'s player list, in Player Settings and in Stat
 
 ```json
 "races": [
-  { "id": 69, "name": "Askosi", "letter": "a", "like": 1 }
+  { "id": 69, "name": "Askosi", "letter": "a", "like": 1, "units": [228, 229, 230, 231] }
 ]
 ```
 
@@ -156,6 +156,12 @@ number: `Race 69` in `replay info`'s player list, in Player Settings and in Stat
 - `letter` (optional) is the letter the race's own files go by, as `game\aconsole.pcx` and
   `rez\statbtna.bin` do for `a`.
 - `like` (optional) is the game's race it plays as: 0 Zerg, 1 Terran, 2 Protoss.
+- `units` (optional) lists the race's unit types by their units.dat number. Which race a
+  type belongs to is also in the mod's code rather than its files (an Askosi unit may
+  carry the game's Terran flag), so this is the only way the tools learn it. The editor's
+  Units palette lists them under the race's name, its units and then its buildings, in the
+  order given. A type two races list goes to the race with the lower number; a number the
+  mod has no type for is skipped.
 
 A row with one of the game's numbers, a number an earlier row has, or no name is left out.
 `mod.json` is not one of the mod's files, so naming races leaves [the mod's
@@ -175,8 +181,8 @@ and n. That is a hint, not a finding: the check fills in no name and fails nothi
 
 In the editor, a data set added from a folder (Help ▸ Game Data… ▸ Add a data set…) takes
 the races of the `mod.json` in that folder or one folder down; a plugin can name them too,
-and a map made with the data set carries them ([A map remembers its data
-set](game-data.md#a-map-remembers-its-data-set)).
+and a map made with the data set carries their names, without the `units` lists ([A map
+remembers its data set](game-data.md#a-map-remembers-its-data-set)).
 
 ### Terrain a mod declares
 

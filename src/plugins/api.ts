@@ -2186,6 +2186,13 @@ export interface DataSetRace {
   letter?: string;
   /** The game's race it plays as, where only the game's three are known: 0, 1 or 2. Absent: not declared. */
   like?: 0 | 1 | 2;
+  /**
+   * The unit types (units.dat ids) that are this race's, when the data set says: the Units palette and the unit lists
+   * group them under the race's name, its units and then its buildings, in this order. Which race a type belongs to
+   * is the mod's code, not its files (a type's StarEdit race flags may say Terran), so nothing fills it in. A type two
+   * races list goes to the race with the lower byte; a type the data set does not have is left out.
+   */
+  units?: number[];
 }
 
 /** Where the session's game data comes from. */
@@ -2396,8 +2403,8 @@ export interface GameDataApi {
    * them for when it is used and returns null.
    *
    * @example
-   * api.gameData.setRaces?.([{ id: 9, name: "Hivemind Remnant", letter: "h", like: 0 }]);
-   * api.names.race(9); // "Hivemind Remnant"
+   * api.gameData.setRaces?.([{ id: 9, name: "Hivemind Remnant", letter: "h", like: 0, units: [228, 229, 230] }]);
+   * api.names.race(9); // "Hivemind Remnant"; the Units palette lists 228–230 as Hivemind Remnant Units or Buildings
    */
   setRaces(races: readonly DataSetRace[], id?: string): GameDataSource | null;
   /**
@@ -3244,15 +3251,6 @@ export interface PaletteApi {
 
   /** Every unit type, grouped the way the Units palette lists them. */
   unitGroups(): UnitGroup[];
-  /**
-   * Group the data set's own unit types (past the game's 228) in the Units palette and the unit lists, in place of the
-   * default grouping by StarEdit race bits (which lists the types of a data set's own races as Neutral). Only types the
-   * data set has are listed; an empty group is left out. Removed by the returned function or when the plugin is turned off.
-   *
-   * @example
-   * api.palette.setDataSetGroups([{ race: "neutral", label: "Race A Units", units: [233, 235] }, { race: "neutral", label: "Race B Units", units: [234, 236] }]);
-   */
-  setDataSetGroups(groups: UnitGroup[]): () => void;
   unitName(unitId: number): string;
   unitSize(unitId: number): UnitSize;
 

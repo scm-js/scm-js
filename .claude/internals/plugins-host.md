@@ -169,10 +169,10 @@ palette's snap option, `tx.canPlaceUnit` is `checkPlacement` with `placementOpti
 `tx.placeSprite` is make + add + `clampSprite`.
 `palette.addPlacementRule` adds a data set's own rule, asked after the built-in checks by every placement
 check (ghost, drop, move, `canPlaceUnit`, `query.placement`); a refusal's `reason` wins over
-`placementReason` in `useUnitTools#describeProblem`, the ghost and the drag. `palette.setDataSetGroups` sets
-`units.ts#setPluginDataSetGroups`, which `dataSetUnitGroups()` prefers (filtered to the set's ids); it bumps
-`unitGroupsRevisionAtom`, which `PalettePanel` reads, **not** `gameDataRevisionAtom` (that reloads tilesets,
-unit art and sounds and fires other plugins' events). Both disposers go in the plugin's bag.
+`placementReason` in `useUnitTools#describeProblem`, the ghost and the drag. Its disposer goes in the plugin's bag.
+#331 also added `palette.setDataSetGroups` (one global grouping, not tied to a data set: every mod's own types start
+at 228, so a grouping made for one mod relabelled the next); it was taken out before a release in favour of
+`DataSetRace.units` through `gameData.setRaces`, which is kept per data set id (see `units.md`).
 
 A plugin writes to the map in exactly the three ways the editor itself does, and the API names
 them: `document.edit` (terrain and objects, one `HistoryEntry`), **`document.update`**

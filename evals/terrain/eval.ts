@@ -5,6 +5,7 @@
  */
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { probe, savePng, type Probe } from "./maps";
 import { common, TASKS, type Call, type Check, type Run } from "./tasks";
@@ -142,7 +143,11 @@ const STATE = {
 async function main() {
   const o = options(process.argv.slice(2));
   const out = resolve(o.out), flow = resolve(out, "..");
-  for (const sub of ["traces", "pictures", "work"]) mkdirSync(join(out, sub), { recursive: true });
+  for (const sub of ["traces", "pictures"]) mkdirSync(join(out, sub), { recursive: true });
+  // The agent's folders are outside any git repository, as a person's maps folder usually is: inside this one it
+  // tried map_diff against git HEAD.
+  const work = join(tmpdir(), "scmjs-terrain-eval", out.replace(/[^\w.-]+/g, "_").slice(-80));
+  mkdirSync(work, { recursive: true });
   if (!existsSync(join(flow, "_state.json"))) writeFileSync(join(flow, "_state.json"), JSON.stringify(STATE, null, 2) + "\n");
   const resultsFile = join(out, "results.jsonl");
   const done = new Set(existsSync(resultsFile) ? readFileSync(resultsFile, "utf8").split("\n").filter(Boolean).map((l) => { const r = JSON.parse(l); return `${r.prompt_id}#${r.rep}`; }) : []);
@@ -154,7 +159,7 @@ async function main() {
     for (let rep = 0; rep < o.reps; rep++) {
       const key = `${task.id}_rep${rep}`;
       if (o.dry) {
-        const dir = join(out, "work", `${key}.dry`);
+        const dir = join(work, `${key}.dry`);
         rmSync(dir, { recursive: true, force: true });
         mkdirSync(dir, { recursive: true });
         if (!await task.setup(dir, o.starcraft)) { console.log(`${key}: skipped, no local map`); continue; }
@@ -165,7 +170,7 @@ async function main() {
         continue;
       }
       if (done.has(`${task.id}#${rep}`)) { summary.push(`${key}: already done`); continue; }
-      const dir = join(out, "work", key);
+      const dir = join(work, key);
       rmSync(dir, { recursive: true, force: true });
       mkdirSync(dir, { recursive: true });
       if (!await task.setup(dir, o.starcraft)) { summary.push(`${key}: skipped, no local map`); continue; }
@@ -173,7 +178,7 @@ async function main() {
       const before = await probe(target, o.starcraft);
       savePng(join(out, "pictures", `${key}_before.png`), before.png);
       // The server's settings live beside the folder, not in it: the agent sees only the maps.
-      const config = join(out, "work", `${key}.mcp.json`);
+      const config = join(work, `${key}.mcp.json`);
       writeFileSync(config, JSON.stringify({ mcpServers: { scmjs: { type: "stdio", command: process.execPath, args: [cli, "mcp", "--folder", dir] } } }));
       process.stdout.write(`${key} … `);
       const s = await session(o, dir, task.prompt, config);

@@ -393,8 +393,9 @@ since the eval imports the command's own code). `tsconfig.cli.json` type-checks 
   person's CLAUDE.md, memory or hooks, `--allowedTools mcp__scmjs` no permission prompts, `--max-budget-usd` a cap.
   `CLAUDECODE` and `CLAUDE_CODE_ENTRYPOINT` are dropped from the child's environment so a run started inside a
   Claude Code session is not taken for it. It bills the signed-in account (a claude.ai plan's usage, on this
-  machine Max); `total_cost_usd` is Claude Code's API-equivalent estimate. The server's config file lives beside the
-  task's folder, not in it, and `mcp --folder` keeps the tools to the folder.
+  machine Max); `total_cost_usd` is Claude Code's API-equivalent estimate. The server's config file lives beside the task's folder, not in it, and `mcp --folder` keeps the tools to the
+  folder. The folders are under the system's temporary folder, outside any git repository: inside this one the agent
+  tried `map_diff` against git HEAD.
 - **Grading is the map, not the reply**: programmatic checks per task plus `common` (Check Map errors, blank tiles,
   units and locations unchanged). The reply is kept and read by people; the pilot's lake reply described a plan it
   had not applied, which only a judge or a reader catches.

@@ -2005,12 +2005,13 @@ Which colour a Palette entry gives depends on the revision. Its third byte is a 
 number from the table under [`COLR`](#colr), 0 to 21, and the lobby shows that colour. In
 a Brood War file (`VER` 205 or 206) the game then applies `COLR` over it, so in the game
 the player has its `COLR` colour. In a `VER` 59, 63 or 64 file the game does not read
-`COLR`, so the third byte is the player's colour. An editor that writes the `COLR` colour
-into the third byte makes the lobby and the game agree in every revision.
+`COLR`, so the third byte is the player's colour, any of the 22; a number past 21 counts
+as Random. An editor that writes the `COLR` colour into the third byte makes the lobby and
+the game agree in every revision.
 
 A Custom entry gives the player's units the stored colour, in every revision. The lobby
-shows it as *Map specified*. Use Custom to give a player one of Remastered's colours past
-the first twelve, or any other colour.
+shows it as *Map specified*. Use Custom to give a player any other colour, or, in a Brood
+War file, one of Remastered's colours past the first twelve.
 
 The lobby shows Random and Player choice both as Random, and lets the player change a
 Player choice entry. A random colour is not limited to the first twelve: it can be one of

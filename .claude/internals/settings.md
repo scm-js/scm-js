@@ -121,7 +121,8 @@ nothing needs.
 
 CRGB on VER 59/63/64 (probe R3/R3b played, Hybrid, SP): Custom → the RGB; Palette → the colour
 number in the triple's third byte (Orange played orange; the number is Remastered's, which `PLAYER_COLORS` has
-followed for 14–21 since #331 — read out of the executable's colour switches, not played past Orange. Before
+followed for 14–21 since #331 — read out of the executable's colour switches, then played in probe R14 (2026-12-19,
+VER 63, SP: all of 12–21 show in the lobby and in the game as named; 22 shows Random and deals a random colour). Before
 it 14 was "Pale Yellow II" and Cyan … Navy sat one higher, so the byte written for those named the next colour
 in the game); Random and Player choice → random each game (the
 lobby shows both as Random). No COLR is read in those revisions, so `playerRgbFor(colors, rgb, fileVersion)`

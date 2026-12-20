@@ -3227,7 +3227,8 @@ export interface PaletteApi {
    * Add a placement rule of the plugin's own, asked after the built-in checks wherever the editor checks a unit's
    * placement (the Units palette's ghost and its click, a move, Auto-place Start Locations, `canPlaceUnit`,
    * `query.placement`). A rule can only refuse: it is asked about a spot the built-in checks let through, and returns
-   * null when it has no objection; one that throws counts as having none. It is asked whether Check terrain and Check
+   * null when it has no objection; one that throws counts as having none, and its first failure is logged under the
+   * plugin's name (View ▸ Debug Console). It is asked whether Check terrain and Check
    * collision are on or not, and gets the placement options so that it can follow them. `placeUnit`, `addUnits` and
    * a paste make no checks, so no rule is asked there. Removed by the returned function or when the plugin is turned off.
    *

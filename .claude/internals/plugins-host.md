@@ -175,7 +175,9 @@ stand down itself, since `describeProblem` names the check of its `problem` as t
 every type, 214 included (`placeStartLocations`). Paste, `tx.placeUnit` / `addUnits`, `strandedUnits` and Check Map
 never call `checkPlacement`, so no rule is asked there. The context is the live `Scenario` and `Tileset`, not
 `ReadonlyScenario`. A rule that calls `query.placement` recurses until the stack overflows, which the `try` around
-each rule turns into "no objection" (played: 5 ms, no error shown). `palette.setDataSetGroups` sets
+each rule turns into "no objection". The host wraps every plugin's rule in `palette.ts#guardedPlacementRule`, which
+logs the first throw under the plugin's name (`logError`, so it counts as a plugin error) and none after it: the ghost
+asks on every pointer move. The `try` in `checkPlacement` stays as the backstop for a rule registered without the host. `palette.setDataSetGroups` sets
 `units.ts#setPluginDataSetGroups`, which `dataSetUnitGroups()` prefers (filtered to the set's ids); it bumps
 `unitGroupsRevisionAtom`, which `PalettePanel` reads, **not** `gameDataRevisionAtom` (that reloads tilesets,
 unit art and sounds and fires other plugins' events). Both disposers go in the plugin's bag.

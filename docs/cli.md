@@ -1412,7 +1412,7 @@ $ scmjs map edit ridge.scx --edits terrain.json
 | `pin_terrain` | An area (the whole map without one), `handLaid` and `on` |
 | `paint_terrain` | `terrain`, optional area and shape controls below |
 | `place_doodad` | `doodad` and its top-left `tileX` and `tileY` or two ramp `points`. Optional `within`, `force`, `seed` |
-| `scatter_doodads` | `doodad`, and an area (the whole map without one); `count` or `density`, `seed` |
+| `scatter_doodads` | `doodad`, and an area (the whole map without one); `count` or `density`, `seed`, optional `decoration` |
 | `remove_doodads` | `indices`, as `map doodads` lists them, or `where` with `doodad` and an area |
 
 **Terrain** is a name or id that [`map terrain`](#listing-terrain-and-doodads) lists. It
@@ -1494,6 +1494,36 @@ routes](ai-tools.md#design-terrain-and-check-ground-routes).
 area's tiles (0.1 without either), each where it fits and whole inside the area. A
 category scatters a mix of its doodads. When no more fit, fewer are placed, and the line
 says so. `remove_doodads` puts the ground under a doodad back.
+
+To grow clusters, use `doodad` set to `vegetation` (trees and bushes), `trees`, `bushes`
+or `rocks`. The tileset's categories and sprite names determine which are available. Use
+`map doodads --category vegetation` to see the choices. You can also give any palette id
+or category with `"decoration":{}` to use the same rules. Ordinary categories and ids keep
+the original scatter behaviour when you omit `decoration`.
+
+```json
+[
+  { "op": "scatter_doodads", "doodad": "trees", "count": 12, "seed": 4,
+    "decoration": { "ground": "Dirt", "near": "Water", "distance": 7, "clusters": 3 } }
+]
+```
+
+- `ground` must cover the entire footprint. `near` keeps each decoration off that terrain
+  and within `distance` tiles of it, measured from the closest footprint tile. The
+  distance ranges from 1 to 32 and defaults to 6. Either terrain can be omitted.
+- `clusters` requests 1 to 64 groups. The default is one per five objects, up to 12.
+  `spacing` leaves 0 to 12 tiles between footprints, including existing doodads. It
+  defaults to 1. Without `count`, the target is the density times the number of eligible
+  sites divided by average footprint area, rounded and capped at 2,000.
+- Decoration respects the editor's placement rules, skips ramps and unit overlays, and
+  reserves pins, starts, buildings and resources. It keeps a `routeBuffer` of 1 to 12
+  tiles (default 2) around existing walks between starts and to natural expansions.
+  [Terrain plans](ai-tools.md#decorate-a-shoreline) also protect explicit routes. Place
+  scenery after shaping the terrain so the walks reflect the intended layout.
+
+The result's `decoration` report includes `target`, `placed`, `shortfall`,
+`eligibleSites`, `clusters` and `protectedWalks`. Eligible sites are possible top-left
+tiles before placing this batch. Overlapping sites compete for space.
 
 Painting terrain does not move what stands on it: a unit can end up in a lake, or a start
 location on a cliff. Look at the result with [`map preview`](#a-picture-of-a-map) and run

@@ -587,11 +587,11 @@ The ramp edit tries legal placements on a temporary copy. A ramp has to open or 
 the walk between the given tiles. For a winding river, use a [path with varying
 width](cli.md#painting-terrain-and-placing-doodads) in the paint edit.
 
-The plan and preview include a `validation` report when an edit changes gameplay flags or
-the unit count, or when you request a ground check. It compares separate walkable regions
-before and after. With at least two distinct player starts it also uses `map_analyze` to
-compare walks, choke widths, nearby expansions and balance warnings. For an existing map,
-`map_analyze` gives the full layout and a picture of the walks.
+The plan and preview include a `validation` report for clustered decoration, changes to
+gameplay flags or the unit count, and requested ground checks. It compares separate
+walkable regions before and after. With at least two distinct player starts it also uses
+`map_analyze` to compare walks, choke widths, nearby expansions and balance warnings. For
+an existing map, `map_analyze` gives the full layout and a picture of the walks.
 
 - `requireConnected` requires at least two starts, one per participating player, with
   passable start tiles and ground paths between every pair.
@@ -650,7 +650,8 @@ marked `applicable: false` is for preview only.
   base `seed`, which defaults to 1.
 - The planner blends changed ground unless you set `"heal":false` or include an explicit
   `heal_terrain` edit. It ranks passing plans first, then favours ground access, expansion
-  sites and balance before comparing visible seams, route lengths and tiles changed.
+  sites and balance before comparing decoration shortfalls, visible seams, route lengths
+  and tiles changed.
 - Only supply `crossingTerrain` when you want land paths. This sets a default corridor
   radius of four tiles for each route. The planner paints short strokes across
   obstructions or at a bottleneck and can try widening them once. The brush may also
@@ -709,6 +710,38 @@ This strategy keeps gameplay flags, pins and placed doodads. When ISOM is availa
 also skips likely hand-laid tiles. Check the `protection` overlay first, especially on
 maps with stale ISOM. Without ISOM the report shows `handLaidSkipped: null`. Pin any
 details you want to protect before painting.
+
+### Decorate a shoreline
+
+Ask the model to **plant groups of trees along the river and keep both crossings clear**.
+After choosing a river design, give `map_terrain_plan` that option's `planId` as
+`basePlanId`. The new plan inherits the original routes and connectivity requirements.
+
+```json
+{
+  "path": "ridge.scx",
+  "basePlanId": "<river planId>",
+  "edits": [
+    {
+      "op": "scatter_doodads", "doodad": "vegetation", "count": 18, "seed": 35,
+      "decoration": {"ground": "Dirt", "near": "Water", "distance": 7,
+                     "clusters": 5, "spacing": 1, "routeBuffer": 2}
+    }
+  ],
+  "explore": {"attempts": 3, "overlay": "routes"}
+}
+```
+
+Each option reports how many decorations fit, how many clusters grew and how many walks
+were protected. If `shortfall` is positive, try a wider shoreline band or fewer objects.
+Use `map_terrain_preview` with `compareToBase: true` and `overlay: "none"` to inspect just
+the new foliage. Previews draw the first frame of matching doodad sprites when the game
+files provide them. Missing graphics leave the ground tiles visible.
+
+Use `map_doodads` with `category: "vegetation"`, `"trees"`, `"bushes"` or `"rocks"` to
+list recognized scenery. Availability depends on the tileset and its sprite names. For a
+custom tileset, choose a palette id or category and pass [`decoration`
+options](cli.md#painting-terrain-and-placing-doodads) to `scatter_doodads`.
 
 ### Players, forces and settings
 
@@ -1024,4 +1057,5 @@ command give the same answer.
 | `cli/src/mapedit.ts`, `cli/src/objects.ts` | `map_edit` and the lists of units and locations |
 | `cli/src/mcpterrain.ts`, `cli/src/terrainview.ts` | Terrain inspection, proposal storage, regional previews and applying a proposal |
 | `cli/src/terrain.ts` | `map_terrain`, `map_doodads` and what the terrain and doodad edits lay |
+| `cli/src/decoration.ts`, `cli/src/doodadart.ts` | Clustered scenery, route protection and doodad graphics for terrain previews |
 | `cli/src/settings.ts` | `map_settings` and the settings `map_set` sets |

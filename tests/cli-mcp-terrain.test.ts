@@ -11,6 +11,7 @@ import { createMcpServer } from "../cli/src/mcp";
 import { openMapBytes, writeMapBytes } from "../src/editor/mapFile";
 import { pinsOf } from "../src/editor/pins";
 import { createScenario } from "../src/formats/chk/create";
+import { DDDATA_SIZE } from "../src/formats/tileset/doodads";
 import { patchTilesetFiles, seamTilesetFiles } from "./support/seamTileset";
 
 const tiles = { x0: 15, y0: 8, x1: 16, y1: 12 };
@@ -29,7 +30,17 @@ async function plan(edits: unknown[] = [pin, heal]) {
 beforeEach(async () => {
   starcraft = mkdtempSync(join(tmpdir(), "scmjs-test-terrain-"));
   const archive = new Creator({});
-  for (const [ext, data] of Object.entries(seamTilesetFiles())) archive.addFile(`tileset\\jungle.${ext}`, data);
+  // One synthetic two-tile decoration (id 0) that requires group 2 on both cells.
+  const jungle = seamTilesetFiles();
+  const cv5 = new Uint8Array(5 * 52), dd = new Uint8Array(DDDATA_SIZE);
+  cv5.set(jungle.cv5);
+  const group = cv5.subarray(4 * 52);
+  group[0] = 1;
+  group[14] = 2; group[16] = 1;
+  group[20] = 3; group[22] = 3;
+  dd[0] = 2; dd[2] = 2;
+  archive.addFile("tileset\\jungle\\dddata.bin", dd);
+  for (const [ext, data] of Object.entries({ ...jungle, cv5 })) archive.addFile(`tileset\\jungle.${ext}`, data);
   for (const [ext, data] of Object.entries(patchTilesetFiles())) archive.addFile(`tileset\\badlands.${ext}`, data);
   writeFileSync(join(starcraft, "StarDat.mpq"), archive.write());
   writeFileSync(join(starcraft, "BrooDat.mpq"), new Creator({}).write());
@@ -45,6 +56,24 @@ beforeEach(async () => {
   await Promise.all([server.connect(a), client.connect(b)]);
 });
 afterEach(async () => { vi.restoreAllMocks(); await client.close(); });
+
+it("respects a pin under the second tile of a decoration and reports a crowded area's shortfall", async () => {
+  const scatter = { op: "scatter_doodads", doodad: 0, tiles: { x0: 14, y0: 8, x1: 20, y1: 9 },
+    count: 4, decoration: { spacing: 0, clusters: 1 }, seed: 2 };
+  const result = await call("map_terrain_plan", { starcraft, edits: [pin, scatter] });
+  expect(result.isError, text(result)).toBeFalsy();
+  expect(result.structuredContent).toMatchObject({
+    edits: [{ tiles: 1 }, { decoration: { target: 4, eligibleSites: 3, clusters: 1, protectedWalks: 0 } }],
+    validation: { failures: [] },
+  });
+  const r = (result.structuredContent!.edits as { placed: { tileX: number }[]; decoration: { shortfall: number } }[])[1];
+  expect(r.placed.length).toBeGreaterThan(0);
+  expect(r.placed.every((d) => d.tileX >= 16 && d.tileX <= 18)).toBe(true);
+  expect(r.decoration.shortfall).toBe(4 - r.placed.length);
+  const dry = await call("map_edit", { starcraft, edits: [pin, scatter], dryRun: true });
+  expect(dry.structuredContent!.edits).toEqual(result.structuredContent!.edits);
+  expect(readFileSync(path)).toEqual(original);
+});
 
 it("counts joins crossing a crop once, renders the area at native scale and bounds the details", async () => {
   const result = await call("map_terrain_inspect", { starcraft, tiles, limit: 2 });

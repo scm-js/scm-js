@@ -62,7 +62,7 @@ type Delta = ReturnType<typeof terrainDelta>;
 
 /** Lower is better, in priority order. A visual improvement can never outrank
  * meeting the caller's requirements or keeping the player starts connected. */
-export function terrainScore(delta: Delta, validation: Validation) {
+export function terrainScore(delta: Delta, validation: Validation, missingDecorations = 0) {
   const { before, after, failures } = validation;
   return {
     failures: failures.length,
@@ -72,6 +72,7 @@ export function terrainScore(delta: Delta, validation: Validation) {
     lostExpansions: Math.max(0, before.expansions.length - after.expansions.length),
     newWarnings: after.warnings.filter((w) => !before.warnings.includes(w)).length,
     rankSpread: after.rankSpread ?? 0,
+    missingDecorations,
     seams: delta.seams.after,
     routeLength: after.routes.reduce((sum, r) => sum + (r?.distance ?? 0), 0),
     changedTiles: delta.tiles,
@@ -81,14 +82,14 @@ export function terrainScore(delta: Delta, validation: Validation) {
 type Score = ReturnType<typeof terrainScore>;
 const priorities: (keyof Score)[] = [
   "failures", "blockedRoutes", "blockedStarts", "disconnectedPairs", "lostExpansions",
-  "newWarnings", "rankSpread", "seams", "routeLength", "changedTiles",
+  "newWarnings", "rankSpread", "missingDecorations", "seams", "routeLength", "changedTiles",
 ];
 /** Name the first decisive difference and any advantage of the lower-ranked choice. */
 export function explainRank(better: Score, other: Score) {
   const labels: Record<keyof Score, string> = {
     failures: "failed checks", blockedRoutes: "blocked routes", blockedStarts: "blocked starts",
     disconnectedPairs: "disconnected start pairs", lostExpansions: "lost expansion sites", newWarnings: "new warnings",
-    rankSpread: "opponent distance spread", seams: "seams", routeLength: "tiles walked", changedTiles: "tiles changed",
+    rankSpread: "opponent distance spread", missingDecorations: "decoration shortfall", seams: "seams", routeLength: "tiles walked", changedTiles: "tiles changed",
   };
   const win = priorities.find((k) => better[k] < other[k]);
   const cost = priorities.find((k) => better[k] > other[k]);
@@ -143,7 +144,7 @@ async function evaluate(request: Request, edits: MapEdit[], baseline?: Validatio
   const input = base ? { ...request.input, bytes: base.bytes } : request.input;
   const doc = await loadMapInput(input);
   const { after, outcome, tileset, units, healing } = await prepareEdits(input, doc, edits, {
-    starcraft, terrainPlan: { before: base?.doc ?? before, heal: explore ? explore.heal ?? true : false, references: request.references },
+    starcraft, terrainPlan: { before: base?.doc ?? before, heal: explore ? explore.heal ?? true : false, references: request.references, routes },
   });
   if (!tileset) throw new CliError("No tileset is loaded for this map.");
   const bytes = outcome.modified ? await mapOutputBytes(after, input.path, null) : input.bytes;
@@ -151,7 +152,9 @@ async function evaluate(request: Request, edits: MapEdit[], baseline?: Validatio
   const delta = terrainDelta(before, proposed, tileset);
   const refinement = base ? { basePlanId: base.planId, delta: terrainDelta(base.doc, proposed, tileset) } : undefined;
   const files = { tileset, units, speeds: null };
-  const validation = explore || delta.gameplayTiles || delta.units || routes.length || requireConnected
+  const decorations = outcome.edits.flatMap((e) => e.op === "scatter_doodads" && e.decoration ? [e.decoration] : []);
+  const shortfall = decorations.reduce((n, d) => n + d.shortfall, 0);
+  const validation = explore || decorations.length || delta.gameplayTiles || delta.units || routes.length || requireConnected
     ? checkTerrain(before.scenario, proposed.scenario, files, routes, requireConnected, baseline)
     : null;
   // A child can ask for tighter routes. Recheck its parent once so both
@@ -164,7 +167,8 @@ async function evaluate(request: Request, edits: MapEdit[], baseline?: Validatio
     .update(pinsOf(proposed.extras, proposed.scenario) ?? new Uint8Array()).digest("hex") : "";
   return {
     bytes, tileset, delta, refinement, stepBefore: base?.snapshot, validation, modified: outcome.modified || !!base?.modified, fingerprint,
-    edits: outcome.edits, healing, score: validation ? terrainScore(delta, validation) : null,
+    doodadIds: new Set(proposed.scenario.doodads.map((d) => d.doodadId)),
+    edits: outcome.edits, decorations, healing, score: validation ? terrainScore(delta, validation, shortfall) : null,
   };
 }
 

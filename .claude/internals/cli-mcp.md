@@ -48,9 +48,11 @@ heal runs once in the edit transaction on changed editor tiles. Opt-in crossing 
 the original strokes with local paths over blocked stretches. Route corridors bound the
 centre of the walk. The symbol-keyed geometry stays available to the renderer without adding
 minitile paths to the MCP response. The ranking compares ground
-requirements and layout before visual seams. Ignore repeated edit lists and keep the best variation of each
+requirements and layout before decoration shortfall and visual seams. Ignore repeated edit lists and keep the best variation of each
 ISOM layout with the same doodads and pins. Reserve room for up to three winners together before
 caching them. `comparisonPicture` draws them in rank order with the same crop and scale.
+Finalists share optional first-frame sprite graphics from `doodadart.ts`. Draw only sprites still present
+on their doodads, underneath all diagnostic layers.
 
 With `basePlanId`, check the file digest and live revision before starting each child from
 the parent's serialized map. Keep only its ID, incremental delta and analysis alongside the

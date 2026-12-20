@@ -86,14 +86,15 @@ export function openCells(g: Ground): Uint8Array {
 
 /**
  * Euclidean distance in cells from every open cell to the nearest closed one or the map's edge (0 on closed cells,
- * 1 with a wall directly beside, √2 with one diagonally beside). Exact: Felzenszwalb & Huttenlocher's transform.
+ * 1 with a wall directly beside, √2 with one diagonally beside). Pass false for distance to features alone.
+ * Uses Felzenszwalb & Huttenlocher's exact transform.
  */
-export function clearance(open: Uint8Array, w: number, h: number): Float32Array {
+export function clearance(open: Uint8Array, w: number, h: number, edgeIsWall = true): Float32Array {
   const W = w + 2, H = h + 2, INF = 1e20;
   const f = new Float64Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const inside = x >= 1 && y >= 1 && x <= w && y <= h;
-    f[y * W + x] = inside && open[(y - 1) * w + (x - 1)] ? INF : 0;
+    f[y * W + x] = (inside ? open[(y - 1) * w + x - 1] : !edgeIsWall) ? INF : 0;
   }
   const len = Math.max(W, H);
   const v = new Int32Array(len), z = new Float64Array(len + 1), tmp = new Float64Array(len);

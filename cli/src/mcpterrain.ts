@@ -13,6 +13,7 @@ import { loadMapInput, openMap, readInput, writeError } from "./files";
 import { linkedWrite, linkFor, LinkError } from "./link";
 import { EDIT_ARGUMENT, EDIT_ROWS, editLine, parseEdits, TERRAIN_OPS, tilePoint } from "./mapedit";
 import { ok, path, starcraftArg, tool, written, type Reg } from "./mcpkit";
+import { doodadArt, type DoodadArt } from "./doodadart";
 import { openHost } from "./run";
 import { needTileset } from "./terrain";
 import { geometry, type Route } from "./terraincheck";
@@ -32,7 +33,7 @@ const terrainEdit = EDIT_ARGUMENT.pick({
   tiles: true, rect: true, location: true, strategy: true, on: true, handLaid: true, terrain: true, shape: true, cover: true,
   points: true, width: true, curve: true, roughness: true,
   grain: true, seed: true, symmetry: true, doodad: true, tileX: true, tileY: true, within: true, force: true,
-  count: true, density: true, indices: true, where: true,
+  count: true, density: true, decoration: true, indices: true, where: true,
 }).extend({ op: z.enum(TERRAIN_OPS) });
 
 const PLAN_MS = 15 * 60_000;
@@ -49,6 +50,7 @@ interface Plan {
   bytes: Uint8Array;
   format: string;
   tileset: Tileset;
+  art?: DoodadArt;
   delta: Candidate["delta"];
   validation: Candidate["validation"];
   modified: boolean;
@@ -166,7 +168,8 @@ export function addTerrainTools(reg: Reg): void {
     const host = openHost(doc, "inspect terrain");
     try {
       const ts = host.api.tileset.raw()!.tileset;
-      const { report, png } = terrainView(doc, ts, rect, overlay, scale, limit);
+      const art = await doodadArt(host.api, doc.scenario.doodads.map((d) => d.doodadId));
+      const { report, png } = terrainView(doc, ts, rect, overlay, scale, limit, undefined, art);
       const isom = isomReport(doc.scenario, ts);
       const result = ok([
         `Area ${rect.x0},${rect.y0} to ${rect.x1},${rect.y1} at ${report.scale} px per tile. ${report.tiles} tiles, ${report.seams} visible seams, ${report.pinned} pinned, ${report.handLaid ?? "unknown"} likely hand-laid. ${report.legend}.`,
@@ -180,7 +183,7 @@ export function addTerrainTools(reg: Reg): void {
 
   reg("map_terrain_plan", {
     title: "Propose terrain edits without writing",
-    description: "Prepare proposals from map_edit's terrain and doodad operations, including pin_terrain, paint_terrain and heal_terrain. Healing tries neighbouring tiles together by default. For comparison, plan again with strategy 'single'. Paint polygons or paths from tile points {x,y}, with optional path width per point, curve and seeded roughness. For place_doodad with doodad 'ramp', two points ask for a ramp that opens or shortens the route. Each edit has its own area (the whole map by default). Terrain changes affecting gameplay report before/after ground access and map_analyze warnings. Failed requirements allow preview only. For design choices, pass explore to vary the seed and optionally bend paths, heal changed terrain and compare up to three distinct results side by side. Returns a planId per choice. Rank prioritizes requirements, access and balance before seam count. Preview or apply on this server within 15 minutes. Up to 8 plans and 64 MiB of map bytes are kept. Needs tileset data.",
+    description: "Prepare proposals from map_edit's terrain and doodad operations, including pin_terrain, paint_terrain and heal_terrain. Healing tries neighbouring tiles together by default. For comparison, plan again with strategy 'single'. Paint polygons or paths from tile points {x,y}, with optional path width per point, curve and seeded roughness. For place_doodad with doodad 'ramp', two points ask for a ramp that opens or shortens the route. For clustered scenery use scatter_doodads with doodad 'vegetation', 'trees', 'bushes' or 'rocks', or any palette id/category with decoration: {}. Use decoration: {ground: 'Dirt', near: 'Water', distance: 6, clusters: 3} for shorelines. Decoration protects pins, starts, bases, and existing or requested walks. Each edit has its own area (the whole map by default). Terrain changes affecting gameplay report before/after ground access and map_analyze warnings. Failed requirements allow preview only. For design choices, pass explore to vary the seed and optionally bend paths, heal changed terrain and compare up to three distinct results side by side. Returns a planId per choice. Rank prioritizes requirements, access, balance and decoration count before seam count. Preview or apply on this server within 15 minutes. Up to 8 plans and 64 MiB of map bytes are kept. Needs tileset data.",
     inputSchema: {
       path, edits: z.array(terrainEdit).min(1), starcraft: starcraftArg,
       blendFrom: z.array(z.string().min(1)).min(1).max(3).optional().describe("Optional local maps of the same tileset to guide contextual blending. Use strategy context or explore.heal context."),
@@ -227,13 +230,22 @@ export function addTerrainTools(reg: Reg): void {
     const { choices, attempts, duplicates, refused } = await terrainAlternatives({
       input, before: doc, base, edits: list, starcraft, routes, requireConnected, explore, references,
     }, MAX_BYTES);
+    // Load optional overlays only for the finalists and their two comparison maps.
+    const graphics = new Set(doc.scenario.doodads.map((d) => d.doodadId));
+    for (const d of base?.doc.scenario.doodads ?? []) graphics.add(d.doodadId);
+    for (const c of choices) for (const id of c.doodadIds) graphics.add(id);
+    let art: DoodadArt | undefined;
+    if (graphics.size) {
+      const host = openHost(doc, "terrain previews");
+      try { art = await doodadArt(host.api, graphics); } finally { host.dispose(); }
+    }
     const comparison = explore ? comparisonPicture(doc, await Promise.all(choices.map(async (c) => ({
       doc: await openMapBytes(c.bytes, input.name), ts: c.tileset, bounds: c.refinement?.delta.bounds ?? c.delta.bounds, routes: c.validation?.after[geometry],
-    }))), explore.overlay ?? "none") : null;
+    }))), explore.overlay ?? "none", art) : null;
     const expires = Date.now() + PLAN_MS;
     const ids = choices.map(({ bytes, tileset, delta, validation, modified, refinement, stepBefore }) => remember({
       file: resolve(file), source, revision: input.liveRevision, expires, bytes,
-      format: outputFormat(doc, file, null), tileset, delta, validation, modified, starcraft, refinement, stepBefore,
+      format: outputFormat(doc, file, null), tileset, art, delta, validation, modified, starcraft, refinement, stepBefore,
     }));
     const first = choices[0];
     const primary = { planId: ids[0], expiresAt: new Date(expires).toISOString(), modified: first.modified,
@@ -247,6 +259,7 @@ export function addTerrainTools(reg: Reg): void {
     const { png, ...view } = comparison;
     const alternatives = choices.map((c, i) => ({
       rank: i + 1, planId: ids[i], attempt: c.attempt, score: c.score, delta: c.delta, refinement: c.refinement, healing: c.healing,
+      ...(c.decorations.length && { decorations: c.decorations }),
       repairs: c.repairs, initialFailures: c.initialFailures, failures: c.validation!.failures,
       applicable: !c.validation!.failures.length,
       ranking: choices.length === 1 ? "Only distinct result." : i === 0
@@ -258,7 +271,8 @@ export function addTerrainTools(reg: Reg): void {
       ...step,
       ...alternatives.map((a) => {
         const s = a.score!;
-        return `#${a.rank} · ${a.planId} · attempt ${a.attempt} · ${a.applicable ? "eligible" : "preview only, " + a.failures.join(" ")} · ${s.disconnectedPairs} disconnected pairs · ${s.newWarnings} new warnings · ${s.seams} seams · ${s.changedTiles} tiles changed · ${a.repairs.length} crossing edits. ${a.ranking}`;
+        const placement = a.decorations?.map((d) => ` · ${d.placed}/${d.target} decorations in ${d.clusters} clusters`).join("") ?? "";
+        return `#${a.rank} · ${a.planId} · attempt ${a.attempt} · ${a.applicable ? "eligible" : "preview only, " + a.failures.join(" ")} · ${s.disconnectedPairs} disconnected pairs · ${s.newWarnings} new warnings${placement} · ${s.seams} seams · ${s.changedTiles} tiles changed · ${a.repairs.length} crossing edits. ${a.ranking}`;
       }),
       "Preview a candidate with map_terrain_preview or apply its planId using map_terrain_apply.",
     ], { ...primary, attempts, duplicates, refused, alternatives, comparison: view });
@@ -284,8 +298,8 @@ export function addTerrainTools(reg: Reg): void {
     const rect = viewRect(before, area, overlay === "routes" ? null : delta.bounds);
     const layer = overlay ?? (delta.pins && !delta.tiles ? "protection" : "none");
     const validation = parent && plan.stepBefore && plan.validation ? { ...plan.validation, before: plan.stepBefore } : plan.validation;
-    const a = terrainView(before, plan.tileset, rect, layer, scale, limit, validation?.before[geometry]);
-    const b = terrainView(after, plan.tileset, rect, layer, scale, limit, validation?.after[geometry]);
+    const a = terrainView(before, plan.tileset, rect, layer, scale, limit, validation?.before[geometry], plan.art);
+    const b = terrainView(after, plan.tileset, rect, layer, scale, limit, validation?.after[geometry], plan.art);
     const result = ok([`${parent ? "Parent plan then refinement" : "Original then proposed"}, tiles ${rect.x0},${rect.y0} to ${rect.x1},${rect.y1} at ${a.report.scale} px per tile. ${LEGEND[layer]}. Visible seams in view ${a.report.seams} → ${b.report.seams}.`, summary(delta), ...checks(validation)],
       { planId: id, before: a.report, after: b.report, delta, refinement: plan.refinement, validation });
     result.content.push(image(a.png), image(b.png));

@@ -199,6 +199,7 @@ Each edit is an object with an "op" and its fields:
                     For ramps, two points {x, y} in tiles require a new or shorter walk. The search
                     defaults to within 8 of the crossing. Give tileX, tileY to guide it.
   scatter_doodads   doodad, and rect, tiles or location; count or density (0 to 1), seed
+                    decoration {ground, near, distance, clusters, spacing, routeBuffer}
   remove_doodads    indices or where {doodad, rect, tiles, location}
 A unit is a name ("Terran Marine", "Zergling") or a units.dat id, a player 1 to 12 (12 is neutral). indices are the
 ones scmjs map units lists, as the map was before the edits; where is {unit, player, rect, tiles, location}, all of

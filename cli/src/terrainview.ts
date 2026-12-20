@@ -10,6 +10,7 @@ import { tileInfo } from "../../src/formats/tileset/palette";
 import { drawPath, drawRing, drawSquare } from "./analyze";
 import type { RouteDrawing } from "./terraincheck";
 import { CELLS_PER_TILE } from "./walk";
+import { drawDoodads, type DoodadArt } from "./doodadart";
 import { pictureRow } from "./diffpicture";
 import { areaRect, tileRect, type Area, type TileRect } from "./objects";
 import { encodePng } from "./png";
@@ -20,7 +21,7 @@ export const OVERLAYS = ["none", "seams", "walkability", "buildability", "elevat
 export const PLAN_OVERLAYS = [...OVERLAYS, "routes"] as const;
 type Overlay = typeof PLAN_OVERLAYS[number];
 export const LEGEND: Record<Overlay, string> = {
-  none: "Terrain alone",
+  none: "Terrain with available doodad graphics",
   routes: "Cyan walks pass, red squares mark failed endpoints, red paths are too narrow, amber rings mark bottlenecks",
   seams: "Pink lines mark visible seams",
   walkability: "Red marks unwalkable minitiles",
@@ -77,13 +78,13 @@ type Color = [number, number, number];
 const HEIGHTS: Color[] = [[60, 132, 255], [255, 193, 40], [248, 69, 195]];
 const BLOCKED: Color = [251, 47, 64];
 
-export function terrainView(doc: OpenedMap, ts: Tileset, rect: TileRect, overlay: Overlay, requested?: number, limit = 12, routes?: RouteDrawing[]) {
-  const { report, pic } = drawTerrain(doc, ts, rect, overlay, requested, limit, routes);
+export function terrainView(doc: OpenedMap, ts: Tileset, rect: TileRect, overlay: Overlay, requested?: number, limit = 12, routes?: RouteDrawing[], art?: DoodadArt) {
+  const { report, pic } = drawTerrain(doc, ts, rect, overlay, requested, limit, routes, art);
   return { report, png: encodePng(pic.pixels, pic.width, pic.height) };
 }
 
 /** One crop and scale across all the finalists, including any outlying transitions. */
-export function comparisonPicture(before: OpenedMap, choices: { doc: OpenedMap; ts: Tileset; bounds: TileRect | null; routes?: RouteDrawing[] }[], overlay: Overlay) {
+export function comparisonPicture(before: OpenedMap, choices: { doc: OpenedMap; ts: Tileset; bounds: TileRect | null; routes?: RouteDrawing[] }[], overlay: Overlay, art?: DoodadArt) {
   const boxes = choices.flatMap((c) => c.bounds ? [c.bounds] : []);
   const rect = viewRect(before, {}, overlay !== "routes" && boxes.length ? {
     x0: Math.min(...boxes.map((b) => b.x0)), x1: Math.max(...boxes.map((b) => b.x1)),
@@ -91,11 +92,11 @@ export function comparisonPicture(before: OpenedMap, choices: { doc: OpenedMap; 
   } : null);
   const w = rect.x1 - rect.x0, h = rect.y1 - rect.y0;
   const scale = PNG_SCALES.findLast((s) => s * w * choices.length + 8 * (choices.length - 1) <= 1024 && s * h <= 768) ?? 1;
-  const pic = pictureRow(choices.map(({ doc, ts, routes }) => drawTerrain(doc, ts, rect, overlay, scale, 1, routes).pic), 8);
+  const pic = pictureRow(choices.map(({ doc, ts, routes }) => drawTerrain(doc, ts, rect, overlay, scale, 1, routes, art).pic), 8);
   return { rect, scale, overlay, png: encodePng(pic.pixels, pic.width, pic.height) };
 }
 
-function drawTerrain(doc: OpenedMap, ts: Tileset, rect: TileRect, overlay: Overlay, requested?: number, limit = 12, routes?: RouteDrawing[]) {
+function drawTerrain(doc: OpenedMap, ts: Tileset, rect: TileRect, overlay: Overlay, requested?: number, limit = 12, routes?: RouteDrawing[], art?: DoodadArt) {
   const scn = doc.scenario;
   const { x0, y0, x1, y1 } = rect;
   const width = x1 - x0, height = y1 - y0, longest = Math.max(width, height);
@@ -105,6 +106,7 @@ function drawTerrain(doc: OpenedMap, ts: Tileset, rect: TileRect, overlay: Overl
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) indices.push(y * scn.width + x);
   const tiles = Uint16Array.from(indices, (at) => scn.tiles[at]);
   const pic = terrainPicture({ width, height, tiles }, ts, scale);
+  const doodadOverlays = art ? drawDoodads(pic, scn, art, rect, scale) : 0;
   const pins = pinsOf(doc.extras, scn);
   // A seam at the edge of the view reports both cells, including the one outside it.
   const hand = hasIsom(scn) ? latticeMisses(scn, ts) : null;
@@ -177,7 +179,7 @@ function drawTerrain(doc: OpenedMap, ts: Tileset, rect: TileRect, overlay: Overl
     }
   }
   const report = {
-    rect, scale, overlay, legend: LEGEND[overlay], tiles: indices.length, pinned, doodadTiles,
+    rect, scale, overlay, legend: LEGEND[overlay], tiles: indices.length, pinned, doodadTiles, doodadOverlays,
     handLaid: hand ? handLaid : null, buildableTiles: buildable, walkableMinitiles: walkable, seams,
     worst: worst.map(({ at, other, side, step }) => ({ from: cell(at), side, to: cell(other), step: Math.round(step * 100) / 100 })),
     ...(indices.length <= 64 ? { cells: indices.map(cell) } : {}),

@@ -36,21 +36,33 @@ export const DEFAULT_PLACEMENT: PlacementOptions = { checkCollision: true, check
 export type PlacementProblem = "terrain" | "collision";
 
 /**
- * A data set's own placement rule (a plugin's `palette.addPlacementRule`): asked after the built-in checks for every
- * placement they let through, with the same options, so it follows Check terrain / Check collision like they do. It
- * answers the problem and its words ("it goes on open sea only"), or null when the unit may stand there. Rules see
- * a unit type of their own only if they choose to; one that answers for every type should keep to its own ids.
+ * What a placement rule of a plugin's own (`palette.addPlacementRule`) is asked about: one unit type at one spot.
+ * A rule is asked about every placement the built-in checks let through, of any unit type (the game's own and the
+ * Start Location included) and whether Check terrain and Check collision are on or not, so it answers for its own
+ * types only and follows `options` itself.
  */
 export interface PlacementRuleContext {
+  /** The open map, as the editor holds it. Read it; never change it. */
   scenario: Scenario;
+  /** The map's tileset, or null when there are no tileset graphics to ask. Read it; never change it. */
   tileset: Tileset | null;
+  /** The Units palette's placement options. Return null when the check the rule follows is off. */
   options: PlacementOptions;
+  /** The unit type, a units.dat id. */
   unitId: number;
+  /** Where the unit's centre would be, in pixels from the map's left edge. */
   x: number;
+  /** And from its top edge. */
   y: number;
   /** Unit indices that do not count as blockers (the units being moved). */
   ignore?: ReadonlySet<number>;
 }
+/**
+ * A placement rule: null when the unit may stand there, or the refusal. `problem` is the check the refusal counts
+ * under, which the status bar names as the one to untick; `reason` ends "Can't place Terran Marine here: …" ("it goes
+ * on open sea only"); `blocker` is the index of a unit in the way, which the ghost outlines. A rule can only refuse,
+ * and one that throws counts as having no objection.
+ */
 export type PlacementRule = (ctx: PlacementRuleContext) => { problem: PlacementProblem; reason: string; blocker?: number } | null;
 const placementRules = new Set<PlacementRule>();
 /** Register a rule; the returned function removes it. */

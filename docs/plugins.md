@@ -2729,7 +2729,7 @@ The formats behind File ▸ Import / Export: SCMDraft's `.trg` trigger files (`e
 
 What the Units, Sprites, Doodads and Fog palettes have picked and what they list, so a
 plugin can use "whatever the user chose" without a picker of its own. Paint does this. It
-also holds the placement rules (collision, terrain, snap to grid, remove stranded units)
+also holds the placement options (collision, terrain, snap to grid, remove stranded units)
 that `placeUnit`, `canPlaceUnit` and `query.placement` follow. The Terrain palette's pick
 is `terrain.active()`. For a doodad, `stretchAxes` lists the directions it can be
 stretched along (a ramp along its cliff, a bridge along and across its deck) and
@@ -2743,6 +2743,52 @@ move, `canPlaceUnit` and `query.placement`. A refusal shows the rule's own `reas
 returns a function that removes the rule, and the rule goes when the plugin unloads. To
 group a data set's unit types by the races it adds, declare the races with their `units`
 (`api.gameData.setRaces`); the Units palette groups by them.
+
+A placement rule can only refuse. It is asked about a spot the built-in checks have
+already let through, so it cannot allow what they refuse: with *Check terrain* on, a
+ground unit is refused on water before any rule is asked. A rule for a ship that goes on
+water only therefore works for a type the built-in check lets stand there, which is an air
+unit. The first rule to refuse decides, and a rule that throws counts as having no
+objection. View ▸ Debug Console shows the rule's first failure under the plugin's name;
+later ones are not logged, since the rule is asked on every move of the pointer.
+
+The rule is called with the unit type (`unitId`), where the unit's centre would be in
+pixels (`x`, `y`), the placement options (`options`), on a move the indices of the units
+being moved (`ignore`), and the map and its tileset as the editor holds them (`scenario`,
+and `tileset`, which is null without the game's graphics). Read those two and never change
+them. It returns null when the unit may stand there, and otherwise an object:
+
+- `problem` is `"terrain"` or `"collision"`, the one of the palette's two checks the
+  refusal counts under. The status bar names that check as the one to untick, but a rule
+  is asked whether the check is ticked or not. So return null when `options.checkTerrain`
+  (or `checkCollision`) is off, or the user has no way to put the unit there.
+- `reason` ends the status bar's sentence, "Can't place Terran Wraith here: …", so write
+  it as "it goes on water only".
+- `blocker`, which is optional, is the index of a unit in the way. The ghost outlines it.
+
+A rule is asked about every unit type on every map, the game's own types and the Start
+Location included, whatever data set is in use, so return null first for any type that is
+not yours. It runs each time the map view is drawn while the user is placing a unit, so
+keep it quick. Do not call `query.placement` in it: that asks the rules again, this one
+included, and the rule ends up refusing nothing.
+
+Rules are asked where the editor checks a placement and nowhere else. `placeUnit`,
+`addUnits` and a paste make no checks, and Check Map does not ask them, so a rule guides
+placing by hand and does not show that a map has no unit in a spot it refuses.
+
+```ts
+// Wraiths over water only. A Wraith (unit type 8) stands in for a data set's own ship: it
+// is an air unit, so the built-in terrain check lets it stand anywhere and the rule is asked.
+const WRAITH = 8;
+api.palette.addPlacementRule(({ unitId, x, y, options }) => {
+  if (unitId !== WRAITH || !options.checkTerrain) return null;
+  const water = api.terrain.types().find((type) => type.name === "Water");
+  if (!water) return null; // a tileset with no water, or no graphics to ask
+  const t = api.consts.tile;
+  const under = api.terrain.terrainAt(Math.floor(x / t), Math.floor(y / t));
+  return under === water.id ? null : { problem: "terrain", reason: "it goes on water only" };
+});
+```
 
 ### `api.names`
 

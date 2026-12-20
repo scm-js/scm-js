@@ -1103,7 +1103,7 @@ $ scmjs map set ums.scx --settings settings.json
 
 | List | Each entry |
 | --- | --- |
-| `players` | `player` (1 to 12), then `type`, `race`, `color` and `force` (1 to 4). A colour is a name such as Red, a number, or `[r, g, b]` for a Remastered custom colour. Colour and force are for players 1 to 8 |
+| `players` | `player` (1 to 12), then `type`, `race`, `color` and `force` (1 to 4). A colour is a name such as Red, its number, or `[r, g, b]` for a Remastered custom colour. Colour and force are for players 1 to 8 |
 | `forces` | `force` (1 to 4), then `name`, `players` (moved into the force), `allied`, `alliedVictory`, `sharedVision`, `randomStart` |
 | `units` | `unit` (a name or id), then `name`, `hitPoints`, `shields`, `armor`, `buildTime`, `mineralCost`, `gasCost`, `weapons` (each `weapon`, `damage`, `bonus`), `available`, `useDefault` |
 | `upgrades` | `upgrade` (a name or id), then `mineralCost`, `gasCost`, `timeCost`, the amount each grows by a level (`mineralFactor`, `gasFactor`, `timeFactor`), `levels`, `useDefault` |
@@ -1123,6 +1123,13 @@ $ scmjs map set ums.scx --settings settings.json
   and switches need none. `"useDefault": true` puts a row back on the game's numbers.
 - **A weapon** must be one the unit fights with (the Zergling's is Claws). Any other
   weapon is refused.
+- **A colour's name** is one of the 22 the Player Colors dialog lists, and its number is
+  the one it has there, 0 for Red to 21 for Black: StarCraft: Remastered's numbers, in
+  [the table under `COLR`](chk-format.md#colr). Part of a name will do when only one
+  colour has it, and a whole name wins, so `Grey` is Grey (20) and not Bluish Grey (13).
+  Only the first twelve, Red to Dark Aqua, are colours every version of the game takes
+  from a map this way; [Player Colors](guide.md#map-properties-players-forces-colours)
+  says what the game shows for the others and when `[r, g, b]` is the way to get one.
 
 Every name is checked before anything is set. A name the map or the game does not have
 stops the command, which reports the entry's place in the file and writes nothing:
@@ -2144,7 +2151,8 @@ editor's model of the map and writes each section as the editor would save it.
   the pack with `Unknown location` at the trigger's line: rename it in `triggers.txt` as
   well.
 - `map.json` names players' types, races and colours, and the forces' flags, by name;
-  `nameString` and the like are numbers in the string table.
+  `nameString` and the like are numbers in the string table. A colour is one of the 22
+  names in [the table under `COLR`](chk-format.md#colr), or its number there.
 
 A file that cannot be read stops the pack, which reports the file and line:
 

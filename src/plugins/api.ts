@@ -3232,14 +3232,23 @@ export interface PaletteApi {
   setPlacementOptions(patch: Partial<PlacementOptions>): void;
   /**
    * Add a placement rule of the plugin's own, asked after the built-in checks wherever the editor checks a unit's
-   * placement (the Units palette and its ghost, paste and moves, `placeUnit`'s `canPlaceUnit`, `query.placement`).
-   * It gets the placement options, so it can follow Check terrain / Check collision. Removed by the returned function
-   * or when the plugin is turned off.
+   * placement (the Units palette's ghost and its click, a move, Auto-place Start Locations, `canPlaceUnit`,
+   * `query.placement`). A rule can only refuse: it is asked about a spot the built-in checks let through, and returns
+   * null when it has no objection; one that throws counts as having none, and its first failure is logged under the
+   * plugin's name (View ▸ Debug Console). It is asked whether Check terrain and Check
+   * collision are on or not, and gets the placement options so that it can follow them. `placeUnit`, `addUnits` and
+   * a paste make no checks, so no rule is asked there. Removed by the returned function or when the plugin is turned off.
    *
    * @example
-   * // A data set's ships only on open water.
-   * api.palette.addPlacementRule(({ unitId, x, y, options }) =>
-   *   options.checkTerrain && SHIPS.has(unitId) && !onWater(x, y) ? { problem: "terrain", reason: "it goes on water only" } : null);
+   * // Wraiths (unit type 8) over water only: an air unit, which the built-in terrain check lets stand anywhere.
+   * api.palette.addPlacementRule(({ unitId, x, y, options }) => {
+   *   if (unitId !== 8 || !options.checkTerrain) return null;
+   *   const water = api.terrain.types().find((type) => type.name === "Water");
+   *   if (!water) return null;
+   *   const t = api.consts.tile;
+   *   const under = api.terrain.terrainAt(Math.floor(x / t), Math.floor(y / t));
+   *   return under === water.id ? null : { problem: "terrain", reason: "it goes on water only" };
+   * });
    */
   addPlacementRule(rule: PlacementRule): () => void;
   /** The Doodads palette's rules: place anywhere, snap to grid. */

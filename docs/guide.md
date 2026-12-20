@@ -1006,6 +1006,10 @@ dropping the units that do not fit:
 The unit in the way is outlined. Untick the checks to stack units on purpose, and expect
 the game to keep only the first.
 
+A plugin can add rules of its own to these, such as a mod's ship that goes on water only.
+A spot one of them refuses has the same red ghost, and the reason in the status bar is the
+plugin's.
+
 ![Unit Properties](images/unit-properties.webp)
 
 Double-click a unit for every field its record holds: owner, position, hit points,
@@ -1321,16 +1325,19 @@ shows as *Race* and its number and is kept as it is.
 victory, shared vision, allies and random start locations.
 
 **Player Colors** picks each slot's palette colour and, for Remastered, a custom RGB,
-random, or the player's own choice; the map repaints as you change them. What the game
-shows depends on the map's revision:
+random, or the player's own choice; OK or Apply repaints the map in them. The palette is
+the game's 22 colours in StarCraft: Remastered's order: Red, Blue, Teal, Purple, Orange,
+Brown, White, Yellow, Green, Pale Yellow, Tan and Dark Aqua, then Pale Green, Bluish Grey,
+Cyan, Pink, Olive, Lime, Navy, Magenta, Grey and Black. Pointing at one shows its number
+and name. What the game shows depends on the map's revision:
 
 - **Brood War and Remastered 1.21+**: the game reads the palette colours. Only the first
   twelve work this way. For the others, StarCraft 1.16.1 shows a wrong colour and
   Remastered shows the player's usual one; Tools ▸ Check Map warns about this.
 - **StarCraft 1.00, Hybrid and Remastered without Brood War**: StarCraft 1.16.1 shows
   every player in their slot's usual colour, whatever the map says. Remastered takes the
-  colours from its own colour table, which the editor writes whenever a colour is not the
-  slot's own.
+  colours from a second colour table in the map, which only it reads and which the editor
+  writes whenever a colour is not the slot's own.
 
 In Remastered, a custom RGB gives the player any colour, including the ten past the first
 twelve. Random and the player's own choice both show as Random in the lobby; with the

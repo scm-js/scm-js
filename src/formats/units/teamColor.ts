@@ -5,7 +5,7 @@
  * The ramp indexes the *tileset* palette, so a red marine is the same red on every map.
  *
  * The file only has sixteen rows. The editor's colour table goes further (Remastered's
- * Pink … Black, ids 16+) and a CRGB slot can be any RGB at all, so a colour with no row
+ * Pink … Black, ids 15–21) and a CRGB slot can be any RGB at all, so a colour with no row
  * gets a ramp *synthesised* from its RGB (`synthesizeRamp`): the table's average
  * bright-to-dark profile applied to the target, in true colour. The 8-bit tileset palettes
  * have no pink (or lime, or navy) to snap to, so the renderer draws such a ramp by

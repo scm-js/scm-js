@@ -42,7 +42,8 @@ into the lobby colour choice (reading the code alone said otherwise — trust th
 1.16.1 and skipped by Remastered; Check Map warns. Custom played in a game (F09 VER 206, F10
 VER 205: magenta Marine); Random / Player choice not yet played. — `displayColorHex` is the colour a slot shows
 anywhere in the chrome and `playerTeamColor` what its sprites are painted with (`TeamColorSpec`: a `tunit.pcx`
-row for the sixteen classic colours, else an RGB — Pink … Black and any CRGB custom colour — for which
+row for ids 0–13 and Cyan (14, the file's row 15; its row 14 repeats Pale Yellow), else an RGB — Pink … Black
+(15–21) and any CRGB custom colour — for which
 `teamColor.ts` synthesises a ramp and `sprites.ts` draws through a palette copy with slots 8–15 overridden,
 since the tileset palettes have no pink to remap to; `tests/team-color.test.ts`). `unitSettings` is
 one model for UNIS (100 weapons) and UNIx (130), read from whichever the game reads for the file's `VER` when both exist (see *Pairs that disagree* below); `unitSettingsSections`
@@ -119,7 +120,10 @@ cannot hold for a file whose two sections disagree unless both are modelled sepa
 nothing needs.
 
 CRGB on VER 59/63/64 (probe R3/R3b played, Hybrid, SP): Custom → the RGB; Palette → the colour
-number in the triple's third byte (Orange played orange); Random and Player choice → random each game (the
+number in the triple's third byte (Orange played orange; the number is Remastered's, which `PLAYER_COLORS` has
+followed for 14–21 since #331 — read out of the executable's colour switches, not played past Orange. Before
+it 14 was "Pale Yellow II" and Cyan … Navy sat one higher, so the byte written for those named the next colour
+in the game); Random and Player choice → random each game (the
 lobby shows both as Random). No COLR is read in those revisions, so `playerRgbFor(colors, rgb, fileVersion)`
 writes CRGB whenever a colour is not the slot's own there, and `changeMapVersion` re-runs
 `applyPlayerColors`. In 205/206 COLR overrides the Palette byte (R13). 1.16.1 reads neither in 59/63.

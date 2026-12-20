@@ -142,9 +142,14 @@ export function runTransaction(store: Store, label: string, build: (tx: EditTran
       isom.add(edit.isom);
       return true;
     },
-    paintIsomDiamonds: (diamonds, terrainId, random) => {
+    paintIsomDiamonds: (diamonds, terrainId, random, keepDoodads) => {
       if (!hasIsom(scn) || !loaded) return null;
-      const edit = paintIsomStroke(scn, loaded.tileset, diamonds, terrainId, random, pinned());
+      let held = pinned();
+      if (keepDoodads) {
+        held = held?.slice() ?? new Uint8Array(scn.tiles.length);
+        for (let at = 0; at < scn.tiles.length; at++) if (scn.tiles[at] !== scn.editorTiles[at]) held[at] = 1;
+      }
+      const edit = paintIsomStroke(scn, loaded.tileset, diamonds, terrainId, random, held);
       if (!edit) return null;
       tiles.add(edit.tiles);
       isom.add(edit.isom);

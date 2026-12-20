@@ -270,18 +270,23 @@ const tileOf = (cell: number, w: number): TilePoint => ({ x: Math.floor((cell % 
 
 export interface LayoutFiles { tileset: Tileset; units: UnitsDat | null; speeds: SpeedTables | null }
 
+/** The same ground, blockers and unit clearance for layout reports, terrain proposals and ramp trials. */
+export function walkingGrid(scn: Scenario, files: Pick<LayoutFiles, "tileset" | "units">) {
+  const { ground, blocking } = mapGround(scn, files.tileset, files.units);
+  const open = openCells(ground);
+  const clear = clearance(open, ground.w, ground.h);
+  return { ground, blocking, open, clear, passable: passableCells(clear) };
+}
+
 /**
  * Everything the report says about a map, from its scenario and the game's files. Throws a CliError (exit 2) for a map
  * with fewer than two start locations.
  */
-export function analyzeLayout(scn: Scenario, files: LayoutFiles): Layout {
+export function analyzeLayout(scn: Scenario, files: LayoutFiles, grid = walkingGrid(scn, files)): Layout {
   const places = startPlaces({ scenario: scn });
   if (places.length < 2) throw new CliError(t("The map has {n, plural, one {# start location} other {# start locations}}: map analyze compares starts, and needs two or more.", { n: places.length }), t("A melee map has a start location for every player (the Start Location unit in the editor)."), 2);
-  const { ground, blocking } = mapGround(scn, files.tileset, files.units);
+  const { ground, blocking, open, clear, passable } = grid;
   const { w, h } = ground;
-  const open = openCells(ground);
-  const clear = clearance(open, w, h);
-  const passable = passableCells(clear);
   // The walls of a passage: everything closed, but for a patch standing alone and under `ROCK_TILES` tiles in area (a
   // rock, a doodad, a geyser or a few fields in the open), which a unit walks round on either side.
   const walls = withoutSpecks(open, w, h, ROCK_TILES * CELLS_PER_TILE * CELLS_PER_TILE);

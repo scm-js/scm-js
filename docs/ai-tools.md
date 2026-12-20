@@ -561,6 +561,51 @@ improved and how many extra seams that removed. Nothing has changed on the map y
 Plans stay in memory on the same server for up to 15 minutes. It keeps at most eight plans
 and 64 MiB of map data, dropping the oldest first. Restarting the server clears them.
 
+### Design terrain and check ground routes
+
+Ask the model to **raise a plateau, add a ramp on the south side and check that both
+players can still reach each other**. It can try this plan on a flat 64 × 64 Jungle map
+with starts in opposite corners.
+
+```json
+{
+  "path": "ridge.scx",
+  "edits": [
+    {
+      "op": "paint_terrain", "terrain": "High Dirt", "shape": "polygon",
+      "points": [{"x":8,"y":28}, {"x":32,"y":16}, {"x":56,"y":28}, {"x":32,"y":40}]
+    },
+    {
+      "op": "place_doodad", "doodad": "ramp",
+      "points": [{"x":32,"y":28}, {"x":32,"y":48}]
+    }
+  ],
+  "requireConnected": true,
+  "routes": [{"from":{"x":32,"y":28}, "to":{"x":32,"y":48}, "minWidth":2}]
+}
+```
+
+The ramp edit tries legal placements on a temporary copy. A ramp has to open or shorten
+the walk between the given tiles. For a winding river, use a [path with varying
+width](cli.md#painting-terrain-and-placing-doodads) in the paint edit.
+
+The plan and preview include a `validation` report when an edit changes gameplay flags or
+the unit count, or when you request a ground check. It compares separate walkable regions
+before and after. With at least two distinct player starts it also uses `map_analyze` to
+compare walks, choke widths, nearby expansions and balance warnings. For an existing map,
+`map_analyze` gives the full layout and a picture of the walks.
+
+- `requireConnected` requires at least two starts, one per participating player, with
+  passable start tiles and ground paths between every pair.
+- `routes` checks up to eight walks between specific tiles after **all** the edits. Both
+  endpoint tiles must have room for a small unit. Optional `minWidth` measures the
+  narrowest part of the shortest walk in tiles, including the endpoints.
+
+A plan that fails a requirement can still be previewed. Applying it is blocked, even to a
+separate file. Without requirements the report is advisory, so island maps are possible.
+These are estimates for a small ground unit using terrain and static obstacles. The report
+flags missing unit tables. Use `map_test` to check actual play.
+
 ### Players, forces and settings
 
 `map_settings` reads the Scenario menu's settings: the players, the forces, and the unit

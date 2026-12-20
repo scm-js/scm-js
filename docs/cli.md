@@ -1410,8 +1410,8 @@ $ scmjs map edit ridge.scx --edits terrain.json
 | --- | --- |
 | `heal_terrain` | An area (the whole map without one) and `strategy` (`multi` or `single`) |
 | `pin_terrain` | An area (the whole map without one), `handLaid` and `on` |
-| `paint_terrain` | `terrain`, and an area (the whole map without one); `shape`, `cover`, `grain`, `seed`, `symmetry` |
-| `place_doodad` | `doodad`, and `tileX` and `tileY`, its top-left tile; `within`, `force`, `seed` |
+| `paint_terrain` | `terrain`, optional area and shape controls below |
+| `place_doodad` | `doodad` and its top-left `tileX` and `tileY` or two ramp `points`. Optional `within`, `force`, `seed` |
 | `scatter_doodads` | `doodad`, and an area (the whole map without one); `count` or `density`, `seed` |
 | `remove_doodads` | `indices`, as `map doodads` lists them, or `where` with `doodad` and an area |
 
@@ -1426,11 +1426,29 @@ left blank (black, in the editor and the game) is counted in yellow after the ed
 
 | Field of `paint_terrain` | What it does |
 | --- | --- |
-| `shape` | `rect`, the area itself, or `ellipse`, the ellipse inside it |
+| `shape` | `rect`, the area itself, `ellipse` inside the area, `polygon` or `path` |
+| `points` | Tile coordinates `{x,y}` in order. At least 3 for a polygon or 2 for a path, up to 64 |
+| `width` | Full path width in tiles, from 2 to 128. Defaults to 6. A point can override it with its own `width` |
+| `curve` | Set to `true` to smooth a path through the points |
+| `roughness` | Vary a path or polygon edge by up to this many tiles, 0 to 8, using the seed |
 | `cover` | From 0 to 1: paint that share of the area, in patches, instead of all of it |
 | `grain` | How large a patch is, about, in tiles: 8 without it |
 | `seed` | Controls the patches and the individual tile variations, even without `cover`. Defaults to 1 |
 | `symmetry` | Repeat the stroke at its images: `h` (left and right), `v` (top and bottom), `hv` (all four), `rot180`, and on a square map `rot90`, `diag` and `adiag` |
+
+**Paths and polygons** use absolute tile coordinates, including the far map edge. A
+polygon closes itself. A path tapers between widths. For example, to paint a river across
+a 64 × 64 map, use this edit.
+
+```json
+{ "op": "paint_terrain", "shape": "path", "terrain": "Water",
+  "curve": true, "roughness": 1, "seed": 3,
+  "points": [{"x":0,"y":32}, {"x":20,"y":29,"width":10}, {"x":42,"y":36}, {"x":64,"y":32}] }
+```
+
+An optional area limits the brush centres before symmetry. Transitions can extend beyond
+the area. Both shapes spare tiles under placed doodads as well as pinned tiles. Check
+narrow strokes and rough edges in the preview because the isometric grid can leave gaps.
 
 **Pin** protects tiles from painting and healing. Set `handLaid` to `true` to select only
 tiles the isometric data cannot reproduce, such as custom blends. This requires isometric
@@ -1459,6 +1477,16 @@ only on the cliff shape it was drawn for. `within` says how many tiles around to
 for a place where the doodad fits. That is the way to place a ramp: paint the plateau,
 then ask for `ramp` within a few tiles of its edge. `force` places one doodad, named by
 its id, whatever is under it.
+
+For **a ramp that connects two tiles**, give `place_doodad` the doodad `"ramp"` and two
+`points`, for example `[{"x":32,"y":28},{"x":32,"y":48}]`. Pick one walkable tile on each
+side of the cliff. The search starts near the midpoint unless you give `tileX` and
+`tileY`. It tries up to 40 legal candidates within the search area (`within` defaults to
+8), skipping pins and placed doodads. The first ramp that opens or shortens the walk wins.
+If none fits, the edit fails and the file stays unchanged. Try a longer diagonal cliff
+edge or move the search. You cannot combine this with `force`. For final checks on a whole
+proposal, see [Design terrain and check ground
+routes](ai-tools.md#design-terrain-and-check-ground-routes).
 
 `scatter_doodads` places `count` doodads, or as many as cover the `density` share of the
 area's tiles (0.1 without either), each where it fits and whole inside the area. A

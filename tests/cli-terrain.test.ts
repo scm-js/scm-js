@@ -21,7 +21,7 @@ import { loadMapInput, readInput } from "../cli/src/files";
 import { editMap, needsGame, parseEdits, printEdits } from "../cli/src/mapedit";
 import { createMcpServer } from "../cli/src/mcp";
 import { runOnMap } from "../cli/src/run";
-import { listDoodads, listTerrain, printDoodads, printTerrain, seeded } from "../cli/src/terrain";
+import { freeformStroke, listDoodads, listTerrain, printDoodads, printTerrain, seeded } from "../cli/src/terrain";
 import { CliError, visible } from "../cli/src/ui";
 import { testMap } from "./support/maps";
 
@@ -30,6 +30,33 @@ const failure = async (p: Promise<unknown>): Promise<CliError> => p.then(() => {
 const open = async (path: string) => { const input = await readInput(path); return { input, doc: await loadMapInput(input) }; };
 
 describe("terrain and doodad edits: the list", () => {
+  it("fills concave polygons in either direction, including the boundary", () => {
+    const points = [{ x: 4, y: 4 }, { x: 20, y: 4 }, { x: 12, y: 12 }, { x: 20, y: 20 }, { x: 4, y: 20 }];
+    for (const polygon of [points, points.slice().reverse(), [...points, points[0]]]) {
+      const inside = freeformStroke({ shape: "polygon", points: polygon }, 32, 32);
+      expect([inside(8, 12), inside(16, 12), inside(4, 8), inside(12, 12)]).toEqual([true, false, true, true]);
+    }
+    expect(() => freeformStroke({ shape: "polygon", points: points.slice(0, 2) }, 32, 32)).toThrow(/three points/);
+    expect(() => freeformStroke({ shape: "polygon", points, width: 3 }, 32, 32)).toThrow(/Only a path/);
+    expect(() => freeformStroke({ shape: "path", points }, 16, 16)).toThrow(/outside/);
+    expect(() => freeformStroke({ shape: "path", points: [points[0], points[0]] }, 32, 32)).toThrow(/differ/);
+  });
+
+  it("tapers a path, curves through its waypoints and varies the edges reproducibly", () => {
+    const points = [{ x: 0, y: 10, width: 2 }, { x: 32, y: 10, width: 10 }, { x: 32, y: 30 }];
+    const stroke = { shape: "path" as const, points, width: 4 };
+    const path = freeformStroke(stroke, 32, 32);
+    expect([path(2, 12), path(16, 13), path(16, 14), path(30, 14), path(29, 30)]).toEqual([false, true, false, true, false]);
+    const mask = (seed: number, curve: boolean) => {
+      const inside = freeformStroke({ ...stroke, seed, curve, roughness: 1 }, 32, 32);
+      expect(points.every((p) => inside(p.x, p.y))).toBe(true);
+      return Array.from({ length: 1024 }, (_, i) => inside(i % 32, Math.floor(i / 32)));
+    };
+    expect(mask(7, true)).toEqual(mask(7, true));
+    expect(mask(7, true)).not.toEqual(mask(8, true));
+    expect(mask(7, true)).not.toEqual(mask(7, false));
+  });
+
   it("takes the four kinds with their fields, and holds each to its own", () => {
     const list = [
       { op: "paint_terrain", terrain: "High Dirt", tiles: { x0: 8, y0: 8, x1: 24, y1: 24 }, shape: "ellipse", symmetry: "rot180" },
@@ -316,6 +343,59 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
       await Promise.all([server.connect(a), client.connect(b)]);
       return { client, call: async (name: string, args: Record<string, unknown>) => (await client.callTool({ name, arguments: args })) as Result };
     }
+
+    it("can preview a dividing river but cannot apply it when the player starts must stay connected", async () => {
+      const { client, call } = await connected();
+      try {
+        const path = await fresh(), original = readFileSync(path);
+        const river = { op: "paint_terrain", terrain: "Water", shape: "path", curve: true, roughness: 1, seed: 3,
+          points: [{ x: 0, y: 32 }, { x: 20, y: 29, width: 10 }, { x: 42, y: 36 }, { x: 64, y: 32 }] };
+        const plan = await call("map_terrain_plan", { path, edits: [river], requireConnected: true });
+        expect(plan.isError, text(plan)).toBeFalsy();
+        const { planId } = plan.structuredContent as { planId: string };
+        expect(plan.structuredContent).toMatchObject({ validation: {
+          before: { regions: { count: 1 } }, after: { pairs: [{ ground: null }] }, failures: ["No ground path between players 1 and 2."],
+        } });
+        const preview = await call("map_terrain_preview", { path, planId });
+        expect(preview.isError, text(preview)).toBeFalsy();
+        expect(text(preview)).toContain("Preview only");
+        for (const args of [{}, { out: join(tmp(), "blocked.scx") }]) {
+          expect(text(await call("map_terrain_apply", { path, planId, ...args }))).toContain("failed its ground requirements");
+        }
+        expect(readFileSync(path)).toEqual(original);
+      } finally { await client.close(); }
+    });
+
+    it("finds a useful ramp between tiles, validates the whole proposal and spares the ramp on another path stroke", async () => {
+      const { client, call } = await connected();
+      try {
+        const path = await fresh();
+        const plateau = { op: "paint_terrain", terrain: "High Dirt", shape: "polygon",
+          points: [{ x: 8, y: 28 }, { x: 32, y: 16 }, { x: 56, y: 28 }, { x: 32, y: 40 }] };
+        const from = { x: 32, y: 28 }, to = { x: 32, y: 48 };
+        const ramp = { op: "place_doodad", doodad: "ramp", points: [from, to] };
+        const routes = [{ from, to }];
+        const blocked = await call("map_terrain_plan", { path, edits: [plateau], routes });
+        expect(blocked.structuredContent).toMatchObject({ validation: { failures: ["Route 1 is blocked."] } });
+        const pin = { op: "pin_terrain", tiles: { x0: 8, y0: 15, x1: 56, y1: 46 } };
+        const held = await call("map_terrain_plan", { path, edits: [plateau, pin, ramp] });
+        expect(held.isError, text(held)).toBe(true);
+        const result = await call("map_terrain_plan", { path, edits: [plateau, ramp], routes, requireConnected: true });
+        expect(result.isError, text(result)).toBeFalsy();
+        expect(result.structuredContent).toMatchObject({
+          edits: [{}, { route: { before: null, after: { distance: expect.any(Number) } } }],
+          validation: { failures: [], after: { routes: [{ width: expect.any(Number) }] } },
+        });
+        const { planId } = result.structuredContent as { planId: string };
+        expect((await call("map_terrain_apply", { path, planId })).isError).toBeFalsy();
+        const prior = (await open(path)).doc.scenario;
+        const repainted = await edit(path, [{ op: "paint_terrain", shape: "path", points: [from, to], terrain: "Jungle", width: 12 }]);
+        expect(repainted.edits[0]).toMatchObject({ kept: expect.any(Number) });
+        const saved = (await open(path)).doc.scenario;
+        expect(saved.doodads).toEqual(prior.doodads);
+        for (const [i, id] of prior.tiles.entries()) if (prior.editorTiles[i] !== id) expect(saved.tiles[i]).toBe(id);
+      } finally { await client.close(); }
+    });
 
     it("map_terrain, map_edit and map_doodads lay a hill with a ramp and read it back", async () => {
       const { client, call } = await connected();

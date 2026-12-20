@@ -10,10 +10,11 @@ import type { Tileset } from "../../src/formats/tileset/decode";
 import { mapOutputBytes, outputFormat, type Written } from "./exchange";
 import { loadMapInput, openMap, readInput, writeError } from "./files";
 import { linkedWrite, linkFor, LinkError } from "./link";
-import { EDIT_ARGUMENT, EDIT_ROWS, editLine, parseEdits, prepareEdits, TERRAIN_OPS } from "./mapedit";
+import { EDIT_ARGUMENT, EDIT_ROWS, editLine, parseEdits, prepareEdits, TERRAIN_OPS, tilePoint } from "./mapedit";
 import { ok, path, starcraftArg, tool, written, type Reg } from "./mcpkit";
 import { openHost } from "./run";
 import { needTileset } from "./terrain";
+import { checkTerrain } from "./terraincheck";
 import { LEGEND, OVERLAYS, terrainDelta, terrainView, viewRect } from "./terrainview";
 import { CliError } from "./ui";
 import { isWebAddress } from "./weblink";
@@ -26,6 +27,7 @@ const viewArgs = {
 };
 const terrainEdit = EDIT_ARGUMENT.pick({
   tiles: true, rect: true, location: true, strategy: true, on: true, handLaid: true, terrain: true, shape: true, cover: true,
+  points: true, width: true, curve: true, roughness: true,
   grain: true, seed: true, symmetry: true, doodad: true, tileX: true, tileY: true, within: true, force: true,
   count: true, density: true, indices: true, where: true,
 }).extend({ op: z.enum(TERRAIN_OPS) });
@@ -45,6 +47,7 @@ interface Plan {
   format: string;
   tileset: Tileset;
   delta: ReturnType<typeof terrainDelta>;
+  validation: ReturnType<typeof checkTerrain> | null;
   modified: boolean;
   applying?: boolean;
 }
@@ -62,6 +65,24 @@ function summary(d: Plan["delta"]): string {
 function blankTiles(d: Plan["delta"]): string | null {
   const added = d.blank.after - d.blank.before;
   return added > 0 ? `The plan leaves ${added} more blank tiles, where the tileset has no tile for the join. Change the stroke (move or widen it, or paint the ground between first) and plan again.` : null;
+}
+
+function checks(v: Plan["validation"]): string[] {
+  if (!v) return [];
+  const { before, after } = v;
+  const blocked = (snap: typeof after) => snap.pairs.filter((p) => p.ground === null).length;
+  const lines = [
+    `Small-unit ground regions ${before.regions.count} → ${after.regions.count}. Disconnected start pairs ${blocked(before)} → ${blocked(after)}. Expansion sites ${before.expansions.length} → ${after.expansions.length}.`,
+  ];
+  if (!v.unitData) lines.push("No unit tables. Building footprints may be missing.");
+  if (after.blockedStarts.length) lines.push(`Blocked start tiles for players ${after.blockedStarts.join(", ")}.`);
+  for (const [i, r] of after.routes.entries()) {
+    const old = before.routes[i];
+    lines.push(`Route ${i + 1} in tiles ${old ? old.distance.toFixed(1) : "blocked"} → ${r ? r.distance.toFixed(1) + ", narrowest " + r.width.toFixed(2) + " at " + r.at.x + "," + r.at.y : "blocked"}.`);
+  }
+  lines.push(...after.warnings.filter((w) => !before.warnings.includes(w)).slice(0, 5));
+  if (v.failures.length) lines.push("Preview only. " + v.failures.join(" "));
+  return lines;
 }
 
 /** No asynchronous work between checking the disk copy and replacing it. An explicit output is always a new file. */
@@ -147,25 +168,34 @@ export function addTerrainTools(reg: Reg): void {
 
   reg("map_terrain_plan", {
     title: "Propose terrain edits without writing",
-    description: "Prepare one alternative from map_edit's terrain and doodad operations, including pin_terrain, paint_terrain and heal_terrain. Healing tries neighbouring tiles together by default. For comparison, plan again with strategy 'single'. Each edit has its own area (the whole map by default). Run again with other edits for more alternatives. Returns a planId and whole-map impact. Preview or apply on this server within 15 minutes. Up to 8 plans and 64 MiB of map bytes are kept. Needs tileset data.",
-    inputSchema: { path, edits: z.array(terrainEdit).min(1), starcraft: starcraftArg },
+    description: "Prepare one alternative from map_edit's terrain and doodad operations, including pin_terrain, paint_terrain and heal_terrain. Healing tries neighbouring tiles together by default. For comparison, plan again with strategy 'single'. Paint polygons or paths from tile points {x,y}, with optional path width per point, curve and seeded roughness. For place_doodad with doodad 'ramp', two points ask for a ramp that opens or shortens the route. Each edit has its own area (the whole map by default). Terrain changes affecting gameplay report before/after ground access and map_analyze warnings. Failed requirements allow preview only. Run again with other edits for more alternatives. Returns a planId and whole-map impact. Preview or apply on this server within 15 minutes. Up to 8 plans and 64 MiB of map bytes are kept. Needs tileset data.",
+    inputSchema: {
+      path, edits: z.array(terrainEdit).min(1), starcraft: starcraftArg,
+      requireConnected: z.boolean().optional().describe("Require two or more player starts, all reachable by ground."),
+      routes: z.array(z.strictObject({ from: tilePoint, to: tilePoint, minWidth: z.number().positive().max(256).optional() })).max(8).optional()
+        .describe("Required small-unit walks between tiles. Optional minimum width in tiles along the shortest walk, including endpoints."),
+    },
     annotations: { readOnlyHint: true },
-  }, tool(async ({ path: file, edits, starcraft }) => {
+  }, tool(async ({ path: file, edits, starcraft, routes = [], requireConnected = false }) => {
     if (isWebAddress(file)) throw new CliError("Use a local map or one linked to the editor for terrain proposals.");
     const list = parseEdits(edits);
     const { input, doc } = await openMap(file);
     const source = digest(input.bytes);
-    const { before, after, outcome, tileset } = await prepareEdits(input, doc, list, { starcraft, terrainPlan: true });
+    const { before, after, outcome, tileset, units } = await prepareEdits(input, doc, list, { starcraft, terrainPlan: true });
     if (!tileset) throw new CliError("No tileset is loaded for this map.");
     const bytes = outcome.modified ? await mapOutputBytes(after, file, null) : input.bytes;
-    const delta = terrainDelta(before, await openMapBytes(bytes, input.name), tileset);
+    const proposed = await openMapBytes(bytes, input.name);
+    const delta = terrainDelta(before, proposed, tileset);
+    const validation = delta.gameplayTiles || delta.units || routes.length || requireConnected
+      ? checkTerrain(before.scenario, proposed.scenario, { tileset, units, speeds: null }, routes, requireConnected)
+      : null;
     const expires = Date.now() + PLAN_MS;
-    const id = remember({ file: resolve(file), source, revision: input.liveRevision, expires, bytes, format: outputFormat(doc, file, null), tileset, delta, modified: outcome.modified });
+    const id = remember({ file: resolve(file), source, revision: input.liveRevision, expires, bytes, format: outputFormat(doc, file, null), tileset, delta, validation, modified: outcome.modified });
     const lines = outcome.edits.slice(0, EDIT_ROWS).map((edit) => `${edit.op} · ${editLine(edit)}`);
     if (outcome.edits.length > EDIT_ROWS) lines.push(`… and ${outcome.edits.length - EDIT_ROWS} more edits.`);
     const blank = blankTiles(delta);
-    return ok([`Terrain plan ${id}. Nothing written. Use map_terrain_preview with this path and planId.`, ...lines, summary(delta), ...(blank ? ["Preview only. " + blank] : [])],
-      { planId: id, expiresAt: new Date(expires).toISOString(), modified: outcome.modified, edits: outcome.edits, delta });
+    return ok([`Terrain plan ${id}. Nothing written. Use map_terrain_preview with this path and planId.`, ...lines, summary(delta), ...checks(validation), ...(blank ? ["Preview only. " + blank] : [])],
+      { planId: id, expiresAt: new Date(expires).toISOString(), modified: outcome.modified, edits: outcome.edits, delta, validation });
   }));
 
   reg("map_terrain_preview", {
@@ -183,8 +213,8 @@ export function addTerrainTools(reg: Reg): void {
     const layer = overlay ?? (plan.delta.pins && !plan.delta.tiles ? "protection" : "none");
     const a = terrainView(before, plan.tileset, rect, layer, scale, limit);
     const b = terrainView(after, plan.tileset, rect, layer, scale, limit);
-    const result = ok([`Original then proposed, tiles ${rect.x0},${rect.y0} to ${rect.x1},${rect.y1} at ${a.report.scale} px per tile. ${LEGEND[layer]}. Visible seams in view ${a.report.seams} → ${b.report.seams}.`, summary(plan.delta)],
-      { planId: id, before: a.report, after: b.report, delta: plan.delta });
+    const result = ok([`Original then proposed, tiles ${rect.x0},${rect.y0} to ${rect.x1},${rect.y1} at ${a.report.scale} px per tile. ${LEGEND[layer]}. Visible seams in view ${a.report.seams} → ${b.report.seams}.`, summary(plan.delta), ...checks(plan.validation)],
+      { planId: id, before: a.report, after: b.report, delta: plan.delta, validation: plan.validation });
     result.content.push(image(a.png), image(b.png));
     return result;
   }));
@@ -198,6 +228,7 @@ export function addTerrainTools(reg: Reg): void {
     const plan = lookup(id, file);
     const blank = blankTiles(plan.delta);
     if (blank) throw new CliError(blank);
+    if (plan.validation?.failures.length) throw new CliError("This plan failed its ground requirements. " + plan.validation.failures.join(" "));
     if (plan.applying) throw new CliError("This terrain plan is already being applied.");
     plan.applying = true;
     try {

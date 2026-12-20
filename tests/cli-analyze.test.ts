@@ -26,6 +26,7 @@ import {
   stepsToPx, withoutSpecks,
 } from "../cli/src/walk";
 import { CliError, visible } from "../cli/src/ui";
+import { checkTerrain } from "../cli/src/terraincheck";
 import { testMap } from "./support/maps";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "scmjs-analyze-"));
@@ -225,6 +226,38 @@ function twoBases(): Scenario {
 }
 
 describe("a map laid out", () => {
+  it("compares existing analysis for a proposal, detecting the last crossing closing", () => {
+    const before = twoBases(), after = twoBases();
+    after.tiles[40 * 64 + 32] = 1;
+    const files = { tileset: tileset(), units: null, speeds: null };
+    const route = { from: { x: 20, y: 40 }, to: { x: 44, y: 40 } };
+    const check = checkTerrain(before, after, files, [route], true);
+    expect(check.before.regions.count).toBe(1);
+    expect(check.before.routes[0]).toMatchObject({ distance: 24, width: 1 });
+    expect(check.before.expansions).toHaveLength(2);
+    expect(check.before.starts[0].natural).toBeTruthy();
+    expect(check.before.pairs[0].ground).toBe(analyzeLayout(before, files).pairs[0].ground);
+    expect(check.after.pairs[0].ground).toBeNull();
+    expect(check.after.routes).toEqual([null]);
+    expect(check.after.regions.count).toBe(2);
+    expect(check.failures).toEqual(["No ground path between players 1 and 2.", "Route 1 is blocked."]);
+    expect(checkTerrain(before, after, files, [], false).failures).toEqual([]);
+    const narrow = checkTerrain(after, before, files, [{ ...route, minWidth: 2 }], true);
+    expect(narrow.failures).toEqual(["Route 1 narrows to 1.00 tiles. Required width is 2."]);
+    expect(checkTerrain(after, before, files, [{ ...route, minWidth: 1 }], true).failures).toEqual([]);
+  });
+
+  it("does not move a route endpoint off a wall or silently allow missing starts", () => {
+    const scn = twoBases();
+    scn.units.length = 0;
+    const files = { tileset: tileset(), units: null, speeds: null };
+    const route = { from: { x: 32, y: 30 }, to: { x: 50, y: 30 } };
+    const check = checkTerrain(scn, scn, files, [route], true);
+    expect(check.failures).toHaveLength(2);
+    expect(check.after.routes[0]).toBeNull();
+    expect(() => checkTerrain(scn, scn, files, [{ ...route, to: { x: 64, y: 30 } }], true)).toThrow(/on the map/);
+  });
+
   it("reports the starts, mains, naturals, the walk round the wall and its gap", () => {
     const l = analyzeLayout(twoBases(), { tileset: tileset(), units: null, speeds: null });
     expect(l.starts.map((s) => [s.player, s.side, s.main.fields, s.main.geysers])).toEqual([[1, "top left", 8, 1], [2, "top right", 8, 1]]);

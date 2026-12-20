@@ -30,6 +30,11 @@ rush|heatmap|triggers edit|strings edit`, `replay watch|export|open|share`, `mod
 the overlay and the ranked joins. Regional counts include seams crossing the frame. Gameplay deltas compare
 `kindKey` and the sixteen walkability bits per tile over the whole result.
 
+`terraincheck.ts` measures the decoded proposal against the original. The walking grid and layout
+report are shared with `map_analyze`. Custom route endpoints stay within the requested tiles. The
+plan stores the validation results, and `map_terrain_apply` refuses failed requirements before any
+file or editor write. A failed plan still supports previews.
+
 `map_terrain_plan` runs `prepareEdits` with the terrain subset of `map_edit`, then stores the bytes from
 `mapOutputBytes` and the tileset in this server's cache. Each proposal has its own ID, source path, digest and
 linked revision. Keep up to eight proposals for fifteen minutes with a 64 MiB budget for map bytes. Preview

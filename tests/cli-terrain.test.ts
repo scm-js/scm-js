@@ -453,6 +453,21 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
           views.push(preview.content[2]);
         }
         expect(new Set(views.map((v) => JSON.stringify(v))).size).toBe(3);
+        const selected = alternatives[1] as typeof alternatives[number] & { repairs: { points: { x: number }[] }[] };
+        const east = selected.repairs.find((e) => e.points[0].x === 46)!;
+        const next = await call("map_terrain_plan", { path, basePlanId: selected.planId, edits: [{ ...east, width: 12 }],
+          routes: [{ ...routes[1], minWidth: 6 }], explore: { attempts: 2, heal: "context" } });
+        expect(next.isError, text(next)).toBeFalsy();
+        expect(next.structuredContent).toMatchObject({
+          refinement: { basePlanId: selected.planId }, alternatives: [{ healing: { context: { joins: expect.any(Number) } } }],
+          validation: { failures: [], requireConnected: true, routes: [{ minWidth: 2 }, { minWidth: 6 }] },
+        });
+        const refined = { ...view, planId: next.structuredContent!.planId, compareToBase: true };
+        const comparison = await call("map_terrain_preview", refined);
+        expect(comparison.content[1]).toEqual(views[1]);
+        expect(comparison.content[2]).not.toEqual(views[1]);
+        const west = await call("map_terrain_preview", { ...refined, tiles: { ...view.tiles, x1: 32 } });
+        expect(west.content[1]).toEqual(west.content[2]);
         expect((await call("map_terrain_apply", { path, planId: alternatives[1].planId })).isError).toBeFalsy();
         expect((await call("map_terrain_inspect", view)).content[1]).toEqual(views[1]);
         expect((await call("map_terrain_apply", { path, planId })).isError).toBe(true);

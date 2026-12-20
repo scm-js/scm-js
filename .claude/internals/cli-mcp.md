@@ -52,6 +52,17 @@ requirements and layout before visual seams. Ignore repeated edit lists and keep
 ISOM layout with the same doodads and pins. Reserve room for up to three winners together before
 caching them. `comparisonPicture` draws them in rank order with the same crop and scale.
 
+With `basePlanId`, check the file digest and live revision before starting each child from
+the parent's serialized map. Keep only its ID, incremental delta and analysis alongside the
+child's own bytes. Previewing a step needs the cached parent, applying the child does not.
+Inherited routes and connectivity still gate writes. The parent comparison reruns the child's
+checks against its parent once across the search.
+
+Contextual healing uses the same candidate filters and patch search as ordinary healing.
+`blendFrom` passes through the MCP path checks and only samples local maps of the target
+tileset. The transaction forwards their tile grids to `healPatches`. `healContext.ts` scores
+local examples and directional joins for the duration of the edit.
+
 ## Design
 
 - **The official SDK**, not a hand-written JSON-RPC loop: `@modelcontextprotocol/sdk` (`McpServer` +

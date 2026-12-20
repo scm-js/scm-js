@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { z } from "zod";
+import { tilesetIndex } from "../../src/formats/chk/scenario";
 import { isomReport } from "../../src/editor/isom";
 import { openMapBytes } from "../../src/editor/mapFile";
 import { formatOf } from "../../src/editor/save";
@@ -14,7 +15,7 @@ import { EDIT_ARGUMENT, EDIT_ROWS, editLine, parseEdits, TERRAIN_OPS, tilePoint 
 import { ok, path, starcraftArg, tool, written, type Reg } from "./mcpkit";
 import { openHost } from "./run";
 import { needTileset } from "./terrain";
-import { geometry } from "./terraincheck";
+import { geometry, type Route } from "./terraincheck";
 import { explainRank, exploreSchema, terrainAlternatives, type Candidate } from "./terrainsearch";
 import { comparisonPicture, LEGEND, OVERLAYS, PLAN_OVERLAYS, terrainView, viewRect } from "./terrainview";
 import { CliError } from "./ui";
@@ -51,7 +52,24 @@ interface Plan {
   delta: Candidate["delta"];
   validation: Candidate["validation"];
   modified: boolean;
+  starcraft?: string;
+  refinement?: Candidate["refinement"];
+  stepBefore?: Candidate["stepBefore"];
   applying?: boolean;
+}
+
+/** Preserve the selected plan's checks, even if it failed them. A later
+ * request may tighten a width or add routes without silently dropping a check. */
+function inheritRoutes(inherited: Route[], additions: Route[]) {
+  const result = inherited.map((r) => ({ ...r }));
+  for (const r of additions) {
+    const old = result.find((p) => p.from.x === r.from.x && p.from.y === r.from.y &&
+      p.to.x === r.to.x && p.to.y === r.to.y && (r.corridor === undefined || p.corridor === r.corridor));
+    if (!old) result.push(r);
+    else if ((r.minWidth ?? 0) > (old.minWidth ?? 0)) old.minWidth = r.minWidth;
+  }
+  if (result.length > 8) throw new CliError("Refining this plan would exceed eight routes including inherited checks.");
+  return result;
 }
 
 function stale(): never {
@@ -165,6 +183,8 @@ export function addTerrainTools(reg: Reg): void {
     description: "Prepare proposals from map_edit's terrain and doodad operations, including pin_terrain, paint_terrain and heal_terrain. Healing tries neighbouring tiles together by default. For comparison, plan again with strategy 'single'. Paint polygons or paths from tile points {x,y}, with optional path width per point, curve and seeded roughness. For place_doodad with doodad 'ramp', two points ask for a ramp that opens or shortens the route. Each edit has its own area (the whole map by default). Terrain changes affecting gameplay report before/after ground access and map_analyze warnings. Failed requirements allow preview only. For design choices, pass explore to vary the seed and optionally bend paths, heal changed terrain and compare up to three distinct results side by side. Returns a planId per choice. Rank prioritizes requirements, access and balance before seam count. Preview or apply on this server within 15 minutes. Up to 8 plans and 64 MiB of map bytes are kept. Needs tileset data.",
     inputSchema: {
       path, edits: z.array(terrainEdit).min(1), starcraft: starcraftArg,
+      blendFrom: z.array(z.string().min(1)).min(1).max(3).optional().describe("Optional local maps of the same tileset to guide contextual blending. Use strategy context or explore.heal context."),
+      basePlanId: planId.optional().describe("Continue from this specific preview. Supply only new edits. Keep its routes, connected starts requirement and pins."),
       explore: exploreSchema.extend({ overlay: planOverlay }).optional(),
       requireConnected: z.boolean().optional().describe("Require two or more player starts, all reachable by ground."),
       routes: z.array(z.strictObject({ from: tilePoint, to: tilePoint, minWidth: z.number().positive().max(256).optional(),
@@ -172,33 +192,61 @@ export function addTerrainTools(reg: Reg): void {
         .describe("Required small-unit walks between tiles. Optional minimum width in tiles along the shortest walk, including endpoints."),
     },
     annotations: { readOnlyHint: true },
-  }, tool(async ({ path: file, edits, starcraft, explore, routes = [], requireConnected = false }) => {
+  }, tool(async ({ path: file, edits, starcraft, basePlanId, blendFrom, explore, routes = [], requireConnected = false }) => {
     if (isWebAddress(file)) throw new CliError("Use a local map or one linked to the editor for terrain proposals.");
     const list = parseEdits(edits);
     const { input, doc } = await openMap(file);
     const source = digest(input.bytes);
+    const parent = basePlanId ? lookup(basePlanId, file) : undefined;
+    if (parent) {
+      if (parent.source !== source || parent.revision !== input.liveRevision) stale();
+      starcraft ??= parent.starcraft;
+      requireConnected ||= !!parent.validation?.requireConnected;
+      routes = inheritRoutes(parent.validation?.routes ?? [], routes);
+    }
+    const references = [];
+    if (blendFrom) {
+      const heal = list.filter((edit) => edit.op === "heal_terrain");
+      if (heal.length ? !heal.some((e) => e.strategy === "context") : explore?.heal !== "context") {
+        throw new CliError("Use contextual healing with blendFrom.");
+      }
+      const seen = new Set([resolve(file)]);
+      for (const example of blendFrom) {
+        if (isWebAddress(example)) throw new CliError("Use local reference maps for blending.");
+        const name = resolve(example);
+        if (seen.has(name)) continue;
+        seen.add(name);
+        const { doc: sample } = await openMap(example);
+        if (tilesetIndex(sample.scenario) !== tilesetIndex(doc.scenario)) throw new CliError("Each blendFrom map must use the same tileset as the target.");
+        const { width, height, tiles } = sample.scenario;
+        references.push({ width, height, tiles });
+      }
+    }
+    const base = parent ? { planId: basePlanId!, doc: await openMapBytes(parent.bytes, input.name),
+      bytes: parent.bytes, modified: parent.modified } : undefined;
     const { choices, attempts, duplicates, refused } = await terrainAlternatives({
-      input, before: doc, edits: list, starcraft, routes, requireConnected, explore,
+      input, before: doc, base, edits: list, starcraft, routes, requireConnected, explore, references,
     }, MAX_BYTES);
     const comparison = explore ? comparisonPicture(doc, await Promise.all(choices.map(async (c) => ({
-      doc: await openMapBytes(c.bytes, input.name), ts: c.tileset, bounds: c.delta.bounds, routes: c.validation?.after[geometry],
+      doc: await openMapBytes(c.bytes, input.name), ts: c.tileset, bounds: c.refinement?.delta.bounds ?? c.delta.bounds, routes: c.validation?.after[geometry],
     }))), explore.overlay ?? "none") : null;
     const expires = Date.now() + PLAN_MS;
-    const ids = choices.map(({ bytes, tileset, delta, validation, modified }) => remember({
+    const ids = choices.map(({ bytes, tileset, delta, validation, modified, refinement, stepBefore }) => remember({
       file: resolve(file), source, revision: input.liveRevision, expires, bytes,
-      format: outputFormat(doc, file, null), tileset, delta, validation, modified,
+      format: outputFormat(doc, file, null), tileset, delta, validation, modified, starcraft, refinement, stepBefore,
     }));
     const first = choices[0];
     const primary = { planId: ids[0], expiresAt: new Date(expires).toISOString(), modified: first.modified,
-      edits: first.edits, delta: first.delta, validation: first.validation };
+      edits: first.edits, delta: first.delta, validation: first.validation, refinement: first.refinement };
+    const step = first.refinement ? [`Changes from the parent plan to ${comparison ? "option #1" : "this plan"}. ${summary(first.refinement.delta)}`] : [];
     if (!comparison) {
       const lines = first.edits.slice(0, EDIT_ROWS).map((edit) => `${edit.op} · ${editLine(edit)}`);
       if (first.edits.length > EDIT_ROWS) lines.push(`… and ${first.edits.length - EDIT_ROWS} more edits.`);
-      return ok([`Terrain plan ${ids[0]}. Nothing written. Use map_terrain_preview with this path and planId.`, ...lines, summary(first.delta), ...checks(first.validation)], primary);
+      return ok([`Terrain plan ${ids[0]}. Nothing written. Use map_terrain_preview with this path and planId.`, ...lines, ...step, (first.refinement ? "Total changes since the original. " : "") + summary(first.delta), ...checks(first.validation)], primary);
     }
     const { png, ...view } = comparison;
     const alternatives = choices.map((c, i) => ({
-      rank: i + 1, planId: ids[i], attempt: c.attempt, score: c.score, delta: c.delta, healing: c.healing,
+      rank: i + 1, planId: ids[i], attempt: c.attempt, score: c.score, delta: c.delta, refinement: c.refinement, healing: c.healing,
       repairs: c.repairs, initialFailures: c.initialFailures, failures: c.validation!.failures,
       applicable: !c.validation!.failures.length,
       ranking: choices.length === 1 ? "Only distinct result." : i === 0
@@ -207,6 +255,7 @@ export function addTerrainTools(reg: Reg): void {
     }));
     const result = ok([
       `Left to right in rank order. ${LEGEND[view.overlay]}. ${attempts} attempts, ${duplicates} duplicates, ${refused.length} refused. Nothing written.`,
+      ...step,
       ...alternatives.map((a) => {
         const s = a.score!;
         return `#${a.rank} · ${a.planId} · attempt ${a.attempt} · ${a.applicable ? "eligible" : "preview only, " + a.failures.join(" ")} · ${s.disconnectedPairs} disconnected pairs · ${s.newWarnings} new warnings · ${s.seams} seams · ${s.changedTiles} tiles changed · ${a.repairs.length} crossing edits. ${a.ranking}`;
@@ -220,20 +269,25 @@ export function addTerrainTools(reg: Reg): void {
   reg("map_terrain_preview", {
     title: "Compare the original terrain and a proposal",
     description: "Two PNGs in order, original then proposed, with the same crop and overlay. Defaults to the changed area plus a two-tile margin. Use a smaller area to zoom in. Regional seam and terrain counts accompany the whole-map delta. Reads the exact plan without writing or rerunning the brush.",
-    inputSchema: { path, planId, ...viewArgs, overlay: planOverlay },
+    inputSchema: { path, planId, ...viewArgs, overlay: planOverlay,
+      compareToBase: z.boolean().optional().describe("Compare a refinement to its cached parent plan instead of the original map.") },
     annotations: { readOnlyHint: true },
-  }, tool(async ({ path: file, planId: id, overlay, scale, limit, ...area }) => {
+  }, tool(async ({ path: file, planId: id, compareToBase, overlay, scale, limit, ...area }) => {
     const plan = lookup(id, file);
     const input = await readInput(file);
     if (input.liveRevision !== plan.revision || digest(input.bytes) !== plan.source) stale();
-    const before = await loadMapInput(input);
+    if (compareToBase && !plan.refinement) throw new CliError("This plan has no parent. Omit compareToBase.");
+    const parent = compareToBase ? lookup(plan.refinement!.basePlanId, file) : undefined;
+    const before = parent ? await openMapBytes(parent.bytes, input.name) : await loadMapInput(input);
     const after = await openMapBytes(plan.bytes, input.name);
-    const rect = viewRect(before, area, overlay === "routes" ? null : plan.delta.bounds);
-    const layer = overlay ?? (plan.delta.pins && !plan.delta.tiles ? "protection" : "none");
-    const a = terrainView(before, plan.tileset, rect, layer, scale, limit, plan.validation?.before[geometry]);
-    const b = terrainView(after, plan.tileset, rect, layer, scale, limit, plan.validation?.after[geometry]);
-    const result = ok([`Original then proposed, tiles ${rect.x0},${rect.y0} to ${rect.x1},${rect.y1} at ${a.report.scale} px per tile. ${LEGEND[layer]}. Visible seams in view ${a.report.seams} → ${b.report.seams}.`, summary(plan.delta), ...checks(plan.validation)],
-      { planId: id, before: a.report, after: b.report, delta: plan.delta, validation: plan.validation });
+    const delta = parent ? plan.refinement!.delta : plan.delta;
+    const rect = viewRect(before, area, overlay === "routes" ? null : delta.bounds);
+    const layer = overlay ?? (delta.pins && !delta.tiles ? "protection" : "none");
+    const validation = parent && plan.stepBefore && plan.validation ? { ...plan.validation, before: plan.stepBefore } : plan.validation;
+    const a = terrainView(before, plan.tileset, rect, layer, scale, limit, validation?.before[geometry]);
+    const b = terrainView(after, plan.tileset, rect, layer, scale, limit, validation?.after[geometry]);
+    const result = ok([`${parent ? "Parent plan then refinement" : "Original then proposed"}, tiles ${rect.x0},${rect.y0} to ${rect.x1},${rect.y1} at ${a.report.scale} px per tile. ${LEGEND[layer]}. Visible seams in view ${a.report.seams} → ${b.report.seams}.`, summary(delta), ...checks(validation)],
+      { planId: id, before: a.report, after: b.report, delta, refinement: plan.refinement, validation });
     result.content.push(image(a.png), image(b.png));
     return result;
   }));

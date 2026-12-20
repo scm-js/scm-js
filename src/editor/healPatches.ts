@@ -7,6 +7,8 @@ import type { Scenario } from "../formats/chk/scenario";
 import { megatileForTile, type Tileset } from "../formats/tileset/decode";
 import { SEAM_SHOWS, seamStep, SIDES, type Side } from "./blend";
 import { HEAL_GAIN, healTiles, patchCandidates, shownSeams } from "./heal";
+import { healContext, type TerrainSample } from "./healContext";
+import { hasIsom, latticeMisses } from "./isom";
 import type { TileChange } from "./terrain";
 
 // A block has at most 12 distinct edges. One visible seam outweighs all their
@@ -83,16 +85,20 @@ function patchWindows(width: number, height: number, tiles: Uint16Array, tileset
  * strongest seams first. A block may remove seams but never move one to a clean edge.
  * Only cells supplied by the caller can change. Pins must be omitted from indices.
  */
-export function healPatches(scn: Scenario, tileset: Tileset, indices: Iterable<number>) {
+export function healPatches(scn: Scenario, tileset: Tileset, indices: Iterable<number>, references?: readonly TerrainSample[]) {
   const { width, height } = scn;
+  const context = references && healContext(scn, tileset, references);
+  const handLaid = context && hasIsom(scn) ? latticeMisses(scn, tileset) : null;
+  let protectedTiles = 0;
   const tiles = scn.tiles.slice();
   const candidates = patchCandidates(tileset);
   const mega = (tile: number) => megatileForTile(tileset, tile);
   const open = new Set<number>();
   for (const at of indices) {
+    if (handLaid?.[at]) { protectedTiles++; continue; }
     if (at >= 0 && at < tiles.length && tiles[at] === scn.editorTiles[at] && mega(tiles[at]) > 0) open.add(at);
   }
-  for (const c of healTiles(scn, tileset, open)) tiles[c.at] = c.after;
+  for (const c of healTiles(scn, tileset, open, context?.cost)) tiles[c.at] = c.after;
 
   const offsets: Record<Side, number> = { left: -1, right: 1, top: -width, bottom: width };
   const corners = [0];
@@ -133,7 +139,7 @@ export function healPatches(scn: Scenario, tileset: Tileset, indices: Iterable<n
       // Compare colours to the original, even across overlapping blocks.
       for (const { tile, mega: m, difference } of candidates(scn.tiles[at])) {
         if (m === base) continue;
-        let cost = HEAL_GAIN + difference;
+        let cost = HEAL_GAIN + difference + (context?.cost(at, tile) ?? 0);
         for (const edge of border) {
           cost += edgeCost(seamStep(tileset, m, edge.side, edge.other), edge.visible);
           if (!Number.isFinite(cost)) break;
@@ -158,5 +164,6 @@ export function healPatches(scn: Scenario, tileset: Tileset, indices: Iterable<n
   }
   const changes: TileChange[] = [];
   for (const at of open) if (tiles[at] !== scn.tiles[at]) changes.push({ at, before: scn.tiles[at], after: tiles[at] });
-  return { changes: changes.sort((a, b) => a.at - b.at), patches, extraSeamsRemoved };
+  return { changes: changes.sort((a, b) => a.at - b.at), patches, extraSeamsRemoved,
+    ...(context ? { context: { references: references!.length, joins: context.joins, handLaidSkipped: handLaid ? protectedTiles : null } } : {}) };
 }

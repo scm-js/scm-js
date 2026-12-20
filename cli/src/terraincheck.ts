@@ -153,7 +153,7 @@ function snapshot(scn: Scenario, files: LayoutFiles, routes: Route[]) {
 }
 
 /** Share one unmodified map analysis across all alternatives and repair attempts. */
-function terrainBaseline(before: Scenario, files: LayoutFiles, routes: Route[]) {
+export function terrainBaseline(before: Scenario, files: LayoutFiles, routes: Route[]) {
   for (const r of routes) checkEndpoints(before, r);
   return snapshot(before, files, routes);
 }

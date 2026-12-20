@@ -1408,7 +1408,7 @@ $ scmjs map edit ridge.scx --edits terrain.json
 
 | Kind of edit (`op`) | Its fields |
 | --- | --- |
-| `heal_terrain` | An area (the whole map without one) and `strategy` (`multi` or `single`) |
+| `heal_terrain` | An area (the whole map without one) and `strategy` (`multi`, `single` or `context`) |
 | `pin_terrain` | An area (the whole map without one), `handLaid` and `on` |
 | `paint_terrain` | `terrain`, optional area and shape controls below |
 | `place_doodad` | `doodad` and its top-left `tileX` and `tileY` or two ramp `points`. Optional `within`, `force`, `seed` |
@@ -1463,6 +1463,11 @@ change. It skips pins and placed doodads and keeps the gameplay flags of every t
   beyond the brush alone.
 - `single` stops after the brush. Use it to compare or to limit edits to individual tiles
   on seams.
+- `context` runs the brush and patches with a preference for tiles in the surrounding 7 ×
+  7 area and smooth joins seen in the same direction on this map. When ISOM is available,
+  it skips tiles that look hand-laid. Use pins for details you want to keep on maps
+  without reliable ISOM. The [AI tools](ai-tools.md#blend-with-nearby-terrain) can also
+  use same-tileset reference maps.
 
 When nothing changes the report says why. For pictures of a proposed edit, see [Inspect
 and blend terrain](ai-tools.md#inspect-and-blend-terrain).

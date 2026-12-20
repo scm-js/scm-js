@@ -67,7 +67,7 @@ const OPS = {
   place_sprite: { sprite: upTo(516).optional(), unit: unitRef.optional(), player: player.optional(), ...at, flipped: z.boolean().optional(), disabled: z.boolean().optional() },
   remove_sprites: { indices, where: z.strictObject({ sprite: upTo(0xffff).optional(), unit: unitRef.optional(), player: player.optional(), ...area }).optional() },
   set_fog: { players: z.array(z.number().int().min(1).max(8)).min(1), mode: z.enum(["fog", "clear"]), ...area },
-  heal_terrain: { ...area, strategy: z.enum(["multi", "single"]).optional() },
+  heal_terrain: { ...area, strategy: z.enum(["multi", "single", "context"]).optional() },
   pin_terrain: { ...area, on: z.boolean().optional(), handLaid: z.boolean().optional() },
   paint_terrain: { terrain: terrainRef, ...area, shape: z.enum(SHAPES).optional(), cover: share.optional(), grain: z.number().int().min(2).max(64).optional(), seed, symmetry: z.enum(SYMMETRIES).optional(), ...brush },
   place_doodad: { doodad: doodadRef, tileX: tile.optional(), tileY: tile.optional(), points: z.array(tilePoint).length(2).optional(), within: z.number().int().min(0).max(32).optional(), force: z.boolean().optional(), seed },
@@ -105,6 +105,7 @@ export const EDIT = z.discriminatedUnion("op", [
 ], { error: () => NOT_AN_OP });
 
 export type MapEdit = z.infer<typeof EDIT>;
+export type TerrainSamples = NonNullable<Parameters<EditTransaction["healPatches"]>[1]>;
 
 /**
  * An edit as an AI tool is shown it (`map_edit`'s argument): one object holding every field any kind takes, each
@@ -133,7 +134,7 @@ export const EDIT_ARGUMENT = z.strictObject({
   hitPoints: percent.describe("percent"), shields: percent, energy: percent, resources: upTo(0xffffffff).optional(), hangar: upTo(0xffff).optional(),
   cloaked: z.boolean().optional(), burrowed: z.boolean().optional(), lifted: z.boolean().optional(), hallucinated: z.boolean().optional(), invincible: z.boolean().optional(),
   snap: z.boolean().optional().describe("place_unit: put a building on the building grid"), check: z.boolean().optional().describe("place_unit: refuse a position the editor would refuse"),
-  strategy: OPS.heal_terrain.strategy.describe("heal_terrain: multi (default) tries 2×2 patches after the single-tile brush. single stops after the brush."),
+  strategy: OPS.heal_terrain.strategy.describe("heal_terrain: multi (default) tries 2×2 patches after the single-tile brush. single stops after the brush. context favours nearby tiles and familiar joins while sparing likely hand-laid ground."),
   on: z.boolean().optional().describe("pin_terrain: false to unpin"),
   handLaid: z.boolean().optional().describe("pin_terrain: only tiles the isometric lattice cannot reproduce"),
   terrain: terrainRef.optional().describe("a terrain of the tileset: its name, or its id as map_terrain lists it"),
@@ -186,7 +187,7 @@ export type EditResult =
   | { op: "remove_locations"; removed: LocationNamed[] }
   | { op: "place_sprite"; kind: "pure" | "unit"; sprite: string; player: number; x: number; y: number; index: number | null }
   | { op: "set_fog"; mode: "fog" | "clear"; players: number[]; tiles: number }
-  | { op: "heal_terrain"; strategy: "multi" | "single"; tiles: number; before: number; after: number; pinned: number; patches: number; extraSeamsRemoved: number; why?: "pinned" | "none" | "doodad" | "noMatch" }
+  | { op: "heal_terrain"; strategy: "multi" | "single" | "context"; context?: ReturnType<EditTransaction["healPatches"]>["context"]; tiles: number; before: number; after: number; pinned: number; patches: number; extraSeamsRemoved: number; why?: "pinned" | "none" | "doodad" | "noMatch" }
   | { op: "pin_terrain"; on: boolean; tiles: number; total: number }
   | { op: "paint_terrain"; terrain: string; id: number; diamonds: number; refused: number; tiles: number; kept: number }
   | ({ op: "place_doodad"; index: number | null } & PlacedDoodad)
@@ -338,7 +339,7 @@ const named = (tx: EditTransaction, index: number): LocationNamed & Box => {
 };
 
 /** Apply the list inside one transaction; a `Refused` (or the editor's own error) leaves at the edit that threw it. */
-function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit[], at: (i: number) => void, game: HostGame | null = null): EditResult[] {
+function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit[], at: (i: number) => void, game: HostGame | null = null, references: TerrainSamples = []): EditResult[] {
   const scn = tx.scenario as OpenedMap["scenario"];
   const units = new Tracker<UnitRecord>(() => scn.units, "unit");
   const sprites = new Tracker<SpriteRecord>(() => scn.sprites, "sprite");
@@ -518,13 +519,13 @@ function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit
         }
         const before = api.terrain.seams(cells);
         const strategy = e.strategy ?? "multi";
-        const { tiles: changed, patches, extraSeamsRemoved } = before && strategy === "multi"
-          ? tx.healPatches(open)
+        const { tiles: changed, patches, extraSeamsRemoved, context } = before && strategy !== "single"
+          ? tx.healPatches(open, strategy === "context" ? references : undefined)
           : { tiles: before ? tx.heal(open) : 0, patches: 0, extraSeamsRemoved: 0 };
         const after = changed ? api.terrain.seams(cells) : before;
-        const miss = changed ? null : healMiss(scn, api.tileset.raw()!.tileset, open);
+        const miss = changed || (open.length && context?.handLaidSkipped === open.length) ? null : healMiss(scn, api.tileset.raw()!.tileset, open);
         const why = miss?.why === "none" && before ? "pinned" : miss?.why;
-        results.push({ op: e.op, strategy, tiles: changed, before, after, pinned, patches, extraSeamsRemoved, why });
+        results.push({ op: e.op, strategy, tiles: changed, before, after, pinned, patches, extraSeamsRemoved, why, ...(context && { context }) });
         break;
       }
       case "paint_terrain": {
@@ -612,7 +613,7 @@ export async function editMap(input: Input, doc: OpenedMap, edits: readonly MapE
 }
 
 /** Prepare a write, dry run or proposal. The host may replace archive members such as the pin mask. */
-export async function prepareEdits(input: Input, doc: OpenedMap, edits: readonly MapEdit[], options: EditOptions & { terrainPlan?: { before: OpenedMap; heal: boolean } }) {
+export async function prepareEdits(input: Input, doc: OpenedMap, edits: readonly MapEdit[], options: EditOptions & { terrainPlan?: { before: OpenedMap; heal: boolean | "context"; references?: TerrainSamples } }) {
   if (edits.some((e) => e.op === "pin_terrain") && outputFormat(doc, input.path, options.out ?? null) === "chk") {
     throw new CliError(t("A .chk cannot store terrain pins. Use a .scm or .scx archive."));
   }
@@ -626,14 +627,14 @@ export async function prepareEdits(input: Input, doc: OpenedMap, edits: readonly
     let healing: ReturnType<EditTransaction["healPatches"]> | undefined;
     try {
       host.api.document.edit("map edit", (tx) => {
-        results = applyEdits(host.api, tx, edits, (i) => { current = i; }, game);
+        results = applyEdits(host.api, tx, edits, (i) => { current = i; }, game, options.terrainPlan?.references);
         // An explicit heal already says where to blend. Otherwise stay on changed ground,
         // including transitions, even when the edits are far apart.
         if (options.terrainPlan?.heal && !edits.some((e) => e.op === "heal_terrain")) {
           const changed: number[] = [];
           const old = before.scenario.editorTiles, now = tx.scenario.editorTiles;
           for (let at = 0; at < now.length; at++) if (now[at] !== old[at]) changed.push(at);
-          if (changed.length) healing = tx.healPatches(changed);
+          if (changed.length) healing = tx.healPatches(changed, options.terrainPlan.heal === "context" ? options.terrainPlan.references ?? [] : undefined);
         }
       });
     } catch (e) {
@@ -674,6 +675,11 @@ export function editLine(r: EditResult): string {
     case "heal_terrain": {
       const parts = [t("{n} tiles healed", { n: r.tiles }), t("visible seams {before} → {after}", { before: r.before, after: r.after })];
       if (r.patches) parts.push(t("patches improved {patches}, additional seams removed {n}", { n: r.extraSeamsRemoved, patches: r.patches }));
+      if (r.context) {
+        parts.push(t("observed joins {joins}, reference maps {maps}", { joins: r.context.joins, maps: r.context.references }));
+        if (r.context.handLaidSkipped === null) parts.push(t("no ISOM to identify hand-laid ground"));
+        else if (r.context.handLaidSkipped) parts.push(t("skipped {n} likely hand-laid tiles", { n: r.context.handLaidSkipped }));
+      }
       if (r.why) parts.push(({ pinned: t("pinned tiles"), none: t("no visible seams"), doodad: t("on placed doodads"), noMatch: t("no matching tile") })[r.why]);
       return parts.join(dot);
     }

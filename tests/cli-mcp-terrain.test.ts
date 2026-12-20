@@ -135,6 +135,62 @@ it("keeps a failed requirement attached to its plan, including for a separate ou
   expect(() => readFileSync(out)).toThrow(/ENOENT/);
 });
 
+it("refines a cached plan without replaying its edits, preserving pins, exact previews and source checks", async () => {
+  const basePlanId = await plan([pin]);
+  const args = { basePlanId, edits: [heal] };
+  const child = await call("map_terrain_plan", args);
+  expect(child.isError, text(child)).toBeFalsy();
+  expect(child.structuredContent).toMatchObject({
+    delta: { tiles: 3, pins: 1 }, refinement: { basePlanId, delta: { tiles: 3, pins: 0 } },
+    edits: [{ op: "heal_terrain", pinned: 1 }],
+  });
+  const planId = child.structuredContent!.planId;
+  const view = { tiles, overlay: "protection" };
+  const a = await call("map_terrain_preview", { ...view, planId: basePlanId });
+  const b = await call("map_terrain_preview", { ...view, planId, compareToBase: true });
+  const c = await call("map_terrain_preview", { ...view, planId });
+  expect(images(b)).toEqual([images(a)[1], images(c)[1]]);
+  expect(b.structuredContent).toMatchObject({ delta: { tiles: 3, pins: 0 } });
+  expect((await call("map_terrain_preview", { planId: basePlanId, compareToBase: true })).isError).toBe(true);
+  const noop = await call("map_terrain_plan", { basePlanId: planId, edits: [pin] });
+  expect(noop.structuredContent).toMatchObject({ modified: true, refinement: { delta: { tiles: 0, pins: 0 } } });
+  expect(readFileSync(path)).toEqual(original);
+  expect((await call("map_terrain_apply", { planId: noop.structuredContent!.planId })).isError).toBeFalsy();
+  expect(images(await call("map_terrain_inspect", { starcraft, ...view }))[0]).toBe(images(c)[1]);
+  expect(text(await call("map_terrain_plan", args))).toMatch(/changed/);
+});
+
+it("keeps failed checks and connectivity when branching from a preview-only result", async () => {
+  const route = { from: { x: 5, y: 4 }, to: { x: 19, y: 10 }, minWidth: 2 };
+  const p = await call("map_terrain_plan", { starcraft, edits: [pin], requireConnected: true, routes: [route] });
+  const basePlanId = p.structuredContent!.planId;
+  const child = await call("map_terrain_plan", { basePlanId, edits: [heal], routes: [{ ...route, minWidth: 1 }], requireConnected: false });
+  expect(child.structuredContent).toMatchObject({ validation: { requireConnected: true, routes: [route],
+    failures: expect.arrayContaining(["Route 1 is blocked."]) } });
+  expect((await call("map_terrain_apply", { planId: child.structuredContent!.planId })).isError).toBe(true);
+  expect(readFileSync(path)).toEqual(original);
+});
+
+it("confines and deduplicates blend examples, leaving the original and examples untouched", async () => {
+  const sample = join(starcraft, "example.scx");
+  writeFileSync(sample, original);
+  const args = { starcraft, edits: [pin, { ...heal, strategy: "context" }] };
+  const proposal = await call("map_terrain_plan", { ...args, blendFrom: [sample, path, sample] });
+  expect(proposal.isError, text(proposal)).toBeFalsy();
+  expect(proposal.structuredContent).toMatchObject({
+    edits: [{}, { strategy: "context", pinned: 1, context: { references: 1, joins: expect.any(Number), handLaidSkipped: 3 } }],
+    delta: { tiles: 0, pins: 1, gameplayTiles: 0 },
+  });
+  for (const name of ["-", join(starcraft, "..", "outside.scx"), "https://scmjs.dev/m/abc"]) {
+    expect((await call("map_terrain_plan", { ...args, blendFrom: [name] })).isError).toBe(true);
+  }
+  expect(readFileSync(path)).toEqual(original);
+  expect(readFileSync(sample)).toEqual(original);
+  const wrong = createScenario({ name: "Badlands", era: 0, width: 32, height: 32 });
+  writeFileSync(sample, await writeMapBytes(wrong, { format: "scx" }));
+  expect(text(await call("map_terrain_plan", { ...args, blendFrom: [sample] }))).toMatch(/same tileset/);
+});
+
 it("collapses equivalent alternatives without expanding an explicit heal or changing the file", async () => {
   const proposal = await call("map_terrain_plan", { starcraft, edits: [pin, heal], explore: { attempts: 6, overlay: "seams" } });
   expect(proposal.isError, text(proposal)).toBeFalsy();

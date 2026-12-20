@@ -4,13 +4,12 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { openMapBytes, type OpenedMap } from "../../src/editor/mapFile";
 import { pinsOf } from "../../src/editor/pins";
-import { serializeScenario } from "../../src/formats/chk/scenario";
 import { mapOutputBytes } from "./exchange";
 import { loadMapInput, type Input } from "./files";
 import { innerSeed } from "./generate";
 import { EDIT_ARGUMENT, prepareEdits, type MapEdit } from "./mapedit";
 import { seeded, type BrushPoint } from "./terrain";
-import { checkTerrain, type Route } from "./terraincheck";
+import { checkTerrain, geometry, type Route, type RouteDrawing } from "./terraincheck";
 import { terrainDelta } from "./terrainview";
 import { CliError } from "./ui";
 
@@ -20,7 +19,7 @@ export const exploreSchema = z.strictObject({
   bend: z.number().min(0).max(16).optional().describe("Allow extra bends between path points, up to this many tiles. Default 0."),
   heal: z.boolean().optional().describe("Blend changed ground unless a heal is already specified. Default true."),
   crossingTerrain: EDIT_ARGUMENT.shape.terrain
-    .describe("Allow straight paths of this terrain between failed route endpoints, widening once if needed. Omit to leave routes alone."),
+    .describe("Patch blocked ground or a choke with this terrain, widening once if needed. Routes default to a 4-tile corridor radius with repairs."),
 });
 type Explore = z.infer<typeof exploreSchema>;
 
@@ -84,6 +83,19 @@ const priorities: (keyof Score)[] = [
   "failures", "blockedRoutes", "blockedStarts", "disconnectedPairs", "lostExpansions",
   "newWarnings", "rankSpread", "seams", "routeLength", "changedTiles",
 ];
+/** Name the first decisive difference and any advantage of the lower-ranked choice. */
+export function explainRank(better: Score, other: Score) {
+  const labels: Record<keyof Score, string> = {
+    failures: "failed checks", blockedRoutes: "blocked routes", blockedStarts: "blocked starts",
+    disconnectedPairs: "disconnected start pairs", lostExpansions: "lost expansion sites", newWarnings: "new warnings",
+    rankSpread: "opponent distance spread", seams: "seams", routeLength: "tiles walked", changedTiles: "tiles changed",
+  };
+  const win = priorities.find((k) => better[k] < other[k]);
+  const cost = priorities.find((k) => better[k] > other[k]);
+  const show = (k: keyof Score) => `${labels[k]} (${+better[k].toFixed(4)} vs ${+other[k].toFixed(4)})`;
+  return win ? `Lower ${show(win)} won${cost ? " despite higher " + show(cost) : ""}.` : "Equal scores. The earlier attempt wins.";
+}
+
 export function compareScores(a: Score, b: Score) {
   for (const key of priorities) {
     if (a[key] !== b[key]) return a[key] - b[key];
@@ -95,20 +107,21 @@ type Crossing = Extract<MapEdit, { op: "paint_terrain" }> & { width: number };
 
 /** Rebuild from the original strokes with one crossing per endpoint pair. Reversing
  * a route or widening it must not lay another path over the same ground. */
-export function crossings(routes: Route[], walks: Validation["after"]["routes"], terrain: string | number, pass: number, strokes: Map<string, Crossing>) {
+export function crossings(drawings: RouteDrawing[], terrain: string | number, pass: number, strokes: Map<string, Crossing[]>) {
   let changed = false;
-  for (const [i, { from, to, minWidth }] of routes.entries()) {
-    const walk = walks[i];
-    if (walk && walk.width >= (minWidth ?? 0)) continue;
+  for (const { route: { from, to, minWidth }, failed, gaps } of drawings) {
+    if (!failed || !gaps.length) continue;
     // Allow room for both isometric edges. Widen a second time only where
     // the first crossing still fails the requested ground check.
     const width = Math.min(128, Math.max(6, Math.ceil(minWidth ?? 0) + 4) + pass * 4);
     const key = [`${from.x},${from.y}`, `${to.x},${to.y}`].sort().join("/");
-    if ((strokes.get(key)?.width ?? 0) >= width) continue;
-    strokes.set(key, { op: "paint_terrain", terrain, shape: "path", width, points: [from, to], seed: 1 });
+    const existing = strokes.get(key);
+    if (existing && existing[0].width >= width) continue;
+    strokes.set(key, existing ? existing.map((edit) => ({ ...edit, width })) :
+      gaps.map((points) => ({ op: "paint_terrain", terrain, shape: "path", width, points, seed: 1 })));
     changed = true;
   }
-  return changed ? [...strokes.values()] : [];
+  return changed ? [...strokes.values()].flat() : [];
 }
 
 interface Request {
@@ -136,8 +149,10 @@ async function evaluate(request: Request, edits: MapEdit[], baseline?: Validatio
   const validation = explore || delta.gameplayTiles || delta.units || routes.length || requireConnected
     ? checkTerrain(before.scenario, proposed.scenario, files, routes, requireConnected, baseline)
     : null;
-  // Archive metadata can differ even when every map section and pin agrees.
-  const fingerprint = explore ? createHash("sha256").update(serializeScenario(proposed.scenario))
+  // The ISOM lattice records brush geometry independently of random tile slots
+  // and cosmetic healing. Maps without ISOM support doodad edits but no painting.
+  const fingerprint = explore ? createHash("sha256").update(proposed.scenario.isom ?? proposed.scenario.editorTiles)
+    .update(JSON.stringify(proposed.scenario.doodads))
     .update(pinsOf(proposed.extras, proposed.scenario) ?? new Uint8Array()).digest("hex") : "";
   return {
     bytes, tileset, delta, validation, modified: outcome.modified, fingerprint,
@@ -149,8 +164,11 @@ export type Alternative = Candidate & { attempt: number; repairs: MapEdit[]; ini
 export async function terrainAlternatives(request: Request, byteLimit: number) {
   const { explore, before, edits } = request;
   if (explore?.crossingTerrain !== undefined && !request.routes.length) throw new CliError("Give routes to use crossingTerrain.");
+  if (explore?.crossingTerrain !== undefined) {
+    request = { ...request, routes: request.routes.map((r) => ({ corridor: 4, ...r })) };
+  }
   const attempts = explore ? explore.attempts ?? 4 : 1;
-  const tried = new Set<string>(), seen = new Set<string>();
+  const tried = new Set<string>(), seen = new Map<string, Score>();
   const choices: Alternative[] = [];
   const refused: { attempt: number; reason: string }[] = [];
   let baseline: Validation["before"] | undefined;
@@ -173,16 +191,24 @@ export async function terrainAlternatives(request: Request, byteLimit: number) {
     let repairs: MapEdit[] = [];
     if (explore?.crossingTerrain !== undefined) {
       let current = best;
-      const strokes = new Map<string, Crossing>();
+      const strokes = new Map<string, Crossing[]>();
       for (let pass = 0; pass < 2; pass++) {
-        const fixes = crossings(request.routes, current.validation!.after.routes, explore.crossingTerrain, pass, strokes);
+        const fixes = crossings(current.validation!.after[geometry], explore.crossingTerrain, pass, strokes);
         if (!fixes.length) break;
         current = await evaluate(request, [...list, ...fixes], baseline);
         if (compareScores(current.score!, best.score!) < 0) { best = current; repairs = fixes; }
       }
     }
-    if (seen.has(best.fingerprint)) { duplicates++; continue; }
-    seen.add(best.fingerprint);
+    if (explore) {
+      const previous = seen.get(best.fingerprint);
+      if (previous) {
+        duplicates++;
+        if (compareScores(previous, best.score!) <= 0) continue;
+        const index = choices.findIndex((c) => c.fingerprint === best.fingerprint);
+        if (index >= 0) choices.splice(index, 1);
+      }
+      seen.set(best.fingerprint, best.score!);
+    }
     if (best.bytes.length > byteLimit) throw new CliError("This map exceeds the 64 MiB terrain plan cache. Use map_edit with dryRun instead.");
     choices.push({ ...best, attempt: i + 1, repairs, initialFailures });
     // Keep the highest-ranked distinct candidates that fit together. No plan ID

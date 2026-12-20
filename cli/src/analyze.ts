@@ -591,11 +591,13 @@ function blend(pic: Picture, x: number, y: number, [r, g, b]: [number, number, n
 }
 
 /** A walk drawn cell by cell, each cell the pixels it covers at `scale` pixels a tile (at least one). */
-export function drawPath(pic: Picture, path: readonly number[], cellsWide: number, scale: number, color: string, alpha = 0.85): void {
+export function drawPath(pic: Picture, path: readonly number[], cellsWide: number, scale: number, color: string, alpha = 0.85, origin = { x0: 0, y0: 0 }): void {
   const c = rgbOf(color), per = scale / CELLS_PER_TILE, side = Math.max(1, Math.round(per));
   const done = new Set<number>();
   for (const cell of path) {
-    const x0 = Math.floor((cell % cellsWide) * per), y0 = Math.floor(Math.floor(cell / cellsWide) * per);
+    const x0 = Math.floor((cell % cellsWide) * per) - origin.x0 * scale;
+    const y0 = Math.floor(Math.floor(cell / cellsWide) * per) - origin.y0 * scale;
+    if (x0 >= pic.width || y0 >= pic.height || x0 + side <= 0 || y0 + side <= 0) continue;
     for (let y = y0; y < y0 + side; y++) for (let x = x0; x < x0 + side; x++) {
       const k = y * pic.width + x;
       if (done.has(k)) continue;

@@ -598,6 +598,13 @@ compare walks, choke widths, nearby expansions and balance warnings. For an exis
 - `routes` checks up to eight walks between specific tiles after **all** the edits. Both
   endpoint tiles must have room for a small unit. Optional `minWidth` measures the
   narrowest part of the shortest walk in tiles, including the endpoints.
+- For separate crossings, set each route's `corridor` to a radius in tiles from 1 to 256.
+  The walk must stay within that distance of the straight segment between its endpoints.
+  Use non-overlapping corridors so two checks cannot use the same path. Without a
+  corridor, walks can go anywhere on the map unless you request crossing repairs.
+- Set `overlay` to `routes` in a preview or inside `explore` to see the actual walks. Cyan
+  marks passing walks. Red squares mark failed endpoints and a red path means the walk is
+  too narrow. Amber rings mark the narrowest points.
 
 A plan that fails a requirement can still be previewed. Applying it is blocked, even to a
 separate file. Without requirements the report is advisory, so island maps are possible.
@@ -625,15 +632,17 @@ one request to `map_terrain_plan`.
     {"from":{"x":46,"y":16}, "to":{"x":46,"y":48}, "minWidth":2}
   ],
   "requireConnected": true,
-  "explore": {"attempts":4, "seed":3, "bend":6, "crossingTerrain":"Dirt"}
+  "explore": {"attempts":4, "seed":3, "bend":6, "crossingTerrain":"Dirt", "overlay":"routes"}
 }
 ```
 
 The picture shows up to three distinct proposals from left to right, all at the same
-scale. Ask for `"overlay":"seams"` inside `explore` to mark difficult joins. The model can
-use the second entry in `alternatives` to preview your second choice and apply that
-`planId`. The top-level `planId` is the first choice. Planning never writes the map, and
-any option marked `applicable: false` is for preview only.
+scale. Variations with the same terrain lattice, scenery and pins count as one layout. The
+planner keeps the best version and explains which score decided the ranking. Ask for
+`"overlay":"seams"` inside `explore` to mark difficult joins. The model can use the second
+entry in `alternatives` to preview your second choice and apply that `planId`. The
+top-level `planId` is the first choice. Planning never writes the map, and any option
+marked `applicable: false` is for preview only.
 
 - `explore` tries 2 to 6 layouts, four by default. The first uses your path points. Later
   attempts vary the brush and doodad seeds. Set `bend` from 0 to 16 tiles to allow extra
@@ -642,11 +651,11 @@ any option marked `applicable: false` is for preview only.
 - The planner blends changed ground unless you set `"heal":false` or include an explicit
   `heal_terrain` edit. It ranks passing plans first, then favours ground access, expansion
   sites and balance before comparing visible seams, route lengths and tiles changed.
-- Only supply `crossingTerrain` when you want land paths. For a blocked or narrow route
-  the planner can paint a straight path between the endpoints and try widening it once. It
-  checks the whole result after each try and keeps a repair only if the score improves. A
-  walk can detour across another crossing. Check the picture for the number and position
-  of crossings you want.
+- Only supply `crossingTerrain` when you want land paths. This sets a default corridor
+  radius of four tiles for each route. The planner paints short strokes across
+  obstructions or at a bottleneck and can try widening them once. The brush may also
+  change terrain along the banks. It checks the whole result after each try and keeps a
+  repair only if the score improves.
 
 Omit `explore` to try just the edits you supplied.
 

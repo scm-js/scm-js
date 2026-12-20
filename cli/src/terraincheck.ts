@@ -8,7 +8,11 @@ import { CliError } from "./ui";
 import { CELLS_PER_TILE, distancesFrom, narrowestOn, pathTo, stepsToPx } from "./walk";
 
 type Grid = ReturnType<typeof walkingGrid>;
-export interface Route { from: TilePoint; to: TilePoint; minWidth?: number }
+export interface Route { from: TilePoint; to: TilePoint; minWidth?: number; corridor?: number }
+export type Span = [TilePoint, TilePoint];
+// Keep minitile paths for previewing the exact checks, out of the MCP JSON report.
+export const geometry = Symbol("route geometry");
+export interface RouteDrawing { route: Route; path: number[]; gaps: Span[]; choke?: TilePoint; failed: boolean }
 
 export function checkEndpoints(scn: Scenario, { from, to }: Route) {
   if ([from, to].some((p) => p.x < 0 || p.x >= scn.width || p.y < 0 || p.y >= scn.height)) {
@@ -32,14 +36,61 @@ function endpoint({ ground: { w, h }, passable }: Grid, p: TilePoint): number {
 
 const tileAt = (cell: number, w: number) => ({ x: Math.floor((cell % w) / CELLS_PER_TILE), y: Math.floor(cell / w / CELLS_PER_TILE) });
 
+/** Constrain the unit centre to a capsule round the requested crossing. The
+ * physical width still comes from the surrounding map, including outside the capsule. */
+function corridorCells(grid: Grid, { from, to, corridor }: Route) {
+  if (corridor === undefined) return grid.passable;
+  const { w, h } = grid.ground, n = CELLS_PER_TILE;
+  const dx = to.x - from.x, dy = to.y - from.y, length2 = dx * dx + dy * dy;
+  const cells = new Uint8Array(w * h);
+  const x0 = Math.max(0, Math.floor((Math.min(from.x, to.x) - corridor) * n));
+  const x1 = Math.min(w, Math.ceil((Math.max(from.x, to.x) + corridor + 1) * n));
+  const y0 = Math.max(0, Math.floor((Math.min(from.y, to.y) - corridor) * n));
+  const y1 = Math.min(h, Math.ceil((Math.max(from.y, to.y) + corridor + 1) * n));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const a = (x + 0.5) / n - from.x - 0.5, b = (y + 0.5) / n - from.y - 0.5;
+    const t = Math.max(0, Math.min(1, (a * dx + b * dy) / length2));
+    if ((a - dx * t) ** 2 + (b - dy * t) ** 2 <= corridor ** 2) cells[y * w + x] = grid.passable[y * w + x];
+  }
+  return cells;
+}
+
+/** Find the separate stretches of obstructing ground along a requested line.
+ * Buildings and resources cannot be cleared with a terrain stroke. */
+function obstructions(grid: Grid, { from, to }: Route, choke?: TilePoint): Span[] {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const steps = Math.max(Math.abs(dx), Math.abs(dy));
+  const point = (i: number) => ({ x: Math.round(from.x + dx * i / steps), y: Math.round(from.y + dy * i / steps) });
+  const spans: Span[] = [];
+  let start = -1;
+  for (let i = 0; i <= steps + 1; i++) {
+    const p = point(i);
+    const at = (p.y * CELLS_PER_TILE + 1) * grid.ground.w + p.x * CELLS_PER_TILE + 1;
+    if (i <= steps && !grid.passable[at] && !grid.ground.blocked[at]) {
+      if (start < 0) start = i;
+    } else if (start >= 0) {
+      spans.push([point(Math.max(0, start - 1)), point(Math.min(steps, i))]);
+      start = -1;
+    }
+  }
+  if (choke && !spans.length) {
+    const i = Math.round(steps * ((choke.x - from.x) * dx + (choke.y - from.y) * dy) / (dx * dx + dy * dy));
+    spans.push([point(Math.max(0, Math.min(steps - 1, i - 1))), point(Math.min(steps, Math.max(1, i + 1)))]);
+  }
+  return spans;
+}
+
 /** Width is measured along the shortest route, including the requested endpoints. */
-export function measureRoute(grid: Grid, route: Route) {
-  const { ground: { w, h }, passable, open } = grid;
-  const from = endpoint(grid, route.from), to = endpoint(grid, route.to);
+export function measureRoute(grid: Grid, route: Route, trace?: number[]) {
+  const { ground: { w, h }, open } = grid;
+  const passable = corridorCells(grid, route);
+  const area = { ...grid, passable };
+  const from = endpoint(area, route.from), to = endpoint(area, route.to);
   if (from < 0 || to < 0) return null;
   const distances = distancesFrom(passable, w, h, from);
   if (distances[to] < 0) return null;
   const path = pathTo(distances, passable, w, h, to);
+  if (trace) for (const cell of path) trace.push(cell);
   const choke = narrowestOn(path, open, w, h, 0)!;
   return { distance: stepsToPx(distances[to]) / TILE, width: choke.width / CELLS_PER_TILE, at: tileAt(choke.cell, w) };
 }
@@ -80,9 +131,18 @@ function snapshot(scn: Scenario, files: LayoutFiles, routes: Route[]) {
   const starts = startPlaces({ scenario: scn });
   const players = new Set(starts.map((s) => s.player));
   const layout = starts.length >= 2 && players.size === starts.length ? analyzeLayout(scn, files, grid) : null;
+  const drawings: RouteDrawing[] = [];
+  const walks = routes.map((route) => {
+    const path: number[] = [];
+    const walk = measureRoute(grid, route, path);
+    const failed = !walk || walk.width < (route.minWidth ?? 0);
+    drawings.push({ route, path, failed, choke: walk?.at, gaps: failed ? obstructions(grid, route, walk?.at) : [] });
+    return walk;
+  });
   return {
+    [geometry]: drawings,
     regions: regions(grid),
-    routes: routes.map((r) => measureRoute(grid, r)),
+    routes: walks,
     starts: layout?.starts.map(({ player, tile, level, natural, wayOut }) => ({ player, tile, level, natural, wayOut })) ?? [],
     pairs: layout?.pairs.map(({ a, b, ground, narrowest }) => ({ a, b, ground, narrowest })) ?? [],
     expansions: layout?.bases.filter((b) => b.mainOf === null && b.hall !== null) ?? [],

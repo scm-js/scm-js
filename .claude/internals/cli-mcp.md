@@ -45,9 +45,11 @@ before the MCP wrapper can retry. A separate output uses exclusive creation in t
 With `explore`, `terrainsearch.ts` starts every attempt from the original bytes. It reuses the
 generator's seed sequence and shares the original layout analysis across attempts. The optional
 heal runs once in the edit transaction on changed editor tiles. Opt-in crossing repairs replay
-the original strokes with one land path per failing endpoint pair. The ranking compares ground
-requirements and layout before visual seams. Ignore repeated edit lists and collapse identical
-serialized scenarios with the same pins. Reserve room for up to three winners together before
+the original strokes with local paths over blocked stretches. Route corridors bound the
+centre of the walk. The symbol-keyed geometry stays available to the renderer without adding
+minitile paths to the MCP response. The ranking compares ground
+requirements and layout before visual seams. Ignore repeated edit lists and keep the best variation of each
+ISOM layout with the same doodads and pins. Reserve room for up to three winners together before
 caching them. `comparisonPicture` draws them in rank order with the same crop and scale.
 
 ## Design

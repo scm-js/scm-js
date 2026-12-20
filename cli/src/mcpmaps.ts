@@ -410,7 +410,7 @@ export function addMapTools(reg: Reg): void {
     title: "Change terrain, doodads, units, locations, sprites and fog",
     description: [
       "Apply edits in order as one transaction. Errors identify the zero-based edit and cancel all changes. Give op and its fields.",
-      "- heal_terrain: blend seams in an area. Keeps gameplay flags, pins and doodads. See strategy.",
+      "- heal_terrain: blend seams in an area. Keeps gameplay flags, pins, doodads and likely hand-laid tiles (handLaid true heals those). See strategy.",
       "- pin_terrain: protect an area against paint and heal in .scm/.scx. on false unpins. handLaid selects non-ISOM tiles. Ordinary doodads may cover pins.",
       "- paint_terrain: terrain, area, shape rect (default), ellipse, polygon (3+ points) or path (2+). ISOM forms shores and cliffs. Points {x,y} in tiles. Path width defaults to 6, overridable per point. curve smooths paths. roughness varies edges. cover paints patches with grain 8 by default. seed varies tiles. symmetry mirrors strokes.",
       "- place_doodad: doodad at top-left tileX,tileY. within searches nearby. force requires an exact doodad. For ramps, two points seek a fit opening or shortening their walk within 8 tiles of the midpoint or given tile. No force then.",
@@ -427,7 +427,7 @@ export function addMapTools(reg: Reg): void {
       "- remove_sprites: indices from map_dump or where {sprite, unit, player, area}.",
       "- set_fog: players, mode fog or clear at game start, area.",
       "Position uses x,y pixels or tileX,tileY at tile centre. Area means rect, tiles or location (name or map_locations number), whole map by default. Select units by indices from map_units or where {unit, player, area}. All filters must match. Areas test centres. Empty matches are valid. Indices refer to the original map throughout. Properties include hitPoints, shields, energy (%), resources (minerals or gas), hangar (interceptors or scarabs), cloaked, burrowed, lifted, hallucinated and invincible.",
-      "Returns results with new indices or location numbers and map_diff. Terrain and doodads except plain pins, snap and check need StarCraft. Painting leaves objects in place. Inspect with map_preview or editor_picture and run map_check. Use dryRun to preview.",
+      "Returns results with new indices or location numbers and map_diff. Terrain and doodads except plain pins, snap and check need StarCraft. Painting leaves objects in place and spares placed doodads' tiles. Inspect with map_preview or editor_picture and run map_check. Use dryRun to preview.",
     ].join("\n"),
     inputSchema: { path, edits: z.array(EDIT_ARGUMENT).min(1).describe("the edits, applied in order"), out, dryRun: z.boolean().optional().describe("say what would change and write nothing"), all: z.boolean().optional().describe("list every edit and every change in the text; long lists are cut otherwise"), starcraft: starcraftArg },
     annotations: { destructiveHint: true },

@@ -1408,7 +1408,7 @@ $ scmjs map edit ridge.scx --edits terrain.json
 
 | Kind of edit (`op`) | Its fields |
 | --- | --- |
-| `heal_terrain` | An area (the whole map without one) and `strategy` (`multi`, `single` or `context`) |
+| `heal_terrain` | An area (the whole map without one), `strategy` (`multi`, `single` or `context`) and `handLaid` |
 | `pin_terrain` | An area (the whole map without one), `handLaid` and `on` |
 | `paint_terrain` | `terrain`, optional area and shape controls below |
 | `place_doodad` | `doodad` and its top-left `tileX` and `tileY` or two ramp `points`. Optional `within`, `force`, `seed` |
@@ -1447,8 +1447,12 @@ a 64 × 64 map, use this edit.
 ```
 
 An optional area limits the brush centres before symmetry. Transitions can extend beyond
-the area. Both shapes spare tiles under placed doodads as well as pinned tiles. Check
-narrow strokes and rough edges in the preview because the isometric grid can leave gaps.
+the area. Check narrow strokes and rough edges in the preview because the isometric grid
+can leave gaps.
+
+Every shape spares pinned tiles and the tiles under placed doodads, so a stroke never
+strands a doodad without its picture. To paint where a doodad stands, remove it first with
+`remove_doodads`.
 
 **Pin** protects tiles from painting and healing. Set `handLaid` to `true` to select only
 tiles the isometric data cannot reproduce, such as custom blends. This requires isometric
@@ -1457,7 +1461,11 @@ cannot store them. Placing a doodad can still cover pinned tiles.
 
 **Heal** starts with the editor's [Heal brush](guide.md#heal). It compares each tile with
 its neighbours, including those just outside the area. Only tiles inside the area can
-change. It skips pins and placed doodads and keeps the gameplay flags of every tile.
+change. It skips pins and placed doodads and keeps the gameplay flags of every tile. When
+the map's isometric data is up to date and describes most of its ground, it also skips
+tiles that look hand-laid, such as a custom blend, and the report counts them. Set
+`handLaid` to `true` to heal those too. Otherwise the report says hand-laid ground could
+not be told apart, and the heal works on every tile as before.
 
 - `multi` (default) then tries overlapping 2×2 patches around the remaining seams, worst
   first. A smooth neighbour may change to complete a transition. Each patch has to remove
@@ -1467,10 +1475,11 @@ change. It skips pins and placed doodads and keeps the gameplay flags of every t
 - `single` stops after the brush. Use it to compare or to limit edits to individual tiles
   on seams.
 - `context` runs the brush and patches with a preference for tiles in the surrounding 7 ×
-  7 area and smooth joins seen in the same direction on this map. When ISOM is available,
-  it skips tiles that look hand-laid. Use pins for details you want to keep on maps
-  without reliable ISOM. The [AI tools](ai-tools.md#blend-with-nearby-terrain) can also
-  use same-tileset reference maps.
+  7 area and smooth joins seen in the same direction on this map. It always skips tiles
+  that look hand-laid. Use pins for details you want to keep on maps without reliable
+  ISOM. The report counts the tiles the context decided: those laid otherwise than a heal
+  without it would lay them. The [AI tools](ai-tools.md#blend-with-nearby-terrain) can
+  also use same-tileset reference maps.
 
 When nothing changes the report says why. For pictures of a proposed edit, see [Inspect
 and blend terrain](ai-tools.md#inspect-and-blend-terrain).

@@ -144,10 +144,18 @@ inverted and off-map refused), `unitsWhere`.
   interpolates width along segments, optionally sampled from a Catmull-Rom curve. A polygon uses the
   even-odd rule. Seeded edge variation uses the existing noise function. `tx.paintIsomDiamonds` can
   combine the pin mask with placed doodad tiles for a stroke, leaving the stored pin mask untouched.
+  `map_edit` asks for that on every shape: painting a rect over a doodad wrote its tiles and stranded the
+  record (the doodad without its picture). `remove_doodads` first is how to paint there.
 - **`pin_terrain`** uses `tx.pin`. Plain area pins need no game data. `handLaid` uses the loaded tileset and ISOM.
   Pins are archive members, so writes to bare CHK are refused. **`heal_terrain`** uses `tx.healPatches`
   by default (`strategy: "multi"`) or `tx.heal` (`"single"`), measuring with `api.terrain.seams` before and after.
   Both exclude pins before scoring. The multi-tile pass reports `patches` and `extraSeamsRemoved`.
+  Every strategy spares likely hand-laid tiles (`handLaidGround`: `api.terrain.handLaid()`), and so does the
+  plan's automatic heal, unless `handLaid: true` (refused with `context`, which always spares). The set is null,
+  sparing nothing and reported as `handLaidSkipped: null`, without ISOM, with a `stale` one, or when over half
+  the map misses its lattice: there "hand-laid" means everything (the synthetic test maps; another editor's
+  map). `healPatches` applies the same rule to its context pass. Measured over the 16 Blizzard maps, sparing
+  left every single and multi heal's seams and changed tiles the same; only Zoo Keeper has any (250 tiles).
 - **`prepareEdits`** returns the original, the host document (including changes to extras), the result and the
   tileset. Both `editMap` and MCP terrain plans use it. See `cli-mcp.md` for the plan cache.
 - **No `replace_terrain`.** `tx.replaceTerrain` is the Rect brush's (flat tiles swapped, edges left as they were),

@@ -39,12 +39,23 @@ describe("the Heal brush", () => {
     expect(healPatches(scn, tileset, [1]).changes[0].after).toBe(R_TO_G);
     expect(got.changes).toEqual([{ at: 1, before: R, after: alternate }]);
     expect(got.context).toMatchObject({ references: 1, handLaidSkipped: null });
+    // The one tile laid differs from what a plain heal lays, and from what this map's joins alone would choose.
+    expect(got.context!.decided).toEqual({ byContext: 1, byReferences: 1 });
+    expect(healPatches(scn, tileset, [1], []).context!.decided).toEqual({ byContext: 0, byReferences: null });
     expect(kindKey(tileset, alternate)).toBe(kindKey(tileset, R));
     const local = map(8, [R, R, G, R, alternate, G, G, G]);
     local.isom = null;
     expect(healPatches(local, tileset, [1], []).changes).toEqual(got.changes);
     expect([...scn.tiles]).toEqual([R, R, G, G]);
     expect([...example.tiles]).toEqual([R, alternate, G, G]);
+  });
+
+  it("charges the tile in place its context cost too, so a better fitting one can win on context alone", () => {
+    // Red after green shows a seam no red tile can mend. With the tile in place costing more in context
+    // than another red, the other is laid; were the tile in place free, nothing could ever beat it.
+    const scn = map(3, [G, R, R]);
+    expect(healTiles(scn, ts, [1], () => 5)).toEqual([]);
+    expect(healTiles(scn, ts, [1], (_at, tile) => (tile === R ? 50 : 0))).toEqual([{ at: 1, before: R, after: NR }]);
   });
 
   it("lays the tile that joins, where the tileset has one that is the same to the game and the same ground", () => {

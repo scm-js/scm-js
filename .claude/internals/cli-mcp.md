@@ -33,11 +33,22 @@ the overlay and the ranked joins. Regional counts include seams crossing the fra
 `terraincheck.ts` measures the decoded proposal against the original. The walking grid and layout
 report are shared with `map_analyze`. Custom route endpoints stay within the requested tiles. The
 plan stores the validation results, and `map_terrain_apply` refuses failed requirements before any
-file or editor write. A failed plan still supports previews.
+file or editor write. A failed plan still supports previews. A blocked route carries a `RouteBlock`
+(`snapshot().blocked`): an end tile with no passable minitile, `corridor` with the length of the
+unrestricted walk (measured only when blocked), or `noPath`. Without the corridor reason a corridor
+route read "blocked → blocked" on the original map whenever its real walk went round. `regions()`
+labels the minitile grid; the baseline keeps its labels in a module `WeakMap` (out of the JSON,
+freed with the plan), and the proposal's regions group by the original label of their first
+originally-passable cell. Every piece but the largest of one original region, from 4 tiles up, is
+`cutOff`: pockets under 4 tiles are brush noise around cliffs.
 
 `map_terrain_plan` runs `prepareEdits` with the terrain subset of `map_edit`, then stores the bytes from
 `mapOutputBytes` and the tileset in this server's cache. Each proposal has its own ID, source path, digest and
-linked revision. Keep up to eight proposals for fifteen minutes with a 64 MiB budget for map bytes. Preview
+linked revision. Keep up to eight proposals for fifteen minutes with a 64 MiB budget for map bytes. The map is
+in use order: `lookup` moves a plan to the end, and `remember` evicts from the front but never a plan in its
+`keep` set (the call's parent and the choices it has stored). A parent used for a refinement gets fifteen
+fresh minutes, and the search's byte limit drops by the parent's size so parent and children fit together.
+Before, a refinement could evict its own parent and `compareToBase` failed straight after planning. Preview
 decodes the proposed map again. Apply writes the same bytes once and refuses a changed source. On a live
 link, pass the original revision explicitly to `linkedWrite` and convert a revision conflict to a stale plan
 before the MCP wrapper can retry. A separate output uses exclusive creation in the original format.
@@ -48,7 +59,11 @@ heal runs once in the edit transaction on changed editor tiles. Opt-in crossing 
 the original strokes with local paths over blocked stretches. Route corridors bound the
 centre of the walk. The symbol-keyed geometry stays available to the renderer without adding
 minitile paths to the MCP response. The ranking compares ground
-requirements and layout before decoration shortfall and visual seams. Ignore repeated edit lists and keep the best variation of each
+requirements and layout (cut-off ground after lost expansions) before decoration shortfall and
+visual seams. `routeLength` stays in the score for the report but does not rank: it used to break
+ties toward shorter walks, which is wrong as often as right. A crossing repair is kept only if it
+wins on `GAMEPLAY`, the priorities up to `rankSpread`; on the full list a repair that merely
+removed seams or changed fewer tiles was kept and repainted ground nobody asked for. Ignore repeated edit lists and keep the best variation of each
 ISOM layout with the same doodads and pins. Reserve room for up to three winners together before
 caching them. `comparisonPicture` draws them in rank order with the same crop and scale.
 Finalists share optional first-frame sprite graphics from `doodadart.ts`. Draw only sprites still present
@@ -63,7 +78,13 @@ checks against its parent once across the search.
 Contextual healing uses the same candidate filters and patch search as ordinary healing.
 `blendFrom` passes through the MCP path checks and only samples local maps of the target
 tileset. The transaction forwards their tile grids to `healPatches`. `healContext.ts` scores
-local examples and directional joins for the duration of the edit.
+local examples and directional joins for the duration of the edit. The tile in place pays its
+context cost like every candidate (in `healTiles` and choice zero of a patch); when it was free a
+candidate had to beat it on seams by the whole of its own context cost, so context rarely decided
+anything. `context.decided` reruns the patch heal without context (`byContext`) and, with
+examples, with this map's joins alone (`byReferences`), counting tiles laid differently: the only
+measure of whether `blendFrom` changed the result. A mean context cost before and after was tried
+and dropped: the tile replaced is often the better fit by context, being the one on the seam.
 
 ## Design
 

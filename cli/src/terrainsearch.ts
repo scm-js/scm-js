@@ -61,7 +61,8 @@ type Validation = ReturnType<typeof checkTerrain>;
 type Delta = ReturnType<typeof terrainDelta>;
 
 /** Lower is better, in priority order. A visual improvement can never outrank
- * meeting the caller's requirements or keeping the player starts connected. */
+ * meeting the caller's requirements or keeping the player starts connected.
+ * routeLength is reported, not ranked: a longer walk is as often the design as a flaw. */
 export function terrainScore(delta: Delta, validation: Validation, missingDecorations = 0) {
   const { before, after, failures } = validation;
   return {
@@ -71,35 +72,39 @@ export function terrainScore(delta: Delta, validation: Validation, missingDecora
     blockedStarts: after.blockedStarts.length,
     disconnectedPairs: after.pairs.filter((p) => p.ground === null).length,
     lostExpansions: Math.max(0, before.expansions.length - after.expansions.length),
+    cutOffGround: after.regions.cutOff.length,
     newWarnings: after.warnings.filter((w) => !before.warnings.includes(w)).length,
     rankSpread: after.rankSpread ?? 0,
     missingDecorations,
     seams: delta.seams.after,
-    routeLength: after.routes.reduce((sum, r) => sum + (r?.distance ?? 0), 0),
     changedTiles: delta.tiles,
+    routeLength: after.routes.reduce((sum, r) => sum + (r?.distance ?? 0), 0),
   };
 }
 
 type Score = ReturnType<typeof terrainScore>;
-const priorities: (keyof Score)[] = [
+type Ranked = Exclude<keyof Score, "routeLength">;
+const priorities: Ranked[] = [
   "failures", "blankTiles", "blockedRoutes", "blockedStarts", "disconnectedPairs", "lostExpansions",
-  "newWarnings", "rankSpread", "missingDecorations", "seams", "routeLength", "changedTiles",
+  "cutOffGround", "newWarnings", "rankSpread", "missingDecorations", "seams", "changedTiles",
 ];
+/** What a crossing repair must improve to be kept: how the map plays, not how it looks. */
+const GAMEPLAY = priorities.slice(0, priorities.indexOf("rankSpread") + 1);
 /** Name the first decisive difference and any advantage of the lower-ranked choice. */
 export function explainRank(better: Score, other: Score) {
-  const labels: Record<keyof Score, string> = {
+  const labels: Record<Ranked, string> = {
     failures: "failed checks", blankTiles: "new blank tiles", blockedRoutes: "blocked routes", blockedStarts: "blocked starts",
-    disconnectedPairs: "disconnected start pairs", lostExpansions: "lost expansion sites", newWarnings: "new warnings",
-    rankSpread: "opponent distance spread", missingDecorations: "decoration shortfall", seams: "seams", routeLength: "tiles walked", changedTiles: "tiles changed",
+    disconnectedPairs: "disconnected start pairs", lostExpansions: "lost expansion sites", cutOffGround: "cut-off ground pockets", newWarnings: "new warnings",
+    rankSpread: "opponent distance spread", missingDecorations: "decoration shortfall", seams: "seams", changedTiles: "tiles changed",
   };
   const win = priorities.find((k) => better[k] < other[k]);
   const cost = priorities.find((k) => better[k] > other[k]);
-  const show = (k: keyof Score) => `${labels[k]} (${+better[k].toFixed(4)} vs ${+other[k].toFixed(4)})`;
+  const show = (k: Ranked) => `${labels[k]} (${+better[k].toFixed(4)} vs ${+other[k].toFixed(4)})`;
   return win ? `Lower ${show(win)} won${cost ? " despite higher " + show(cost) : ""}.` : "Equal scores. The earlier attempt wins.";
 }
 
-export function compareScores(a: Score, b: Score) {
-  for (const key of priorities) {
+export function compareScores(a: Score, b: Score, keys: readonly Ranked[] = priorities) {
+  for (const key of keys) {
     if (a[key] !== b[key]) return a[key] - b[key];
   }
   return 0;
@@ -209,7 +214,8 @@ export async function terrainAlternatives(request: Request, byteLimit: number) {
         const fixes = crossings(current.validation!.after[geometry], explore.crossingTerrain, pass, strokes);
         if (!fixes.length) break;
         current = await evaluate(request, [...list, ...fixes], baseline);
-        if (compareScores(current.score!, best.score!) < 0) { best = current; repairs = fixes; }
+        // A repair that only looks better is not kept: it repaints ground the caller did not ask for.
+        if (compareScores(current.score!, best.score!, GAMEPLAY) < 0) { best = current; repairs = fixes; }
       }
     }
     if (explore) {

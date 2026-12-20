@@ -169,7 +169,13 @@ palette's snap option, `tx.canPlaceUnit` is `checkPlacement` with `placementOpti
 `tx.placeSprite` is make + add + `clampSprite`.
 `palette.addPlacementRule` adds a data set's own rule, asked after the built-in checks by every placement
 check (ghost, drop, move, `canPlaceUnit`, `query.placement`); a refusal's `reason` wins over
-`placementReason` in `useUnitTools#describeProblem`, the ghost and the drag. `palette.setDataSetGroups` sets
+`placementReason` in `useUnitTools#describeProblem`, the ghost and the drag. A rule can only refuse (the loop runs
+after the built-in checks returned nothing), is asked with both checks off too (it gets `options` and is expected to
+stand down itself, since `describeProblem` names the check of its `problem` as the one to untick), and is asked for
+every type, 214 included (`placeStartLocations`). Paste, `tx.placeUnit` / `addUnits`, `strandedUnits` and Check Map
+never call `checkPlacement`, so no rule is asked there. The context is the live `Scenario` and `Tileset`, not
+`ReadonlyScenario`. A rule that calls `query.placement` recurses until the stack overflows, which the `try` around
+each rule turns into "no objection" (played: 5 ms, no error shown). `palette.setDataSetGroups` sets
 `units.ts#setPluginDataSetGroups`, which `dataSetUnitGroups()` prefers (filtered to the set's ids); it bumps
 `unitGroupsRevisionAtom`, which `PalettePanel` reads, **not** `gameDataRevisionAtom` (that reloads tilesets,
 unit art and sounds and fires other plugins' events). Both disposers go in the plugin's bag.

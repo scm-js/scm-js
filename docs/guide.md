@@ -1005,6 +1005,10 @@ dropping the units that do not fit:
 The unit in the way is outlined. Untick the checks to stack units on purpose, and expect
 the game to keep only the first.
 
+A plugin can add rules of its own to these, such as a mod's ship that goes on water only.
+A spot one of them refuses has the same red ghost, and the reason in the status bar is the
+plugin's.
+
 ![Unit Properties](images/unit-properties.webp)
 
 Double-click a unit for every field its record holds: owner, position, hit points,

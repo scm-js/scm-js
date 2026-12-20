@@ -146,6 +146,24 @@ inverted and off-map refused), `unitsWhere`.
   combine the pin mask with placed doodad tiles for a stroke, leaving the stored pin mask untouched.
   `map_edit` asks for that on every shape: painting a rect over a doodad wrote its tiles and stranded the
   record (the doodad without its picture). `remove_doodads` first is how to paint there.
+- **`roughness` on any shape** (from the terrain eval: 5 of 18 first calls put it on an ellipse and were refused).
+  A rect or ellipse with it filters the diamonds of the area grown by the roughness by a signed edge distance
+  (the ellipse's scaled by its mean radius, the rect's to its nearest side) against the same seeded noise as paths;
+  without it an ellipse is exactly the old filter. `points`, `width` and `curve` on a rect or ellipse are refused by name.
+- **`extent`** on each `paint_terrain` result (`terrainExtent`): the painted terrain's bounds and widest runs across and
+  down, by `api.terrain.terrainAt` as `map terrain` reads it, so a 16-tile ellipse of Water measures about 20 (its
+  diamonds and shore). The eval's agent painted a 10-tile lake and called it 16: it had no measure.
+- **Bridges** (`isBridge`: the category name has "bridge"; Jungle 4, Space Platform 6, Badlands, Desert, Ice and
+  Twilight 2, Ashworld and Installation none). Measured: a bridge fits only water 4–6 tiles wide on an isometric
+  diagonal (2:1); never an east–west or north–south river (widths 4–10), a 45° one, or anything 8 wide. `points`
+  with `bridge` (or a category: its ramps and bridges) runs the ramp search; when nothing fits, `shapeBridgeChannel`
+  finds where the line crosses water, the river's local axis (principal axis of the water within 10 tiles), the
+  diagonal nearest it, paints the bank's terrain over an ellipse of 20 × 18 there and a 5-wide Water path through the
+  water's centroid 10–14 tiles out on each side and ±8 tiles along the diagonal, then searches again within 10.
+  The result carries `reshaped`. One shaping attempt per edit (a second would need the first undone). Before this
+  the eval's agent forced a bridge and painted dirt landings that filled 35% of the river.
+- **A doodad that does not fit** says why (`whyNotHere`: off the map, another doodad's tiles, or the ground under the
+  failing cells by name) and the nearest place it fits within 16 tiles (`nearestFit`), so one retry puts it right.
 - **`pin_terrain`** uses `tx.pin`. Plain area pins need no game data. `handLaid` uses the loaded tileset and ISOM.
   Pins are archive members, so writes to bare CHK are refused. **`heal_terrain`** uses `tx.healPatches`
   by default (`strategy: "multi"`) or `tx.heal` (`"single"`), measuring with `api.terrain.seams` before and after.

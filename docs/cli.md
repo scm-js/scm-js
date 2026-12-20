@@ -1430,7 +1430,7 @@ left blank (black, in the editor and the game) is counted in yellow after the ed
 | `points` | Tile coordinates `{x,y}` in order. At least 3 for a polygon or 2 for a path, up to 64 |
 | `width` | Full path width in tiles, from 2 to 128. Defaults to 6. A point can override it with its own `width` |
 | `curve` | Set to `true` to smooth a path through the points |
-| `roughness` | Vary a path or polygon edge by up to this many tiles, 0 to 8, using the seed |
+| `roughness` | Vary the edge of any shape by up to this many tiles, 0 to 8, using the seed |
 | `cover` | From 0 to 1: paint that share of the area, in patches, instead of all of it |
 | `grain` | How large a patch is, about, in tiles: 8 without it |
 | `seed` | Controls the patches and the individual tile variations, even without `cover`. Defaults to 1 |
@@ -1485,12 +1485,19 @@ When nothing changes the report says why. For pictures of a proposed edit, see [
 and blend terrain](ai-tools.md#inspect-and-blend-terrain).
 
 **A doodad** is an id, a name such as "Jungle #180", a category's name for any one of its
-doodads, or `ramp` for whichever of the tileset's ramps fits. `place_doodad` is refused
-where StarEdit would refuse it: a doodad goes on the ground it is drawn for, and a ramp
-only on the cliff shape it was drawn for. `within` says how many tiles around to search
-for a place where the doodad fits. That is the way to place a ramp: paint the plateau,
-then ask for `ramp` within a few tiles of its edge. `force` places one doodad, named by
-its id, whatever is under it.
+doodads, `ramp` for whichever of the tileset's ramps fits, or `bridge` for whichever of
+its bridges fits. `place_doodad` is refused where StarEdit would refuse it: a doodad goes
+on the ground it is drawn for, and a ramp only on the cliff shape it was drawn for.
+`within` says how many tiles around to search for a place where the doodad fits. That is
+the way to place a ramp: paint the plateau, then ask for `ramp` within a few tiles of its
+edge. `force` places one doodad, named by its id, whatever is under it. When a doodad does
+not fit, the error says why (another doodad's tiles in the way, or which ground is under
+it) and where the nearest place it fits is.
+
+Each `paint_terrain` result says how far the terrain reaches once painted: its widest run
+across and down, and where it lies, measured as `map terrain` reads the map. The brush's
+diamonds and shores reach a little past the area, so a lake asked for 16 tiles across
+measures about 20.
 
 For **a ramp that connects two tiles**, give `place_doodad` the doodad `"ramp"` and two
 `points`, for example `[{"x":32,"y":28},{"x":32,"y":48}]`. Pick one walkable tile on each
@@ -1498,9 +1505,19 @@ side of the cliff. The search starts near the midpoint unless you give `tileX` a
 `tileY`. It tries up to 40 legal candidates within the search area (`within` defaults to
 8), skipping pins and placed doodads. The first ramp that opens or shortens the walk wins.
 If none fits, the edit fails and the file stays unchanged. Try a longer diagonal cliff
-edge or move the search. You cannot combine this with `force`. For final checks on a whole
-proposal, see [Design terrain and check ground
-routes](ai-tools.md#design-terrain-and-check-ground-routes).
+edge or move the search. You cannot combine this with `force`. A category's name works
+too: only its ramps and bridges are tried.
+
+For **a bridge across water**, give the doodad `"bridge"` and two `points`, one on each
+bank. Six of the eight tilesets have bridges; Ashworld and Installation have none. A
+bridge is drawn for water four to six tiles wide running on one of the isometric
+diagonals, two tiles across for one down, so it fits almost no river painted any other
+way. When none fits, the edit shapes one: it clears the stretch of river where the line
+between the points crosses it, paints it again as a straight channel five tiles wide on
+the diagonal nearest the river's own direction, joined to the river on both sides, and
+places the bridge there. The result names the area it reshaped. The bridge has to open the
+walk between the points, as a ramp does. For final checks on a whole proposal, see [Design
+terrain and check ground routes](ai-tools.md#design-terrain-and-check-ground-routes).
 
 `scatter_doodads` places `count` doodads, or as many as cover the `density` share of the
 area's tiles (0.1 without either), each where it fits and whole inside the area. A

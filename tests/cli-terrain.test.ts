@@ -238,7 +238,7 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
     expect(r.edits[0]).toMatchObject({ op: "paint_terrain", terrain: "High Dirt", refused: 0 });
     expect((r.edits[0] as { tiles: number }).tiles).toBeGreaterThan(300);
     expect(r.game).toMatchObject({ tileset: true });
-    expect(printEdits("t.scx", r).map(visible)[0]).toMatch(/^\s+0 {2}paint_terrain {2}High Dirt · [\d,]+ tiles changed$/);
+    expect(printEdits("t.scx", r).map(visible)[0]).toMatch(/^\s+0 {2}paint_terrain {2}High Dirt · [\d,]+ tiles changed · \d+ × \d+ tiles at its widest, within \d+–\d+, \d+–\d+$/);
     const after = await terrain(path);
     expect(share(after, "High Dirt")).toBeGreaterThan(200);
     expect(after.edges).toBeGreaterThan(40);
@@ -319,7 +319,7 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
     const before = readFileSync(path);
     const nowhere = await failure(edit(path, [plateau, { op: "place_doodad", doodad: "ramp", tileX: 2, tileY: 2 }]));
     expect(nowhere.message).toMatch(/^edits\[1\] \(place_doodad\): none of the \d+ doodads of ramp fits at 2,2$/);
-    expect(nowhere.hint).toMatch(/`within` looks around for a place it fits/);
+    expect(nowhere.hint).toMatch(/None fits within 16 tiles/);
     expect(readFileSync(path).equals(before)).toBe(true);
 
     const r = await edit(path, [plateau, { op: "place_doodad", doodad: "ramp", tileX: 30, tileY: 38, within: 8 }]);
@@ -413,6 +413,48 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
     const r = await edit(path, [jungle, { op: "paint_terrain", terrain: "Water", tiles: { x0: 20, y0: 20, x1: 40, y1: 40 }, shape: "ellipse" }]);
     expect((await open(path)).doc.scenario.tiles.filter((t) => t === 0)).toHaveLength(0);
     expect(r.edits[1]).toMatchObject({ op: "paint_terrain", terrain: "Water", blank: 0 });
+  });
+
+  it("bridges a river that runs off the diagonal by shaping a straight channel for the bridge", async () => {
+    const path = await fresh();
+    // A winding river 6 wide splitting the starts: no bridge fits it as painted.
+    await edit(path, [{ op: "paint_terrain", terrain: "Water", shape: "path", width: 6, curve: true, seed: 3, points: [{ x: 0, y: 28 }, { x: 20, y: 34 }, { x: 44, y: 30 }, { x: 64, y: 34 }] }]);
+    const nowhere = await failure(edit(path, [{ op: "place_doodad", doodad: "bridge", tileX: 26, tileY: 27, within: 8 }]));
+    expect(nowhere.message).toMatch(/none of the \d+ doodads of bridge fits within 8 tiles/);
+    const r = await edit(path, [{ op: "place_doodad", doodad: "bridge", points: [{ x: 30, y: 24 }, { x: 30, y: 42 }] }]);
+    const placed = r.edits[0] as { name: string; reshaped?: object; route?: { before: unknown; after: { distance: number } } };
+    expect(placed.name).toMatch(/^Bridges #\d+$/);
+    expect(placed.reshaped).toBeDefined();
+    expect(placed.route?.before).toBeNull();
+    expect(placed.route?.after.distance).toBeGreaterThan(10);
+    expect(printEdits("t.scx", r).map(visible)[0]).toMatch(/a straight channel shaped for it at \d+,\d+–\d+,\d+/);
+    // The river still runs from edge to edge: only the bridge joins the banks.
+    const rows = (await terrain(path)).grid.rows;
+    expect(rows.some((row) => row[0] === "w")).toBe(true);
+    expect(rows.some((row) => row[63] === "w")).toBe(true);
+  });
+
+  it("asks two points of a ramp or a bridge, and says why a doodad does not fit and where it would", async () => {
+    const path = await fresh();
+    const points = [{ x: 30, y: 24 }, { x: 30, y: 42 }];
+    expect((await failure(edit(path, [{ op: "place_doodad", doodad: "Jungle #180", points }]))).message).toMatch(/Jungle #180 has none\. Use doodad "ramp" or "bridge"/);
+    const e = await failure(edit(path, [{ op: "place_doodad", doodad: "Jungle #180", tileX: 30, tileY: 30 }]));
+    expect(e.message).toMatch(/^edits\[0\] \(place_doodad\): Jungle #180 does not fit at 30,30: it goes on Jungle, and \d+ cells need Jungle but Dirt is there\.$/);
+    expect(e.hint).toMatch(/None fits within 16 tiles/);
+  });
+
+  it("roughens the edge of an ellipse, says how far the water reaches, and names fields a rect cannot take", async () => {
+    const [a, b] = [await fresh(), await fresh()];
+    const lake = { op: "paint_terrain", terrain: "Water", shape: "ellipse", tiles: { x0: 24, y0: 24, x1: 40, y1: 40 } };
+    const smooth = (await edit(a, [lake])).edits[0] as { extent: { across: number; down: number; x0: number } };
+    const rough = (await edit(b, [{ ...lake, roughness: 3, seed: 4 }])).edits[0] as { extent: { across: number; down: number } };
+    // Measured as map_terrain's grid reads it: a 16-tile ellipse's diamonds and shore reach a little past the area.
+    expect(smooth.extent.across).toBeGreaterThanOrEqual(16);
+    expect(smooth.extent.across).toBeLessThanOrEqual(22);
+    expect((await open(a)).doc.scenario.tiles).not.toEqual((await open(b)).doc.scenario.tiles);
+    expect(rough.extent.across).toBeLessThanOrEqual(28);
+    const stray = await failure(edit(a, [{ ...lake, width: 4 }]));
+    expect(stray.message).toMatch(/`width` shape a path or polygon\. A rect or ellipse is its area, with `roughness` to vary its edge\./);
   });
 
   it("spares placed scenery under a plain rectangle stroke, not only under paths", async () => {
@@ -693,7 +735,7 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
           { op: "scatter_doodads", doodad: "Dirt", count: 6, seed: 2 },
         ] });
         expect(edited.isError, text(edited)).toBeFalsy();
-        expect(text(edited)).toMatch(/0 {2}paint_terrain\s+High Dirt · [\d,]+ tiles changed\n\s+1 {2}place_doodad\s+Cliff #\d+ · \d+,\d+ · \d × \d · doodad 0\n\s+2 {2}scatter_doodads {2}6 doodads placed\n/);
+        expect(text(edited)).toMatch(/0 {2}paint_terrain\s+High Dirt · [\d,]+ tiles changed · [^\n]+ at its widest[^\n]*\n\s+1 {2}place_doodad\s+Cliff #\d+ · \d+,\d+ · \d × \d · doodad 0\n\s+2 {2}scatter_doodads {2}6 doodads placed\n/);
         expect((edited.structuredContent as { game: { tileset: boolean } }).game.tileset).toBe(true);
         const hill = await call("map_terrain", { path: out, tiles: { x0: 16, y0: 12, x1: 48, y1: 44 }, cell: 1 });
         const grid = (hill.structuredContent as { grid: { x0: number; y0: number; rows: string[]; legend: Record<string, string> } }).grid;

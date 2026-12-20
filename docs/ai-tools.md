@@ -588,7 +588,10 @@ with starts in opposite corners.
 ```
 
 The ramp edit tries legal placements on a temporary copy. A ramp has to open or shorten
-the walk between the given tiles. For a winding river, use a [path with varying
+the walk between the given tiles. A bridge works the same way, with `"doodad":"bridge"`
+and a point on each bank; where the river is not shaped for one, a straight stretch of it
+is reshaped so a bridge fits ([bridges](cli.md#painting-terrain-and-placing-doodads)). For
+a winding river, use a [path with varying
 width](cli.md#painting-terrain-and-placing-doodads) in the paint edit.
 
 The plan and preview include a `validation` report for clustered decoration, changes to

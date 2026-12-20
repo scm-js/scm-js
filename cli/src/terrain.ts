@@ -98,6 +98,11 @@ export function doodadsOf(api: PluginApi, ref: string | number, scenery = false)
     if (ramps.length) return ramps;
     throw new CliError(t("This tileset has no ramps"), have());
   }
+  if (/^bridges?$/i.test(text)) {
+    const bridges = categories.flatMap((c) => c.doodads).filter(isBridge);
+    if (bridges.length) return bridges;
+    throw new CliError(t("This tileset has no bridges"), have());
+  }
   const all = categories.flatMap((c) => c.doodads);
   const group = scenery && sceneryGroup(text);
   if (group) {
@@ -238,12 +243,21 @@ export function strokeDiamonds(api: PluginApi, tx: EditTransaction, cells: TileR
   if (stroke.shape === "path" || stroke.shape === "polygon") {
     const includes = freeformStroke(stroke, tx.width, tx.height);
     diamonds = diamonds.filter((d) => includes(d.x * 2, d.y));
-  } else if (stroke.points || stroke.width !== undefined || stroke.curve !== undefined || stroke.roughness !== undefined) {
-    throw new CliError(t("Use shape path or polygon with brush points."));
-  } else if (stroke.shape === "ellipse") {
+  } else if (stroke.points || stroke.width !== undefined || stroke.curve !== undefined) {
+    const named = (["points", "width", "curve"] as const).filter((k) => stroke[k] !== undefined).map((k) => `\`${k}\``).join(", ");
+    throw new CliError(t("{fields} shape a path or polygon. A rect or ellipse is its area, with `roughness` to vary its edge.", { fields: named }));
+  } else if (stroke.shape === "ellipse" || stroke.roughness) {
+    // The edge as a distance in tiles, negative inside: an ellipse's scaled by its mean radius, a rect's to its nearest side.
     const mx = (cells.x0 + cells.x1) / 2, my = (cells.y0 + cells.y1) / 2;
     const rx = (cells.x1 - cells.x0) / 2, ry = (cells.y1 - cells.y0) / 2;
-    diamonds = diamonds.filter((d) => ((d.x * 2 - mx) / rx) ** 2 + ((d.y - my) / ry) ** 2 <= 1);
+    const edge = stroke.shape === "ellipse"
+      ? (x: number, y: number) => (Math.hypot((x - mx) / rx, (y - my) / ry) - 1) * Math.sqrt(rx * ry)
+      : (x: number, y: number) => Math.max(Math.abs(x - mx) - rx, Math.abs(y - my) - ry);
+    const roughness = stroke.roughness ?? 0;
+    const vary = noise(stroke.seed ?? 1, 6);
+    // A rough edge may also reach out past the area, by as much as it reaches in.
+    if (roughness) diamonds = api.terrain.diamondsIn({ x0: Math.max(0, Math.floor(cells.x0 - roughness)), y0: Math.max(0, Math.floor(cells.y0 - roughness)), x1: Math.min(tx.width, Math.ceil(cells.x1 + roughness)), y1: Math.min(tx.height, Math.ceil(cells.y1 + roughness)) });
+    diamonds = diamonds.filter((d) => edge(d.x * 2, d.y) <= (roughness ? roughness * (2 * vary(d.x * 2, d.y) - 1) : 0));
   }
   if (stroke.cover !== undefined && stroke.cover < 1) {
     const value = noise(stroke.seed ?? 1, Math.max(2, stroke.grain ?? 8));
@@ -273,6 +287,85 @@ export function strokeDiamonds(api: PluginApi, tx: EditTransaction, cells: TileR
   }
 }
 
+/**
+ * How far the terrain `id` reaches among the painted diamonds' tiles once painted: its bounds, and its widest run
+ * across a row and down a column (the open water of a lake, say, without the shore the brush lays around it).
+ */
+export function terrainExtent(api: PluginApi, id: number, diamonds: readonly Diamond[], mapWidth: number, mapHeight: number) {
+  if (!diamonds.length) return null;
+  const x0 = Math.max(0, Math.min(...diamonds.map((d) => d.x * 2)) - 3), x1 = Math.min(mapWidth, Math.max(...diamonds.map((d) => d.x * 2)) + 3);
+  const y0 = Math.max(0, Math.min(...diamonds.map((d) => d.y)) - 2), y1 = Math.min(mapHeight, Math.max(...diamonds.map((d) => d.y)) + 2);
+  let bx0 = Infinity, by0 = Infinity, bx1 = -1, by1 = -1, across = 0, down = 0;
+  const run = new Int32Array(x1 - x0);
+  for (let y = y0; y < y1; y++) {
+    let row = 0;
+    for (let x = x0; x < x1; x++) {
+      if (api.terrain.terrainAt(x, y) !== id) { row = 0; run[x - x0] = 0; continue; }
+      row++; run[x - x0]++;
+      across = Math.max(across, row); down = Math.max(down, run[x - x0]);
+      bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x + 1); by1 = Math.max(by1, y + 1);
+    }
+  }
+  return bx1 < 0 ? null : { x0: bx0, y0: by0, x1: bx1, y1: by1, across, down };
+}
+
+/**
+ * A straight channel a bridge can span, shaped where the line between the route's ends crosses the water. A bridge is
+ * drawn over water running on one of the isometric diagonals (two tiles across for one down), four to six tiles
+ * wide; a river painted any other way has nowhere one fits. Clear a stretch of the river with the bank's ground, then
+ * paint it again as a 5-tile channel on the diagonal nearest the river's own direction, joined to the river on both
+ * sides. Measured: a winding river 6 wide takes a Jungle bridge this way and stays unbroken. Null when the line
+ * crosses no water; otherwise the area reshaped.
+ */
+export function shapeBridgeChannel(api: PluginApi, tx: EditTransaction, route: Route, seed: number): TileRect | null {
+  const { from, to } = route;
+  const bank = api.terrain.terrainAt(from.x, from.y);
+  const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+  const line = Array.from({ length: steps + 1 }, (_, i) => ({ x: Math.round(from.x + (to.x - from.x) * i / steps), y: Math.round(from.y + (to.y - from.y) * i / steps) }));
+  const across = line.filter((p) => api.terrain.terrainAt(p.x, p.y) !== bank);
+  const kinds = new Map<number, number>();
+  for (const p of across) { const k = api.terrain.terrainAt(p.x, p.y); if (k !== null && k !== bank) kinds.set(k, (kinds.get(k) ?? 0) + 1); }
+  if (!across.length || !kinds.size || bank === null) return null;
+  const water = [...kinds].sort((a, b) => b[1] - a[1])[0][0];
+  const c = across[Math.floor(across.length / 2)];
+  // The river's direction here: the main axis of the water within ten tiles.
+  const near: { x: number; y: number }[] = [];
+  for (let y = c.y - 10; y <= c.y + 10; y++) for (let x = c.x - 10; x <= c.x + 10; x++) {
+    if (x >= 0 && y >= 0 && x < tx.width && y < tx.height && Math.hypot(x - c.x, y - c.y) <= 10 && api.terrain.terrainAt(x, y) === water) near.push({ x, y });
+  }
+  let d = { x: -(to.y - from.y), y: to.x - from.x };
+  if (near.length >= 5) {
+    const mx = near.reduce((a, p) => a + p.x, 0) / near.length, my = near.reduce((a, p) => a + p.y, 0) / near.length;
+    let sxx = 0, sxy = 0, syy = 0;
+    for (const p of near) { sxx += (p.x - mx) ** 2; sxy += (p.x - mx) * (p.y - my); syy += (p.y - my) ** 2; }
+    const angle = Math.atan2(2 * sxy, sxx - syy) / 2;
+    d = { x: Math.cos(angle), y: Math.sin(angle) };
+  }
+  const length = Math.hypot(d.x, d.y);
+  d = { x: d.x / length, y: d.y / length };
+  const diagonals = [{ x: 2 / Math.sqrt(5), y: 1 / Math.sqrt(5) }, { x: 2 / Math.sqrt(5), y: -1 / Math.sqrt(5) }];
+  let u = diagonals.reduce((best, v) => (Math.abs(v.x * d.x + v.y * d.y) > Math.abs(best.x * d.x + best.y * d.y) ? v : best));
+  if (u.x * d.x + u.y * d.y < 0) u = { x: -u.x, y: -u.y };
+  // Where the channel meets the river again on each side: the water's middle ten to fourteen tiles along.
+  const clamp = (p: { x: number; y: number }) => ({ x: Math.max(0, Math.min(tx.width, Math.round(p.x))), y: Math.max(0, Math.min(tx.height, Math.round(p.y))) });
+  const meet = (sign: number) => {
+    const ring = [];
+    for (let y = c.y - 14; y <= c.y + 14; y++) for (let x = c.x - 14; x <= c.x + 14; x++) {
+      const r = Math.hypot(x - c.x, y - c.y);
+      if (r >= 10 && r <= 14 && sign * ((x - c.x) * d.x + (y - c.y) * d.y) > 0 && api.terrain.terrainAt(x, y) === water) ring.push({ x, y });
+    }
+    const m = ring.length ? { x: ring.reduce((a, p) => a + p.x, 0) / ring.length, y: ring.reduce((a, p) => a + p.y, 0) / ring.length } : { x: c.x + sign * 13 * d.x, y: c.y + sign * 13 * d.y };
+    return clamp({ x: m.x + sign * 2 * d.x, y: m.y + sign * 2 * d.y });
+  };
+  const area = { x0: Math.max(0, c.x - 10), y0: Math.max(0, c.y - 9), x1: Math.min(tx.width, c.x + 10), y1: Math.min(tx.height, c.y + 9) };
+  const points = [meet(-1), clamp({ x: c.x - 8 * u.x, y: c.y - 8 * u.y }), clamp({ x: c.x + 8 * u.x, y: c.y + 8 * u.y }), meet(1)]
+    .filter((p, i, all) => i === 0 || p.x !== all[i - 1].x || p.y !== all[i - 1].y);
+  const paint = (terrain: number, cells: TileRect, stroke: Stroke) => tx.paintIsomDiamonds(strokeDiamonds(api, tx, cells, stroke), terrain, seeded(seed), true);
+  paint(bank, area, { shape: "ellipse" });
+  if (points.length >= 2) paint(water, { x0: 0, y0: 0, x1: tx.width, y1: tx.height }, { shape: "path", width: 5, points });
+  return area;
+}
+
 /* ── Doodads ────────────────────────────────────────────────── */
 
 export interface PlacedDoodad {
@@ -299,6 +392,45 @@ function rampTrial(api: PluginApi, tx: EditTransaction, route: Route) {
     const after = measureRoute(walkingGrid({ ...scn, tiles }, files), route);
     return after && (!before || after.distance < before.distance) ? { before, after } : null;
   };
+}
+
+/** A bridge: a doodad of the tileset's Bridges category (six of the eight tilesets have one). */
+export const isBridge = (d: Pick<DoodadInfo, "category">) => /bridge/i.test(d.category);
+
+/**
+ * Why a doodad does not fit with its top-left tile at (x, y), in a few words: off the map, over another doodad's
+ * tiles, or the ground under its cells, named, against the ground it needs.
+ */
+export function whyNotHere(api: PluginApi, tx: EditTransaction, doodad: DoodadInfo, x: number, y: number): string {
+  const verdict = api.query.doodadPlacement(doodad.id, x, y);
+  if (!verdict) return t("the tileset is not loaded");
+  if (verdict.outOfBounds) return t("it would reach past the edge of the map");
+  const names = new Map(api.terrain.types().map((type) => [type.id, type.name]));
+  const covered: string[] = [], under = new Map<string, number>();
+  for (const cell of verdict.bad) {
+    const cx = x + (cell % doodad.width), cy = y + Math.floor(cell / doodad.width);
+    const kind = api.terrain.tileInfo(tx.tileAt(cx, cy))?.kind;
+    if (kind === "doodad") { covered.push(`${cx},${cy}`); continue; }
+    const id = api.terrain.terrainAt(cx, cy);
+    const what = kind === "edge" ? t("a cliff or shore edge") : id === null ? t("unknown ground") : names.get(id) ?? t("unknown ground");
+    under.set(what, (under.get(what) ?? 0) + 1);
+  }
+  const parts: string[] = [];
+  if (covered.length) parts.push(t("{n, plural, one {# cell} other {# cells}} would cover another doodad's tiles (at {at})", { n: covered.length, at: covered.slice(0, 3).join("; ") }));
+  if (under.size) parts.push(t("{n, plural, one {# cell needs} other {# cells need}} {ground} but {found} is there", { n: [...under.values()].reduce((a, b) => a + b, 0), ground: groundFor(api, doodad), found: [...under.keys()].join(", ") }));
+  return parts.join("; ") || t("its ground does not match");
+}
+
+/** The nearest top-left tile within `reach` of (x, y) where the doodad fits, nearest first; null without one. */
+export function nearestFit(api: PluginApi, doodad: DoodadInfo, x: number, y: number, reach: number, mapWidth: number, mapHeight: number) {
+  let best: { x: number; y: number; far: number } | null = null;
+  for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+    const far = dx * dx + dy * dy, sx = x + dx, sy = y + dy;
+    if (best && far >= best.far) continue;
+    if (sx < 0 || sy < 0 || sx + doodad.width > mapWidth || sy + doodad.height > mapHeight) continue;
+    if (fits(api, doodad, sx, sy)) best = { x: sx, y: sy, far };
+  }
+  return best && { x: best.x, y: best.y };
 }
 
 /** Whether StarEdit's rule lets the doodad go with its top-left tile there. */

@@ -589,11 +589,11 @@ The ramp edit tries legal placements on a temporary copy. A ramp has to open or 
 the walk between the given tiles. For a winding river, use a [path with varying
 width](cli.md#painting-terrain-and-placing-doodads) in the paint edit.
 
-The plan and preview include a `validation` report when an edit changes gameplay flags or
-the unit count, or when you request a ground check. It compares separate walkable regions
-before and after. With at least two distinct player starts it also uses `map_analyze` to
-compare walks, choke widths, nearby expansions and balance warnings. For an existing map,
-`map_analyze` gives the full layout and a picture of the walks.
+The plan and preview include a `validation` report for clustered decoration, changes to
+gameplay flags or the unit count, and requested ground checks. It compares separate
+walkable regions before and after. With at least two distinct player starts it also uses
+`map_analyze` to compare walks, choke widths, nearby expansions and balance warnings. For
+an existing map, `map_analyze` gives the full layout and a picture of the walks.
 
 - `requireConnected` requires at least two starts, one per participating player, with
   passable start tiles and ground paths between every pair.
@@ -652,7 +652,8 @@ marked `applicable: false` is for preview only.
   base `seed`, which defaults to 1.
 - The planner blends changed ground unless you set `"heal":false` or include an explicit
   `heal_terrain` edit. It ranks passing plans first, then favours ground access, expansion
-  sites and balance before comparing visible seams, route lengths and tiles changed.
+  sites and balance before comparing decoration shortfalls, visible seams, route lengths
+  and tiles changed.
 - Only supply `crossingTerrain` when you want land paths. This sets a default corridor
   radius of four tiles for each route. The planner paints short strokes across
   obstructions or at a bottleneck and can try widening them once. The brush may also
@@ -660,6 +661,89 @@ marked `applicable: false` is for preview only.
   repair only if the score improves.
 
 Omit `explore` to try just the edits you supplied.
+
+### Refine a terrain design
+
+Ask the model to **keep option two, widen the eastern crossing and blend the new
+shoreline**. It can take the eastern path from that option's `repairs`, widen the brush
+and pass only the new edit to `map_terrain_plan`. In this example, replace the placeholder
+with the second option's `planId` and use the points from your own result.
+
+```json
+{
+  "path": "ridge.scx",
+  "basePlanId": "<second option's planId>",
+  "edits": [
+    {
+      "op": "paint_terrain", "terrain": "Dirt", "shape": "path", "width": 12,
+      "points": [{"x":46,"y":30}, {"x":46,"y":41}]
+    }
+  ],
+  "routes": [{"from":{"x":46,"y":16}, "to":{"x":46,"y":48}, "minWidth":6}],
+  "explore": {"attempts":2, "heal":"context", "overlay":"routes"}
+}
+```
+
+The new plan starts with the selected preview, including its pins. The earlier edits stay
+as previewed. The new plan keeps the earlier ground requirements, including failed ones.
+You can add routes up to eight in all or tighten the minimum width for an existing route.
+Start from the original if you want to remove a requirement.
+
+- `refinement.delta` measures changes since the chosen preview. The top-level `delta`
+  measures everything that would be applied to the original map.
+- Pass the new ID and `"compareToBase":true` to `map_terrain_preview` to see only this
+  step. With `"overlay":"routes"`, both panels use the new requirements. The comparison
+  needs both plans in the cache. Omit `compareToBase` to compare with the original.
+- Apply just the final ID. This writes the full result in one step, even if an earlier
+  preview has expired. A change to the original map makes the plans stale.
+
+### Blend with nearby terrain
+
+Use `"strategy":"context"` in a `heal_terrain` edit to guide the Heal brush with nearby
+tiles and smooth joins already present on the map. With `explore`, use `"heal":"context"`
+to do this on changed ground. An explicit heal takes precedence.
+
+To borrow an example of a shoreline, the model can include `"blendFrom":["coast.scx"]` at
+the top level of `map_terrain_plan`. Give up to three local maps of the same tileset
+inside the server's working folder. Only the observed joins influence the choice of
+compatible tiles. The server leaves the examples untouched and keeps no training data.
+
+This strategy keeps gameplay flags, pins and placed doodads. When ISOM is available, it
+also skips likely hand-laid tiles. Check the `protection` overlay first, especially on
+maps with stale ISOM. Without ISOM the report shows `handLaidSkipped: null`. Pin any
+details you want to protect before painting.
+
+### Decorate a shoreline
+
+Ask the model to **plant groups of trees along the river and keep both crossings clear**.
+After choosing a river design, give `map_terrain_plan` that option's `planId` as
+`basePlanId`. The new plan inherits the original routes and connectivity requirements.
+
+```json
+{
+  "path": "ridge.scx",
+  "basePlanId": "<river planId>",
+  "edits": [
+    {
+      "op": "scatter_doodads", "doodad": "vegetation", "count": 18, "seed": 35,
+      "decoration": {"ground": "Dirt", "near": "Water", "distance": 7,
+                     "clusters": 5, "spacing": 1, "routeBuffer": 2}
+    }
+  ],
+  "explore": {"attempts": 3, "overlay": "routes"}
+}
+```
+
+Each option reports how many decorations fit, how many clusters grew and how many walks
+were protected. If `shortfall` is positive, try a wider shoreline band or fewer objects.
+Use `map_terrain_preview` with `compareToBase: true` and `overlay: "none"` to inspect just
+the new foliage. Previews draw the first frame of matching doodad sprites when the game
+files provide them. Missing graphics leave the ground tiles visible.
+
+Use `map_doodads` with `category: "vegetation"`, `"trees"`, `"bushes"` or `"rocks"` to
+list recognized scenery. Availability depends on the tileset and its sprite names. For a
+custom tileset, choose a palette id or category and pass [`decoration`
+options](cli.md#painting-terrain-and-placing-doodads) to `scatter_doodads`.
 
 ### Players, forces and settings
 
@@ -975,4 +1059,5 @@ command give the same answer.
 | `cli/src/mapedit.ts`, `cli/src/objects.ts` | `map_edit` and the lists of units and locations |
 | `cli/src/mcpterrain.ts`, `cli/src/terrainview.ts` | Terrain inspection, proposal storage, regional previews and applying a proposal |
 | `cli/src/terrain.ts` | `map_terrain`, `map_doodads` and what the terrain and doodad edits lay |
+| `cli/src/decoration.ts`, `cli/src/doodadart.ts` | Clustered scenery, route protection and doodad graphics for terrain previews |
 | `cli/src/settings.ts` | `map_settings` and the settings `map_set` sets |

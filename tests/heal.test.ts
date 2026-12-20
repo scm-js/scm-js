@@ -24,6 +24,29 @@ function map(width: number, tiles: number[]): Scenario {
 const all = (scn: Scenario) => Array.from({ length: scn.width * scn.height }, (_, i) => i);
 
 describe("the Heal brush", () => {
+  it("learns directional joins from the map or examples without changing the gameplay rules", () => {
+    const files = seamTilesetFiles();
+    // Two interchangeable ends of red ground. Give the second a different
+    // interior with exactly the same edges as the first.
+    files.vf4.fill(0);
+    new DataView(files.cv5.buffer).setUint16(2 * 52 + 20 + 5 * 2, 6, true);
+    new DataView(files.vx4.buffer).setUint16((6 * 16 + 5) * 2, 3 << 1, true);
+    const tileset = loadTileset(files), alternate = 0x25;
+    const scn = map(4, [R, R, G, G]);
+    scn.isom = null;
+    const example = map(4, [R, alternate, G, G]);
+    const got = healPatches(scn, tileset, [1], [example]);
+    expect(healPatches(scn, tileset, [1]).changes[0].after).toBe(R_TO_G);
+    expect(got.changes).toEqual([{ at: 1, before: R, after: alternate }]);
+    expect(got.context).toMatchObject({ references: 1, handLaidSkipped: null });
+    expect(kindKey(tileset, alternate)).toBe(kindKey(tileset, R));
+    const local = map(8, [R, R, G, R, alternate, G, G, G]);
+    local.isom = null;
+    expect(healPatches(local, tileset, [1], []).changes).toEqual(got.changes);
+    expect([...scn.tiles]).toEqual([R, R, G, G]);
+    expect([...example.tiles]).toEqual([R, alternate, G, G]);
+  });
+
   it("lays the tile that joins, where the tileset has one that is the same to the game and the same ground", () => {
     // Red, red, green: the middle red ends on a green tile, and red-ending-on-green is in the tileset.
     const scn = map(3, [R, R, G]);

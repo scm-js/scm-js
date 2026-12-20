@@ -92,6 +92,8 @@ describe("the walk", () => {
     expect(c[2 * 9 + 3]).toBe(1); // beside the wall
     expect(c[4 * 9 + 3]).toBeCloseTo(Math.SQRT2); // in front of the gap: the wall is diagonally beside
     expect(c[0]).toBe(1); // the corner: the edge counts
+    expect(clearance(g.open, 9, 9, false)[0]).toBe(4); // terrain distance ignores the edge
+    expect(clearance(new Uint8Array(81).fill(1), 9, 9, false)[0]).toBeGreaterThan(32);
     expect(c[2 * 9 + 2]).toBe(2);
     const passable = passableCells(c);
     expect(passable[4 * 9 + 4]).toBe(0); // the one-cell gap is too narrow for the unit

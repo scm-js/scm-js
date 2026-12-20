@@ -161,7 +161,11 @@ inverted and off-map refused), `unitsWhere`.
   Two ramp points add a trial to the same search. `rampTrial` uses a scratch MTXM and the walking
   grid from `analyze.ts` to verify a new or shorter route. Only the accepted stamp enters the transaction.
   `scatter_doodads` tries random spots (twenty a doodad wanted) and places where the rule says yes, whole inside the
-  area. `remove_doodads` is `tx.removeDoodads`, safe once the catalogue is loaded. A third `Tracker` (`"doodad"`)
+  area. With `decoration` or a scenery group, `decoration.ts` instead enumerates legal top-left tiles,
+  filters whole footprints by terrain, distance and reservations, then grows seeded clusters in rounds.
+  `terrainWalks` shares the layout analysis and route geometry with plan validation. Reuse `clearance` with
+  `edgeIsWall=false` for distances to terrain. Keep the default edge treatment for unit walks.
+  `remove_doodads` is `tx.removeDoodads`, safe once the catalogue is loaded. A third `Tracker` (`"doodad"`)
   gives doodad indices the units' meaning. One seeded run (`seeded(1)`) serves every edit of a list that gives no
   `seed`, so two `place_doodad` of a category need not be the same doodad and a list is still reproducible.
 - **`map terrain`** (`listTerrain`): the tileset's terrains (id, name, height worded Low/Mid/High as the Terrain

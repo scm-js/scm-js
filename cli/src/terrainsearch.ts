@@ -7,9 +7,9 @@ import { pinsOf } from "../../src/editor/pins";
 import { mapOutputBytes } from "./exchange";
 import { loadMapInput, type Input } from "./files";
 import { innerSeed } from "./generate";
-import { EDIT_ARGUMENT, prepareEdits, type MapEdit } from "./mapedit";
+import { EDIT_ARGUMENT, prepareEdits, type MapEdit, type TerrainSamples } from "./mapedit";
 import { seeded, type BrushPoint } from "./terrain";
-import { checkTerrain, geometry, type Route, type RouteDrawing } from "./terraincheck";
+import { checkTerrain, geometry, terrainBaseline, type Route, type RouteDrawing } from "./terraincheck";
 import { terrainDelta } from "./terrainview";
 import { CliError } from "./ui";
 
@@ -17,7 +17,7 @@ export const exploreSchema = z.strictObject({
   attempts: z.number().int().min(2).max(6).optional().describe("Seeded layouts to try, default 4. Keep up to three distinct results."),
   seed: EDIT_ARGUMENT.shape.seed.describe("Base seed for edits without a seed, default 1."),
   bend: z.number().min(0).max(16).optional().describe("Allow extra bends between path points, up to this many tiles. Default 0."),
-  heal: z.boolean().optional().describe("Blend changed ground unless a heal is already specified. Default true."),
+  heal: z.union([z.boolean(), z.literal("context")]).optional().describe("Blend changed ground unless a heal is already specified. Default true. Use context for local styles and reference maps."),
   crossingTerrain: EDIT_ARGUMENT.shape.terrain
     .describe("Patch blocked ground or a choke with this terrain, widening once if needed. Routes default to a 4-tile corridor radius with repairs."),
 });
@@ -62,7 +62,7 @@ type Delta = ReturnType<typeof terrainDelta>;
 
 /** Lower is better, in priority order. A visual improvement can never outrank
  * meeting the caller's requirements or keeping the player starts connected. */
-export function terrainScore(delta: Delta, validation: Validation) {
+export function terrainScore(delta: Delta, validation: Validation, missingDecorations = 0) {
   const { before, after, failures } = validation;
   return {
     failures: failures.length,
@@ -73,6 +73,7 @@ export function terrainScore(delta: Delta, validation: Validation) {
     lostExpansions: Math.max(0, before.expansions.length - after.expansions.length),
     newWarnings: after.warnings.filter((w) => !before.warnings.includes(w)).length,
     rankSpread: after.rankSpread ?? 0,
+    missingDecorations,
     seams: delta.seams.after,
     routeLength: after.routes.reduce((sum, r) => sum + (r?.distance ?? 0), 0),
     changedTiles: delta.tiles,
@@ -82,14 +83,14 @@ export function terrainScore(delta: Delta, validation: Validation) {
 type Score = ReturnType<typeof terrainScore>;
 const priorities: (keyof Score)[] = [
   "failures", "blankTiles", "blockedRoutes", "blockedStarts", "disconnectedPairs", "lostExpansions",
-  "newWarnings", "rankSpread", "seams", "routeLength", "changedTiles",
+  "newWarnings", "rankSpread", "missingDecorations", "seams", "routeLength", "changedTiles",
 ];
 /** Name the first decisive difference and any advantage of the lower-ranked choice. */
 export function explainRank(better: Score, other: Score) {
   const labels: Record<keyof Score, string> = {
     failures: "failed checks", blankTiles: "new blank tiles", blockedRoutes: "blocked routes", blockedStarts: "blocked starts",
     disconnectedPairs: "disconnected start pairs", lostExpansions: "lost expansion sites", newWarnings: "new warnings",
-    rankSpread: "opponent distance spread", seams: "seams", routeLength: "tiles walked", changedTiles: "tiles changed",
+    rankSpread: "opponent distance spread", missingDecorations: "decoration shortfall", seams: "seams", routeLength: "tiles walked", changedTiles: "tiles changed",
   };
   const win = priorities.find((k) => better[k] < other[k]);
   const cost = priorities.find((k) => better[k] > other[k]);
@@ -126,9 +127,12 @@ export function crossings(drawings: RouteDrawing[], terrain: string | number, pa
 }
 
 interface Request {
+  /** The immutable file or live snapshot. Compare all steps against this map. */
   input: Input;
   before: OpenedMap;
+  base?: { planId: string; doc: OpenedMap; bytes: Uint8Array; modified: boolean; snapshot?: Validation["before"] };
   edits: MapEdit[];
+  references?: TerrainSamples;
   starcraft?: string;
   routes: Route[];
   requireConnected: boolean;
@@ -137,27 +141,35 @@ interface Request {
 
 export type Candidate = Awaited<ReturnType<typeof evaluate>>;
 async function evaluate(request: Request, edits: MapEdit[], baseline?: Validation["before"]) {
-  const { input, before, starcraft, routes, requireConnected, explore } = request;
+  const { before, starcraft, routes, requireConnected, explore, base } = request;
+  const input = base ? { ...request.input, bytes: base.bytes } : request.input;
   const doc = await loadMapInput(input);
   const { after, outcome, tileset, units, healing } = await prepareEdits(input, doc, edits, {
-    starcraft, terrainPlan: { before, heal: !!explore && explore.heal !== false },
+    starcraft, terrainPlan: { before: base?.doc ?? before, heal: explore ? explore.heal ?? true : false, references: request.references, routes },
   });
   if (!tileset) throw new CliError("No tileset is loaded for this map.");
   const bytes = outcome.modified ? await mapOutputBytes(after, input.path, null) : input.bytes;
   const proposed = await openMapBytes(bytes, input.name);
   const delta = terrainDelta(before, proposed, tileset);
+  const refinement = base ? { basePlanId: base.planId, delta: terrainDelta(base.doc, proposed, tileset) } : undefined;
   const files = { tileset, units, speeds: null };
-  const validation = explore || delta.gameplayTiles || delta.units || routes.length || requireConnected
+  const decorations = outcome.edits.flatMap((e) => e.op === "scatter_doodads" && e.decoration ? [e.decoration] : []);
+  const shortfall = decorations.reduce((n, d) => n + d.shortfall, 0);
+  const validation = explore || decorations.length || delta.gameplayTiles || delta.units || routes.length || requireConnected
     ? checkTerrain(before.scenario, proposed.scenario, files, routes, requireConnected, baseline)
     : null;
+  // A child can ask for tighter routes. Recheck its parent once so both
+  // pictures in a comparison show the child's requirements.
+  if (base && validation) base.snapshot ??= terrainBaseline(base.doc.scenario, files, routes);
   // The ISOM lattice records brush geometry independently of random tile slots
   // and cosmetic healing. Maps without ISOM support doodad edits but no painting.
   const fingerprint = explore ? createHash("sha256").update(proposed.scenario.isom ?? proposed.scenario.editorTiles)
     .update(JSON.stringify(proposed.scenario.doodads))
     .update(pinsOf(proposed.extras, proposed.scenario) ?? new Uint8Array()).digest("hex") : "";
   return {
-    bytes, tileset, delta, validation, modified: outcome.modified, fingerprint,
-    edits: outcome.edits, healing, score: validation ? terrainScore(delta, validation) : null,
+    bytes, tileset, delta, refinement, stepBefore: base?.snapshot, validation, modified: outcome.modified || !!base?.modified, fingerprint,
+    doodadIds: new Set(proposed.scenario.doodads.map((d) => d.doodadId)),
+    edits: outcome.edits, decorations, healing, score: validation ? terrainScore(delta, validation, shortfall) : null,
   };
 }
 

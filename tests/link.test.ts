@@ -427,10 +427,16 @@ describe("the command's end of a link", () => {
       const old = await propose();
       editor.rev++;
       expect((await client.callTool({ name: "map_terrain_apply", arguments: old })).isError).toBe(true);
+      const refine = (basePlanId: unknown) => client.callTool({ name: "map_terrain_plan", arguments: {
+        path: file, basePlanId, edits: [{ op: "pin_terrain", tiles: { x0: 12, y0: 12, x1: 14, y1: 14 } }],
+      } });
+      expect((await refine(old.planId)).isError).toBe(true);
       const current = await propose();
       expect((await client.callTool({ name: "map_terrain_preview", arguments: current })).isError).toBeFalsy();
+      const child = await refine(current.planId);
+      expect(child.structuredContent).toMatchObject({ refinement: { basePlanId: current.planId, delta: { tiles: 0, pins: 4 } } });
       expect(editor.labels).toHaveLength(1);
-      const applied = await client.callTool({ name: "map_terrain_apply", arguments: current });
+      const applied = await client.callTool({ name: "map_terrain_apply", arguments: { path: file, planId: child.structuredContent!.planId } });
       expect(applied.structuredContent).toMatchObject({ written: { live: true } });
       expect(editor.labels).toEqual(["scmjs map edit", "scmjs map terrain apply"]);
       expect(readFileSync(file).equals(readFileSync(join(made, "flat.scx")))).toBe(true);

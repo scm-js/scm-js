@@ -201,7 +201,7 @@ export function healMiss(scn: Scenario, tileset: Tileset, indices: Iterable<numb
  * left alone (the picture there is the doodad's, and trading one of its tiles would strand
  * it): convert the doodad to terrain first. Nothing is applied.
  */
-export function healTiles(scn: Scenario, tileset: Tileset, indices: Iterable<number>): TileChange[] {
+export function healTiles(scn: Scenario, tileset: Tileset, indices: Iterable<number>, contextCost?: (at: number, tile: number) => number): TileChange[] {
   const { width, height } = scn;
   const candidates = healCandidates(tileset);
   const now = new Map<number, number>();
@@ -240,6 +240,7 @@ export function healTiles(scn: Scenario, tileset: Tileset, indices: Iterable<num
       for (const candidate of candidates(tile)) {
         const other = megatileForTile(tileset, candidate);
         const after = shows(other, x, y);
+        if (contextCost) after.steps += contextCost(at, candidate);
         if (after.lines < bestLines || (after.lines === bestLines && after.steps < bestSteps - 1e-6)) {
           bestLines = after.lines;
           bestSteps = after.steps;

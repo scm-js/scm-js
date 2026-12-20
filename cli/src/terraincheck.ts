@@ -1,6 +1,6 @@
 /** Ground checks for proposed edits. Use map analyze's walking model throughout. */
 import type { Scenario } from "../../src/formats/chk/scenario";
-import { analyzeLayout, walkingGrid, type LayoutFiles, type TilePoint } from "./analyze";
+import { analyzeLayout, tileOf, walkingGrid, type LayoutFiles, type TilePoint } from "./analyze";
 import { startPlaces } from "./balance";
 import { t } from "./i18n";
 import { TILE } from "./objects";
@@ -34,8 +34,6 @@ function endpoint({ ground: { w, h }, passable }: Grid, p: TilePoint): number {
   return best;
 }
 
-const tileAt = (cell: number, w: number) => ({ x: Math.floor((cell % w) / CELLS_PER_TILE), y: Math.floor(cell / w / CELLS_PER_TILE) });
-
 /** Constrain the unit centre to a capsule round the requested crossing. The
  * physical width still comes from the surrounding map, including outside the capsule. */
 function corridorCells(grid: Grid, { from, to, corridor }: Route) {
@@ -55,12 +53,17 @@ function corridorCells(grid: Grid, { from, to, corridor }: Route) {
   return cells;
 }
 
-/** Find the separate stretches of obstructing ground along a requested line.
- * Buildings and resources cannot be cleared with a terrain stroke. */
-function obstructions(grid: Grid, { from, to }: Route, choke?: TilePoint): Span[] {
+export function routeLine({ from, to }: Route) {
   const dx = to.x - from.x, dy = to.y - from.y;
   const steps = Math.max(Math.abs(dx), Math.abs(dy));
   const point = (i: number) => ({ x: Math.round(from.x + dx * i / steps), y: Math.round(from.y + dy * i / steps) });
+  return { dx, dy, steps, point };
+}
+
+/** Find the separate stretches of obstructing ground along a requested line.
+ * Buildings and resources cannot be cleared with a terrain stroke. */
+function obstructions(grid: Grid, { from, to }: Route, choke?: TilePoint): Span[] {
+  const { dx, dy, steps, point } = routeLine({ from, to });
   const spans: Span[] = [];
   let start = -1;
   for (let i = 0; i <= steps + 1; i++) {
@@ -92,7 +95,7 @@ export function measureRoute(grid: Grid, route: Route, trace?: number[]) {
   const path = pathTo(distances, passable, w, h, to);
   if (trace) for (const cell of path) trace.push(cell);
   const choke = narrowestOn(path, open, w, h, 0)!;
-  return { distance: stepsToPx(distances[to]) / TILE, width: choke.width / CELLS_PER_TILE, at: tileAt(choke.cell, w) };
+  return { distance: stepsToPx(distances[to]) / TILE, width: choke.width / CELLS_PER_TILE, at: tileOf(choke.cell, w) };
 }
 
 /** Diagonals cannot cross a blocked corner, so four neighbours suffice for connectivity. */
@@ -118,7 +121,7 @@ function regions({ passable, ground: { w } }: Grid) {
     }
     const tiles = end / (CELLS_PER_TILE ** 2);
     if (largest.length < 8 || tiles > largest[7].tiles) {
-      largest.push({ at: tileAt(start, w), tiles });
+      largest.push({ at: tileOf(start, w), tiles });
       largest.sort((a, b) => b.tiles - a.tiles);
       if (largest.length > 8) largest.pop();
     }
@@ -126,9 +129,9 @@ function regions({ passable, ground: { w } }: Grid) {
   return { count, largest };
 }
 
-function snapshot(scn: Scenario, files: LayoutFiles, routes: Route[]) {
+/** Both decoration reservations and the final checks trace the same walks. */
+export function terrainWalks(scn: Scenario, files: LayoutFiles, routes: Route[], starts = startPlaces({ scenario: scn })) {
   const grid = walkingGrid(scn, files);
-  const starts = startPlaces({ scenario: scn });
   const players = new Set(starts.map((s) => s.player));
   const layout = starts.length >= 2 && players.size === starts.length ? analyzeLayout(scn, files, grid) : null;
   const drawings: RouteDrawing[] = [];
@@ -139,6 +142,11 @@ function snapshot(scn: Scenario, files: LayoutFiles, routes: Route[]) {
     drawings.push({ route, path, failed, choke: walk?.at, gaps: failed ? obstructions(grid, route, walk?.at) : [] });
     return walk;
   });
+  return { grid, layout, starts, drawings, walks };
+}
+
+function snapshot(scn: Scenario, files: LayoutFiles, routes: Route[]) {
+  const { grid, layout, starts, drawings, walks } = terrainWalks(scn, files, routes);
   return {
     [geometry]: drawings,
     regions: regions(grid),
@@ -153,7 +161,7 @@ function snapshot(scn: Scenario, files: LayoutFiles, routes: Route[]) {
 }
 
 /** Share one unmodified map analysis across all alternatives and repair attempts. */
-function terrainBaseline(before: Scenario, files: LayoutFiles, routes: Route[]) {
+export function terrainBaseline(before: Scenario, files: LayoutFiles, routes: Route[]) {
   for (const r of routes) checkEndpoints(before, r);
   return snapshot(before, files, routes);
 }

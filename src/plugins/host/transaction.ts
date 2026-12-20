@@ -340,10 +340,10 @@ export function runTransaction(store: Store, label: string, build: (tx: EditTran
       if (!loaded) { notes.push(t("healing seams needs the tileset graphics")); return 0; }
       return applyTiles(healTiles(scn, loaded.tileset, unpinnedCells(cells)));
     },
-    healPatches: (cells) => {
+    healPatches: (cells, references) => {
       if (!loaded) { notes.push(t("healing seams needs the tileset graphics")); return { tiles: 0, patches: 0, extraSeamsRemoved: 0 }; }
-      const { changes, patches, extraSeamsRemoved } = healPatches(scn, loaded.tileset, unpinnedCells(cells));
-      return { tiles: applyTiles(changes), patches, extraSeamsRemoved };
+      const { changes, ...report } = healPatches(scn, loaded.tileset, unpinnedCells(cells), references);
+      return { tiles: applyTiles(changes), ...report };
     },
     pin: (cells, on = true) => {
       const before = store.get(archiveExtrasAtom).get(PINS_MEMBER) ?? null;

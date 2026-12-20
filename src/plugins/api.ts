@@ -1184,8 +1184,14 @@ export interface EditTransaction {
    * Heal, then search overlapping 2×2 blocks for neighbouring tiles that fit together.
    * Applies the same restrictions as `heal`. Returns the total tiles changed, the number
    * of blocks improved and how many additional visible seams the block search removed.
+   * Pass [] for contextual blending using this map, or same-tileset examples to also
+   * favour transitions observed there. Contextual blending spares likely hand-laid
+   * tiles when ISOM is available. Without ISOM, handLaidSkipped is null.
    */
-  healPatches(cells: Cells): { tiles: number; patches: number; extraSeamsRemoved: number };
+  healPatches(cells: Cells, references?: readonly PieceMap[]): {
+    tiles: number; patches: number; extraSeamsRemoved: number;
+    context?: { references: number; joins: number; handLaidSkipped: number | null };
+  };
   /**
    * Pin (or with `on` false, unpin) tiles. A pinned tile is left as it is by everything
    * that lays terrain by rule, in the editor and in a transaction alike: `paintIsom`,

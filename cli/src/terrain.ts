@@ -64,11 +64,27 @@ export function terrainOf(api: PluginApi, ref: string | number): TerrainType {
   throw new CliError(t("No terrain is called \"{name}\"", { name: text }), have());
 }
 
+/** Palette categories often only name the ground. Use the installation's
+ * overlay names, including Ice, Desert and Ashworld abbreviations. */
+export function sceneryKind(api: PluginApi, id: number) {
+  const d = api.tileset.raw()?.doodads.byId.get(id);
+  if (!d || d.ramp || d.overlay?.kind === "unit") return;
+  const name = (d.overlay ? api.palette.spriteName("pure", d.overlay.id) : "").toLowerCase();
+  if (/tree|palm|pine|ldbtre|lddtre/.test(name) || /^trees?$/i.test(d.category)) return "trees";
+  if (/bush|shrub|fern|plant|plnt|reed/.test(name) || /^bush(es)?$/i.test(d.category)) return "bushes";
+  if (/rock|boulder|ldrck|hasroc|lalroc/.test(name) || /^rocks?$/i.test(d.category)) return "rocks";
+}
+
+export function sceneryGroup(ref: string | number) {
+  const name = String(ref).trim().toLowerCase();
+  return ["vegetation", "trees", "bushes", "rocks"].includes(name) ? name : undefined;
+}
+
 /**
  * The doodads a name or an id means, any of which will do: one doodad by its id or its name ("Jungle #180"), every
  * doodad of a category by the category's name, every ramp of the tileset by "ramp". An error lists the categories.
  */
-export function doodadsOf(api: PluginApi, ref: string | number): DoodadInfo[] {
+export function doodadsOf(api: PluginApi, ref: string | number, scenery = false): DoodadInfo[] {
   const categories = api.palette.doodadCategories();
   const have = () => t("This tileset's categories are {list}; scmjs map doodads --palette lists the doodads of each.", { list: categories.map((c) => c.name).join(", ") });
   const text = String(ref).trim();
@@ -83,6 +99,15 @@ export function doodadsOf(api: PluginApi, ref: string | number): DoodadInfo[] {
     throw new CliError(t("This tileset has no ramps"), have());
   }
   const all = categories.flatMap((c) => c.doodads);
+  const group = scenery && sceneryGroup(text);
+  if (group) {
+    const match = all.filter((d) => {
+      const kind = sceneryKind(api, d.id);
+      return group === "vegetation" ? kind === "trees" || kind === "bushes" : kind === group;
+    });
+    if (match.length) return match;
+    throw new CliError(t("No {group} could be identified on this tileset. Choose an id or category from map_doodads.", { group }));
+  }
   const named = all.find((d) => sameText(d.name, text));
   if (named) return [named];
   const exact = categories.filter((c) => sameText(c.name, text));
@@ -277,7 +302,12 @@ function rampTrial(api: PluginApi, tx: EditTransaction, route: Route) {
 }
 
 /** Whether StarEdit's rule lets the doodad go with its top-left tile there. */
-const fits = (api: PluginApi, doodad: DoodadInfo, x: number, y: number) => api.query.doodadPlacement(doodad.id, x, y)?.ok === true;
+export const fits = (api: PluginApi, doodad: DoodadInfo, x: number, y: number) => api.query.doodadPlacement(doodad.id, x, y)?.ok === true;
+
+export function putDoodad(tx: EditTransaction, doodad: DoodadInfo, x: number, y: number) {
+  const index = tx.placeDoodad(doodad.id, x, y);
+  return index < 0 ? null : { index, id: doodad.id, name: doodad.name, tileX: x, tileY: y, width: doodad.width, height: doodad.height };
+}
 
 /**
  * Place one of `choices` with its top-left tile at (x, y), or at the nearest tile within `within` tiles where one
@@ -286,11 +316,7 @@ const fits = (api: PluginApi, doodad: DoodadInfo, x: number, y: number) => api.q
  */
 export function placeOneDoodad(api: PluginApi, tx: EditTransaction, choices: readonly DoodadInfo[], x: number, y: number, o: { within?: number; force?: boolean; random: () => number; route?: Route }): (PlacedDoodad & { index: number }) | null {
   const trial = o.route ? rampTrial(api, tx, o.route) : null;
-  const put = (doodad: DoodadInfo, px: number, py: number) => {
-    const index = tx.placeDoodad(doodad.id, px, py);
-    return index < 0 ? null : { index, id: doodad.id, name: doodad.name, tileX: px, tileY: py, width: doodad.width, height: doodad.height };
-  };
-  if (o.force) return put(choices[0], x, y);
+  if (o.force) return putDoodad(tx, choices[0], x, y);
   const order = [...choices];
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(o.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const reach = o.within ?? 0;
@@ -302,10 +328,10 @@ export function placeOneDoodad(api: PluginApi, tx: EditTransaction, choices: rea
     for (const doodad of order) {
       if (spot.x + doodad.width > tx.width || spot.y + doodad.height > tx.height) continue;
       if (!fits(api, doodad, spot.x, spot.y)) continue;
-      if (!trial) return put(doodad, spot.x, spot.y);
+      if (!trial) return putDoodad(tx, doodad, spot.x, spot.y);
       const route = trial(doodad, spot.x, spot.y);
       if (!route) continue;
-      const placed = put(doodad, spot.x, spot.y);
+      const placed = putDoodad(tx, doodad, spot.x, spot.y);
       if (placed) return { ...placed, route };
     }
   }
@@ -328,8 +354,8 @@ export function scatterDoodads(api: PluginApi, tx: EditTransaction, choices: rea
     if (roomX < 0 || roomY < 0) continue;
     const x = cells.x0 + Math.floor(o.random() * (roomX + 1)), y = cells.y0 + Math.floor(o.random() * (roomY + 1));
     if (!fits(api, doodad, x, y)) continue;
-    const index = tx.placeDoodad(doodad.id, x, y);
-    if (index >= 0) placed.push({ index, id: doodad.id, name: doodad.name, tileX: x, tileY: y, width: doodad.width, height: doodad.height });
+    const result = putDoodad(tx, doodad, x, y);
+    if (result) placed.push(result);
   }
   return placed;
 }
@@ -474,7 +500,7 @@ export function printTerrain(name: string, r: TerrainListing, { grid = true } = 
 /* ── Listing the doodads ────────────────────────────────────── */
 
 export interface DoodadRow extends PlacedDoodad { index: number; category: string | null; ramp: boolean }
-export interface PaletteDoodad { id: number; name: string; width: number; height: number; ramp: boolean; ground: string }
+export interface PaletteDoodad { id: number; name: string; width: number; height: number; ramp: boolean; ground: string; scenery?: string }
 
 export interface DoodadListing {
   file: string;
@@ -504,7 +530,7 @@ export async function listDoodads(doc: OpenedMap, file: string, o: { area?: Area
     const { api } = host;
     const scn = doc.scenario;
     const categories = api.palette.doodadCategories();
-    const only = o.category === undefined ? null : new Set(doodadsOf(api, o.category).map((d) => d.id));
+    const only = o.category === undefined ? null : new Set(doodadsOf(api, o.category, true).map((d) => d.id));
     const box = o.area ? areaRect(scn, o.area) : null;
     const doodads: DoodadRow[] = [];
     scn.doodads.forEach((d, index) => {
@@ -515,7 +541,7 @@ export async function listDoodads(doc: OpenedMap, file: string, o: { area?: Area
       doodads.push({ index, id: d.doodadId, name: info?.name ?? t("doodad {id}", { id: d.doodadId }), category: info?.category ?? null, ramp: info?.ramp ?? false, tileX: Math.round(d.x / TILE - width / 2), tileY: Math.round(d.y / TILE - height / 2), width, height });
     });
     const palette = o.palette || only
-      ? categories.flatMap((c) => c.doodads.filter((d) => !only || only.has(d.id)).map((d) => ({ category: c.name, id: d.id, name: d.name, width: d.width, height: d.height, ramp: d.ramp, ground: groundFor(api, d) })))
+      ? categories.flatMap((c) => c.doodads.filter((d) => !only || only.has(d.id)).map((d) => ({ category: c.name, id: d.id, name: d.name, width: d.width, height: d.height, ramp: d.ramp, ground: groundFor(api, d), scenery: sceneryKind(api, d.id) })))
       : null;
     return {
       file, tileset: api.tileset.name(), game: game.label, total: scn.doodads.length, doodads,
@@ -546,7 +572,7 @@ export function printDoodads(name: string, r: DoodadListing, all = false): strin
     lines.push("", `${mark.info} ${t("{n, plural, one {# doodad} other {# doodads}} to place", { n: r.palette.length })}`);
     lines.push(...table([
       [t("id"), t("doodad"), t("size"), t("goes on")].map((h) => pc.dim(h)),
-      ...rows.map((d) => [String(d.id), d.ramp ? `${d.name} ${pc.dim(t("(ramp)"))}` : d.name, `${d.width} × ${d.height}`, d.ground]),
+      ...rows.map((d) => [String(d.id), d.ramp ? `${d.name} ${pc.dim(t("(ramp)"))}` : d.scenery ? `${d.name} (${d.scenery})` : d.name, `${d.width} × ${d.height}`, d.ground]),
     ], 2));
     if (r.palette.length > rows.length) lines.push(pc.dim(`  ${t("… and {n} more (--all lists them)", { n: num(r.palette.length - rows.length) })}`));
   } else {

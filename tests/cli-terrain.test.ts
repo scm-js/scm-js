@@ -50,11 +50,12 @@ describe("terrain and doodad edits: the list", () => {
   });
 
   it("prefers required routes and connected starts over a better looking but broken layout", () => {
-    const score = { failures: 0, blockedRoutes: 0, blockedStarts: 0, disconnectedPairs: 0, lostExpansions: 0, newWarnings: 0, rankSpread: 0, seams: 50, routeLength: 80, changedTiles: 100 };
+    const score = { failures: 0, blockedRoutes: 0, blockedStarts: 0, disconnectedPairs: 0, lostExpansions: 0, newWarnings: 0, rankSpread: 0, missingDecorations: 0, seams: 50, routeLength: 80, changedTiles: 100 };
     expect(compareScores(score, { ...score, failures: 1, seams: 0 })).toBeLessThan(0);
     expect(compareScores({ ...score, failures: 1 }, { ...score, failures: 1, blockedRoutes: 1, routeLength: 0 })).toBeLessThan(0);
     expect(compareScores(score, { ...score, disconnectedPairs: 1, seams: 0 })).toBeLessThan(0);
     expect(compareScores(score, { ...score, rankSpread: 0.2, seams: 0 })).toBeLessThan(0);
+    expect(compareScores(score, { ...score, missingDecorations: 1, seams: 0 })).toBeLessThan(0);
     expect(compareScores(score, { ...score, seams: 49 })).toBeGreaterThan(0);
     expect(compareScores(score, { ...score })).toBe(0);
     expect(explainRank(score, { ...score, failures: 1, seams: 0 })).toMatch(/failed checks.*seams/);
@@ -99,6 +100,16 @@ describe("terrain and doodad edits: the list", () => {
     expect(mask(7, true)).toEqual(mask(7, true));
     expect(mask(7, true)).not.toEqual(mask(8, true));
     expect(mask(7, true)).not.toEqual(mask(7, false));
+  });
+
+  it("accepts bounded scenery options only on scatter edits", () => {
+    const decoration = { ground: 0, near: "Water", distance: 3, clusters: 4, spacing: 0, routeBuffer: 2 };
+    const scatter = { op: "scatter_doodads", doodad: "vegetation", decoration };
+    expect(parseEdits([scatter])).toEqual([scatter]);
+    for (const bad of [{ distance: 0 }, { clusters: 65 }, { spacing: -1 }, { routeBuffer: 0 }, { force: true }]) {
+      expect(() => parseEdits([{ ...scatter, decoration: bad }])).toThrow();
+    }
+    expect(() => parseEdits([{ op: "paint_terrain", terrain: "Dirt", decoration }])).toThrow(/decoration/);
   });
 
   it("takes the four kinds with their fields, and holds each to its own", () => {
@@ -353,6 +364,42 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
     expect(share(await terrain(path), "Dirt")).toBe(4096);
   });
 
+  it("keeps pins, units, existing footprints and starts free even under heavy decoration", async () => {
+    const path = await fresh();
+    const trees = { op: "scatter_doodads", doodad: "trees", count: 2000, seed: 11 };
+    const dry = { dryRun: true };
+    const nowhere = await edit(path, [{ ...trees, decoration: { near: "Water" } }], dry);
+    expect(nowhere.edits[0]).toMatchObject({ placed: [], decoration: { eligibleSites: 0, shortfall: 2000 } });
+    expect((await edit(path, [{ op: "scatter_doodads", doodad: "vegetation", density: 0 }], dry)).modified).toBe(false);
+    for (const [decoration, message] of [[{ distance: 3 }, /near/], [{ ground: "dirt", near: "Dirt" }, /different/]] as const) {
+      expect((await failure(edit(path, [{ ...trees, decoration }], dry))).message).toMatch(message);
+    }
+    expect((await failure(edit(path, [{ ...trees, doodad: "ramp", decoration: {} }], dry))).message).toMatch(/ramps/);
+
+    const start = (await open(path)).doc.scenario.units[0];
+    const x = Math.floor(start.x / 32), y = Math.floor(start.y / 32);
+    const atStart = { x0: x - 4, y0: y - 4, x1: x + 4, y1: y + 4 };
+    const a = await edit(path, [{ ...trees, tiles: atStart }], dry);
+    expect(a.edits[0]).toMatchObject({ placed: [], decoration: { protectedWalks: 1 } });
+    const tiles = { x0: 0, y0: 0, x1: 20, y1: 20 };
+    const r = await edit(path, [
+      { op: "pin_terrain", tiles: { ...tiles, x1: 4 } },
+      { op: "place_unit", unit: "Terran Command Center", player: 1, tileX: 10, tileY: 10, snap: true },
+      { op: "place_doodad", doodad: 127, tileX: 16, tileY: 16 },
+      { ...trees, doodad: 127, tiles, decoration: { spacing: 2 } },
+    ], dry);
+    const result = r.edits[3];
+    if (result.op !== "scatter_doodads") throw new Error("missing scatter result");
+    expect(result.placed.length).toBeGreaterThan(0);
+    expect(result.decoration!.shortfall).toBe(2000 - result.placed.length);
+    for (const { tileX: x, tileY: y, width, height } of result.placed) {
+      expect(x).toBeGreaterThanOrEqual(4);
+      expect(x + width <= 14 || y + height <= 14).toBe(true);
+      expect(x + width <= 7 || x >= 13 || y + height <= 7 || y >= 13).toBe(true);
+    }
+    expect((await open(path)).doc.scenario.doodads).toHaveLength(0);
+  }, 30_000);
+
   it("leaves no blank tiles where water is painted into jungle", async () => {
     const path = await fresh();
     // One pass over a lake inside jungle leaves blank tiles at its shore, where no tile group
@@ -387,6 +434,64 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
       await Promise.all([server.connect(a), client.connect(b)]);
       return { client, call: async (name: string, args: Record<string, unknown>) => (await client.callTool({ name, arguments: args })) as Result };
     }
+
+    it("clusters vegetation along water, preserves inherited crossings and previews the saved trees", async () => {
+      const { client, call } = await connected();
+      try {
+        const path = await fresh();
+        const river = { op: "paint_terrain", terrain: "Water", shape: "path", width: 8, points: [{ x: 0, y: 32 }, { x: 64, y: 32 }] };
+        const routes = [18, 46].map((x) => ({ from: { x, y: 16 }, to: { x, y: 48 }, minWidth: 2, corridor: 3 }));
+        await edit(path, [river, ...routes.map((r) => ({ ...river, terrain: "Dirt", width: 10, points: [r.from, r.to] }))]);
+        const original = readFileSync(path);
+        const { grid } = await terrain(path);
+        const water = grid.rows.flatMap((row, y) => [...row].flatMap((ch, x) => grid.legend[ch] === "Water" ? [{ x, y }] : []));
+        const palette = await call("map_doodads", { path, category: "vegetation" });
+        expect(palette.structuredContent!.palette).toEqual(expect.arrayContaining([expect.objectContaining({ scenery: "trees" })]));
+        const parent = await call("map_terrain_plan", { path, routes, requireConnected: true,
+          edits: [{ op: "pin_terrain", tiles: { x0: 0, y0: 0, x1: 8, y1: 64 } }] });
+        const decoration = { ground: "Dirt", near: "Water", distance: 7, clusters: 3, spacing: 1, routeBuffer: 3 };
+        const args = { path, basePlanId: parent.structuredContent!.planId,
+          edits: [{ op: "scatter_doodads", doodad: "vegetation", count: 12, seed: 4, decoration }] };
+        const plan = await call("map_terrain_plan", args);
+        expect(plan.isError, text(plan)).toBeFalsy();
+        expect(plan.structuredContent).toMatchObject({
+          validation: { failures: [], requireConnected: true, routes, after: { routes: [{ distance: 32 }, { distance: 32 }] } },
+          edits: [{ decoration: { placed: 12, clusters: 3, shortfall: 0, protectedWalks: 3 } }],
+        });
+        type D = { tileX: number; tileY: number; width: number; height: number };
+        const [{ placed }] = plan.structuredContent!.edits as { placed: D[] }[];
+        const used = new Set<number>();
+        for (const d of placed) {
+          let nearest = Infinity;
+          for (let y = d.tileY; y < d.tileY + d.height; y++) for (let x = d.tileX; x < d.tileX + d.width; x++) {
+            expect(grid.legend[grid.rows[y][x]]).toBe("Dirt");
+            expect(x).toBeGreaterThanOrEqual(8);
+            expect(routes.every((r) => Math.abs(x - r.from.x) > 3)).toBe(true);
+            expect(used.has(y * 64 + x)).toBe(false);
+            for (const p of water) nearest = Math.min(nearest, Math.hypot(x - p.x, y - p.y));
+          }
+          expect(nearest).toBeLessThanOrEqual(7);
+          for (let y = d.tileY - 1; y <= d.tileY + d.height; y++) for (let x = d.tileX - 1; x <= d.tileX + d.width; x++) {
+            if (x >= 0 && x < 64) used.add(y * 64 + x);
+          }
+        }
+        const again = await call("map_terrain_plan", args);
+        expect(again.structuredContent!.edits).toEqual(plan.structuredContent!.edits);
+        const options = await call("map_terrain_plan", { ...args, explore: { attempts: 2 } });
+        expect(options.structuredContent!.alternatives).toMatchObject([0, 1].map(() => ({
+          decorations: [{ placed: 12 }], score: { missingDecorations: 0 }, applicable: true,
+        })));
+        const chosen = { path, planId: plan.structuredContent!.planId };
+        const view = { overlay: "none", scale: 8, tiles: { x0: 0, y0: 0, x1: 64, y1: 64 } };
+        const preview = await call("map_terrain_preview", { ...chosen, ...view, compareToBase: true });
+        expect(preview.structuredContent).toMatchObject({ before: { doodadOverlays: 0 }, after: { doodadOverlays: 12 } });
+        expect(readFileSync(path)).toEqual(original);
+        expect((await call("map_terrain_apply", chosen)).isError).toBeFalsy();
+        const saved = await call("map_terrain_inspect", { path, ...view });
+        expect(saved.content[1]).toEqual(preview.content[2]);
+        expect((await open(path)).doc.scenario.doodads).toHaveLength(12);
+      } finally { await client.close(); }
+    }, 30_000);
 
     it("keeps one layout across cosmetic seeds and opens only the missing crossing", async () => {
       const { client, call } = await connected();
@@ -463,6 +568,21 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
           views.push(preview.content[2]);
         }
         expect(new Set(views.map((v) => JSON.stringify(v))).size).toBe(3);
+        const selected = alternatives[1] as typeof alternatives[number] & { repairs: { points: { x: number }[] }[] };
+        const east = selected.repairs.find((e) => e.points[0].x === 46)!;
+        const next = await call("map_terrain_plan", { path, basePlanId: selected.planId, edits: [{ ...east, width: 12 }],
+          routes: [{ ...routes[1], minWidth: 6 }], explore: { attempts: 2, heal: "context" } });
+        expect(next.isError, text(next)).toBeFalsy();
+        expect(next.structuredContent).toMatchObject({
+          refinement: { basePlanId: selected.planId }, alternatives: [{ healing: { context: { joins: expect.any(Number) } } }],
+          validation: { failures: [], requireConnected: true, routes: [{ minWidth: 2 }, { minWidth: 6 }] },
+        });
+        const refined = { ...view, planId: next.structuredContent!.planId, compareToBase: true };
+        const comparison = await call("map_terrain_preview", refined);
+        expect(comparison.content[1]).toEqual(views[1]);
+        expect(comparison.content[2]).not.toEqual(views[1]);
+        const west = await call("map_terrain_preview", { ...refined, tiles: { ...view.tiles, x1: 32 } });
+        expect(west.content[1]).toEqual(west.content[2]);
         expect((await call("map_terrain_apply", { path, planId: alternatives[1].planId })).isError).toBeFalsy();
         expect((await call("map_terrain_inspect", view)).content[1]).toEqual(views[1]);
         expect((await call("map_terrain_apply", { path, planId })).isError).toBe(true);

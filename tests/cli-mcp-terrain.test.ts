@@ -11,6 +11,7 @@ import { createMcpServer } from "../cli/src/mcp";
 import { openMapBytes, writeMapBytes } from "../src/editor/mapFile";
 import { pinsOf } from "../src/editor/pins";
 import { createScenario } from "../src/formats/chk/create";
+import { DDDATA_SIZE } from "../src/formats/tileset/doodads";
 import { patchTilesetFiles, seamTilesetFiles } from "./support/seamTileset";
 
 const tiles = { x0: 15, y0: 8, x1: 16, y1: 12 };
@@ -29,7 +30,17 @@ async function plan(edits: unknown[] = [pin, heal]) {
 beforeEach(async () => {
   starcraft = mkdtempSync(join(tmpdir(), "scmjs-test-terrain-"));
   const archive = new Creator({});
-  for (const [ext, data] of Object.entries(seamTilesetFiles())) archive.addFile(`tileset\\jungle.${ext}`, data);
+  // One synthetic two-tile decoration (id 0) that requires group 2 on both cells.
+  const jungle = seamTilesetFiles();
+  const cv5 = new Uint8Array(5 * 52), dd = new Uint8Array(DDDATA_SIZE);
+  cv5.set(jungle.cv5);
+  const group = cv5.subarray(4 * 52);
+  group[0] = 1;
+  group[14] = 2; group[16] = 1;
+  group[20] = 3; group[22] = 3;
+  dd[0] = 2; dd[2] = 2;
+  archive.addFile("tileset\\jungle\\dddata.bin", dd);
+  for (const [ext, data] of Object.entries({ ...jungle, cv5 })) archive.addFile(`tileset\\jungle.${ext}`, data);
   for (const [ext, data] of Object.entries(patchTilesetFiles())) archive.addFile(`tileset\\badlands.${ext}`, data);
   writeFileSync(join(starcraft, "StarDat.mpq"), archive.write());
   writeFileSync(join(starcraft, "BrooDat.mpq"), new Creator({}).write());
@@ -45,6 +56,24 @@ beforeEach(async () => {
   await Promise.all([server.connect(a), client.connect(b)]);
 });
 afterEach(async () => { vi.restoreAllMocks(); await client.close(); });
+
+it("respects a pin under the second tile of a decoration and reports a crowded area's shortfall", async () => {
+  const scatter = { op: "scatter_doodads", doodad: 0, tiles: { x0: 14, y0: 8, x1: 20, y1: 9 },
+    count: 4, decoration: { spacing: 0, clusters: 1 }, seed: 2 };
+  const result = await call("map_terrain_plan", { starcraft, edits: [pin, scatter] });
+  expect(result.isError, text(result)).toBeFalsy();
+  expect(result.structuredContent).toMatchObject({
+    edits: [{ tiles: 1 }, { decoration: { target: 4, eligibleSites: 3, clusters: 1, protectedWalks: 0 } }],
+    validation: { failures: [] },
+  });
+  const r = (result.structuredContent!.edits as { placed: { tileX: number }[]; decoration: { shortfall: number } }[])[1];
+  expect(r.placed.length).toBeGreaterThan(0);
+  expect(r.placed.every((d) => d.tileX >= 16 && d.tileX <= 18)).toBe(true);
+  expect(r.decoration.shortfall).toBe(4 - r.placed.length);
+  const dry = await call("map_edit", { starcraft, edits: [pin, scatter], dryRun: true });
+  expect(dry.structuredContent!.edits).toEqual(result.structuredContent!.edits);
+  expect(readFileSync(path)).toEqual(original);
+});
 
 it("counts joins crossing a crop once, renders the area at native scale and bounds the details", async () => {
   const result = await call("map_terrain_inspect", { starcraft, tiles, limit: 2 });
@@ -133,6 +162,62 @@ it("keeps a failed requirement attached to its plan, including for a separate ou
   expect(text(await call("map_terrain_apply", { planId }))).toContain("Route 1 is blocked");
   expect(readFileSync(path)).toEqual(original);
   expect(() => readFileSync(out)).toThrow(/ENOENT/);
+});
+
+it("refines a cached plan without replaying its edits, preserving pins, exact previews and source checks", async () => {
+  const basePlanId = await plan([pin]);
+  const args = { basePlanId, edits: [heal] };
+  const child = await call("map_terrain_plan", args);
+  expect(child.isError, text(child)).toBeFalsy();
+  expect(child.structuredContent).toMatchObject({
+    delta: { tiles: 3, pins: 1 }, refinement: { basePlanId, delta: { tiles: 3, pins: 0 } },
+    edits: [{ op: "heal_terrain", pinned: 1 }],
+  });
+  const planId = child.structuredContent!.planId;
+  const view = { tiles, overlay: "protection" };
+  const a = await call("map_terrain_preview", { ...view, planId: basePlanId });
+  const b = await call("map_terrain_preview", { ...view, planId, compareToBase: true });
+  const c = await call("map_terrain_preview", { ...view, planId });
+  expect(images(b)).toEqual([images(a)[1], images(c)[1]]);
+  expect(b.structuredContent).toMatchObject({ delta: { tiles: 3, pins: 0 } });
+  expect((await call("map_terrain_preview", { planId: basePlanId, compareToBase: true })).isError).toBe(true);
+  const noop = await call("map_terrain_plan", { basePlanId: planId, edits: [pin] });
+  expect(noop.structuredContent).toMatchObject({ modified: true, refinement: { delta: { tiles: 0, pins: 0 } } });
+  expect(readFileSync(path)).toEqual(original);
+  expect((await call("map_terrain_apply", { planId: noop.structuredContent!.planId })).isError).toBeFalsy();
+  expect(images(await call("map_terrain_inspect", { starcraft, ...view }))[0]).toBe(images(c)[1]);
+  expect(text(await call("map_terrain_plan", args))).toMatch(/changed/);
+});
+
+it("keeps failed checks and connectivity when branching from a preview-only result", async () => {
+  const route = { from: { x: 5, y: 4 }, to: { x: 19, y: 10 }, minWidth: 2 };
+  const p = await call("map_terrain_plan", { starcraft, edits: [pin], requireConnected: true, routes: [route] });
+  const basePlanId = p.structuredContent!.planId;
+  const child = await call("map_terrain_plan", { basePlanId, edits: [heal], routes: [{ ...route, minWidth: 1 }], requireConnected: false });
+  expect(child.structuredContent).toMatchObject({ validation: { requireConnected: true, routes: [route],
+    failures: expect.arrayContaining(["Route 1 is blocked."]) } });
+  expect((await call("map_terrain_apply", { planId: child.structuredContent!.planId })).isError).toBe(true);
+  expect(readFileSync(path)).toEqual(original);
+});
+
+it("confines and deduplicates blend examples, leaving the original and examples untouched", async () => {
+  const sample = join(starcraft, "example.scx");
+  writeFileSync(sample, original);
+  const args = { starcraft, edits: [pin, { ...heal, strategy: "context" }] };
+  const proposal = await call("map_terrain_plan", { ...args, blendFrom: [sample, path, sample] });
+  expect(proposal.isError, text(proposal)).toBeFalsy();
+  expect(proposal.structuredContent).toMatchObject({
+    edits: [{}, { strategy: "context", pinned: 1, context: { references: 1, joins: expect.any(Number), handLaidSkipped: 3 } }],
+    delta: { tiles: 0, pins: 1, gameplayTiles: 0 },
+  });
+  for (const name of ["-", join(starcraft, "..", "outside.scx"), "https://scmjs.dev/m/abc"]) {
+    expect((await call("map_terrain_plan", { ...args, blendFrom: [name] })).isError).toBe(true);
+  }
+  expect(readFileSync(path)).toEqual(original);
+  expect(readFileSync(sample)).toEqual(original);
+  const wrong = createScenario({ name: "Badlands", era: 0, width: 32, height: 32 });
+  writeFileSync(sample, await writeMapBytes(wrong, { format: "scx" }));
+  expect(text(await call("map_terrain_plan", { ...args, blendFrom: [sample] }))).toMatch(/same tileset/);
 });
 
 it("collapses equivalent alternatives without expanding an explicit heal or changing the file", async () => {

@@ -264,7 +264,7 @@ export function mapGround(scn: Scenario, tileset: Tileset, units: UnitsDat | nul
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 1000) / 10 : 0);
-const tileOf = (cell: number, w: number): TilePoint => ({ x: Math.floor((cell % w) / CELLS_PER_TILE), y: Math.floor(Math.floor(cell / w) / CELLS_PER_TILE) });
+export const tileOf = (cell: number, w: number): TilePoint => ({ x: Math.floor((cell % w) / CELLS_PER_TILE), y: Math.floor(Math.floor(cell / w) / CELLS_PER_TILE) });
 
 /* ── The analysis ─────────────────────────────────────────────── */
 

@@ -62,7 +62,7 @@ export function noPipe(...paths: (string | undefined)[]): void {
 }
 
 /** The arguments that name a file or folder on this computer (`starcraft`, the game's own folder, is not confined). */
-const PATH_ARGS = ["path", "out", "a", "b", "paths", "replays", "baseline", "mod", "map", "bot", "folder", "folders", "replay", "plugin", "tests"] as const;
+const PATH_ARGS = ["path", "out", "a", "b", "paths", "blendFrom", "replays", "baseline", "mod", "map", "bot", "folder", "folders", "replay", "plugin", "tests"] as const;
 
 /**
  * A path a tool was given that is outside `root`, the folder the tools work in (the one the server was started in, or
@@ -101,8 +101,8 @@ export type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 /** Runs `fn` as a tool: its lines become the result, a CliError the error text. */
 export const tool = <T>(fn: (args: T, extra: Extra) => Promise<CallToolResult>, root: string | null = null) => async (args: T, extra: Extra): Promise<CallToolResult> => {
   try {
-    const a = args as { path?: string; out?: string; a?: string; b?: string; paths?: string[] };
-    noPipe(a.path, a.out, a.a, a.b, ...(a.paths ?? []));
+    const a = args as { path?: string; out?: string; a?: string; b?: string; paths?: string[]; blendFrom?: string[] };
+    noPipe(a.path, a.out, a.a, a.b, ...(a.paths ?? []), ...(a.blendFrom ?? []));
     const web = root === null ? null : webLinkArg(args as Record<string, unknown>);
     if (web !== null) throw new CliError(`${web} is a link, and the tools read files in the folder they work in (${root})`, "The person can download it with scmjs library get, or start the server with scmjs mcp --allow-outside, which lets the tools read scmjs.dev links too.", 2);
     const outside = root === null ? null : outsideRoot(args as Record<string, unknown>, root);

@@ -128,7 +128,7 @@ export {
   type BorderRecord,
 } from "../../src/editor/modTerrain/borderRecord";
 export { applyChanges, type TileChange } from "../../src/editor/terrain";
-export { checkDoodadPlacement, placeDoodad, applyDoodadChanges, DEFAULT_DOODAD_PLACEMENT, type DoodadPlacementOptions, type DoodadEdit } from "../../src/editor/doodads";
+export { checkDoodadPlacement, doodadFootprint, overlaySpriteIndex, placeDoodad, applyDoodadChanges, DEFAULT_DOODAD_PLACEMENT, type DoodadPlacementOptions, type DoodadEdit } from "../../src/editor/doodads";
 export { symmetryImages, mirroredOwner, type SymmetryMode, type SymmetryImage } from "../../src/editor/symmetry";
 // A tileset as its sheet (a group a row, 16 slots wide): blocks picked from it and laid, once or as a pattern; the pieces
 // maps lay whole, cut from the maps' evidence a join of the sheet at a time; the same tile twice (picture and flags) and
@@ -177,6 +177,7 @@ export {
   datToText, datFromText, parseDatText, DatTextError, type DatFile, type DatLayout, type DatRow, type DatShape, type DecodeDatOptions, type DatFromTextOptions, type DatTextEntry, type DatToTextOptions,
 } from "../../src/formats/dat/table";
 export { decodeTblFile, encodeTblFile, tblToText, tblFromText, tblEscape, tblUnescape, type TblFile } from "../../src/formats/dat/tblFile";
+export { decodeGrp, drawGrpFrame } from "../../src/formats/dat/grp";
 export { decodeGrpImage, encodeGrpImage, encodeGrpFrame, encodeGrpLine, frameFromPicture, framePicture, opaqueBox, type GrpImage, type GrpFramePixels } from "../../src/formats/dat/grpFile";
 export { decodePcxImage, encodePcxImage, type PcxImage } from "../../src/formats/dat/pcxFile";
 export { decodeLoFile, encodeLoFile, loToText, loFromText, type LoOverlays, type EncodeLoOptions } from "../../src/formats/dat/loFile";

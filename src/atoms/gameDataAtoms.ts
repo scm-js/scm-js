@@ -13,8 +13,6 @@ import { mergedStorage } from "../app/storage";
  */
 export const gameDataSourceAtom = atom<AssetSource | null>(null);
 export const gameDataRevisionAtom = atom(0);
-/** Bumped when a plugin changes how the data set's unit types are grouped (`palette.setDataSetGroups`): the lists regroup without reloading game data. */
-export const unitGroupsRevisionAtom = atom(0);
 
 /**
  * The races the data set in use declares (empty for the game's own): its source's profile carries them, so a

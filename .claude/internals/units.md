@@ -278,8 +278,18 @@ race (group flags) / building / hero flags no longer fit StarEdit's group for th
 `UNIT_GROUPS`' labels: race groups' Units = !building !hero, Buildings = building, Heroes = hero; the neutral groups
 take any neutral). `starEditUnitGroups()` is `UNIT_GROUPS` less those ids (the same object when none moved);
 `dataSetUnitGroups()` lists them first in id order under the set's heading. The palette, `shownUnitGroups` (object
-dialogs, Unit Settings, the trigger unit pick) and `api.palette.unitGroups` read it. A plugin's
-`palette.setDataSetGroups` groups replace this (filtered to the set's ids; an empty result falls back). Why "renamed": a Remastered or
+dialogs, Unit Settings, the trigger unit pick) and `api.palette.unitGroups` read it. **Declared races' units:** a
+`DataSetRace` may carry `units` (`formats/mod/races.ts#raceUnitIds` reads it: whole numbers 0–65535, once each;
+`@scm-js/mod`'s `normalizeRace` keeps unknown fields, so it rides through `mod.json`, the kept races table, `setRaces`
+and `mod unpack` untouched). `dataSetUnitGroups()` reads `data/races.ts#dataSetRaces()` (installed by
+`setAssetSource`, so always the set in use) and puts each race that lists types first — "<name> Units", "<name>
+Buildings", in the race's own order, `dataSetRace`/`building` set on the group so `unitGroupLabel` can translate the
+suffix — then the default groups less the claimed ids; a claimed id below 228 also leaves `starEditUnitGroups()`.
+Building = the catalogue's `buildings` set (every units.dat building, read with the catalogue), else the extended
+entry, else membership of a StarEdit "… Buildings" group (no catalogue: the game's own shape). A type two races list
+goes to the lower byte; ids ≥ `unitTypeCount()` are dropped. The palettes re-memo on `dataSetRacesAtom`. A map's
+`scmjs\dataset.json` (`mapDataSet.ts#dataSetOf`) strips `units`. This replaced #331's `palette.setDataSetGroups`
+before any release (a global grouping, not tied to a data set). Why "renamed": a Remastered or
 StarEdit profile is not the default profile but has the game's data, whose flags do not fit StarEdit's groups either
 (turrets are Terran, the Overmind is in Special) — keyed on the names, the game's data moves nothing under any profile.
 The catalogue exists for a 228-type set that moved something. Cosmonarchy: Liiralisk (112) and Manifold (16) under

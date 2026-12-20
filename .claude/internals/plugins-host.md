@@ -177,10 +177,11 @@ never call `checkPlacement`, so no rule is asked there. The context is the live 
 `ReadonlyScenario`. A rule that calls `query.placement` recurses until the stack overflows, which the `try` around
 each rule turns into "no objection". The host wraps every plugin's rule in `palette.ts#guardedPlacementRule`, which
 logs the first throw under the plugin's name (`logError`, so it counts as a plugin error) and none after it: the ghost
-asks on every pointer move. The `try` in `checkPlacement` stays as the backstop for a rule registered without the host. `palette.setDataSetGroups` sets
-`units.ts#setPluginDataSetGroups`, which `dataSetUnitGroups()` prefers (filtered to the set's ids); it bumps
-`unitGroupsRevisionAtom`, which `PalettePanel` reads, **not** `gameDataRevisionAtom` (that reloads tilesets,
-unit art and sounds and fires other plugins' events). Both disposers go in the plugin's bag.
+asks on every pointer move. The `try` in `checkPlacement` stays as the backstop for a rule registered without the host.
+Its disposer goes in the plugin's bag. #331 also added `palette.setDataSetGroups` (one global grouping, not tied to a
+data set: every mod's own types start at 228, so a grouping made for one mod relabelled the next); it was taken out
+before a release in favour of `DataSetRace.units` through `gameData.setRaces`, which is kept per data set id (see
+`units.md`).
 
 A plugin writes to the map in exactly the three ways the editor itself does, and the API names
 them: `document.edit` (terrain and objects, one `HistoryEntry`), **`document.update`**

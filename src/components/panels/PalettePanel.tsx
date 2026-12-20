@@ -52,7 +52,7 @@ import {
   viewFlagsAtom,
   type EditorLayer,
 } from "../../atoms/editorAtoms";
-import { gameDataRevisionAtom, gameDataSourceAtom, unitGroupsRevisionAtom } from "../../atoms/gameDataAtoms";
+import { dataSetRacesAtom, gameDataRevisionAtom, gameDataSourceAtom } from "../../atoms/gameDataAtoms";
 import { openDialogAtom } from "../../atoms/uiAtoms";
 import { locationsAtom, scenarioAtom, terrainRevisionAtom } from "../../atoms/documentAtoms";
 import { isAnywhereIntact, locationCapacity, locationName } from "../../editor/locations";
@@ -62,7 +62,7 @@ import { ALL_FOG_PLAYERS, FOG_PLAYERS, fogCount, playerBit } from "../../editor/
 import { useFogTools } from "../../hooks/useFogTools";
 import { TILESET_BY_ID } from "../../data/tilesets";
 import { displayColorHex } from "../../data/players";
-import { dataSetUnitGroups, RACE_LABEL, starEditUnitGroups, unitLabel, type RaceKey, type UnitGroup } from "../../data/units";
+import { dataSetUnitGroups, RACE_LABEL, starEditUnitGroups, unitGroupLabel, unitLabel, type RaceKey, type UnitGroup } from "../../data/units";
 import { SPRITE_COUNT, spriteCatalogue, spriteLabel } from "../../data/sprites";
 import { SpriteFlag } from "../../formats/chk/sections/objects";
 import type { SpriteKind } from "../../editor/sprites";
@@ -296,7 +296,8 @@ function UnitPalette() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({ "Terran Units": true, "Special": true });
   const dataRevision = useAtomValue(gameDataRevisionAtom);
-  const groupsRevision = useAtomValue(unitGroupsRevisionAtom);
+  // The races the data set declares group its types (their `units`): a change regroups the lists.
+  const races = useAtomValue(dataSetRacesAtom);
   const dataSet = useAtomValue(gameDataSourceAtom)?.profile.name ?? "";
   const { loaded: assets } = useUnitAssets();
 
@@ -309,9 +310,9 @@ function UnitPalette() {
     return [matching(starEditUnitGroups()), matching(dataSetUnitGroups())];
     // The revision and the tables are dependencies for the names and the data set's types: they follow the loaded data set.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, dataRevision, groupsRevision, assets]);
+  }, [query, dataRevision, races, assets]);
 
-  const races: RaceKey[] = ["terran", "zerg", "protoss", "neutral"];
+  const gameRaces: RaceKey[] = ["terran", "zerg", "protoss", "neutral"];
 
   return (
     <>
@@ -334,7 +335,7 @@ function UnitPalette() {
         {option("snapToGrid", t("Snap to grid"), t("Buildings snap their placement box to the tile grid, as StarEdit always does, and everything else snaps its centre to the nearest tile centre. When this is off, both land exactly at the pointer. View ▸ Grid Settings has the doodad and location snaps."))}
       </div>
       <div className="palette-scroll tree">
-        {races.map((race) => {
+        {gameRaces.map((race) => {
           const rg = groups.filter((g) => g.race === race);
           if (rg.length === 0) return null;
           return (
@@ -378,7 +379,7 @@ function UnitPalette() {
                 <div key={key}>
                   <div className="node" style={{ paddingLeft: 12 }} onClick={() => setOpen({ ...open, [key]: !isOpen })}>
                     <span className="twisty">{isOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}</span>
-                    <span className="dim">{translate(g.label)}</span>
+                    <span className="dim">{unitGroupLabel(g)}</span>
                     <span className="faint" style={{ marginLeft: "auto", fontSize: 10 }}>{g.units.length}</span>
                   </div>
                   {isOpen && g.units.map((id) => (
@@ -459,11 +460,11 @@ function SpritePalette() {
     const cat = spriteCatalogue(assets);
     return cat.groups.map((g) => ({ label: g.label, items: g.ids.map((id) => ({ id, label: cat.entries[id].label })) }));
   }, [assets]);
-  // `assets` for the names, which follow the loaded data set.
+  const races = useAtomValue(dataSetRacesAtom);
+  // `assets` and the declared races: the data set's types are grouped by the races that list them. (The picker
+  // translates StarEdit's English labels itself; a declared race's heading comes already in the language in use.)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const groupsRevision = useAtomValue(unitGroupsRevisionAtom);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision regroups the data set's types
-  const unitGroups = useMemo<PickerGroup[]>(() => [...starEditUnitGroups(), ...dataSetUnitGroups()].map((g) => ({ label: g.label, items: g.units.map((id) => ({ id, label: unitLabel(id) })) })), [assets, groupsRevision]);
+  const unitGroups = useMemo<PickerGroup[]>(() => [...starEditUnitGroups(), ...dataSetUnitGroups()].map((g) => ({ label: g.dataSetRace === undefined ? g.label : unitGroupLabel(g), items: g.units.map((id) => ({ id, label: unitLabel(id) })) })), [assets, races]);
 
   const pick = (k: SpriteKind, id: number) => { setKind(k); (k === "pure" ? setActive : setActiveUnit)(id); setPlacing(true); };
   const activeId = kind === "pure" ? active : activeUnit;

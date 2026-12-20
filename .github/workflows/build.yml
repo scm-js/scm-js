@@ -158,7 +158,7 @@ env:
   NODE_VERSION: 22
   # The Node the single executables of `scmjs` carry (`cli-binary`): 24 or newer, whose
   # single executable imports files from disk (TypeScript, plugins, the engine's runners).
-  SEA_NODE_VERSION: 24
+  SEA_NODE_VERSION: 24.22.3
 
 jobs:
   channel:

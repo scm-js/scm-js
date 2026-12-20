@@ -48,6 +48,10 @@ const indices = z.array(upTo(0xffff)).min(1).optional();
 const terrainRef = z.union([z.string().min(1), upTo(0xffff)]);
 const doodadRef = z.union([z.string().min(1), upTo(0xffff)]);
 const share = z.number().min(0).max(1);
+const width = z.number().min(2).max(128).optional();
+export const tilePoint = z.strictObject({ x: tile, y: tile });
+const points = z.array(tilePoint.extend({ width })).min(2).max(64).optional();
+const brush = { points, width, curve: z.boolean().optional(), roughness: z.number().min(0).max(8).optional() };
 const seed = upTo(0xffffffff).optional();
 const whichUnits = { indices, where: z.strictObject({ unit: unitRef.optional(), player: player.optional(), ...area }).optional() };
 
@@ -65,8 +69,8 @@ const OPS = {
   set_fog: { players: z.array(z.number().int().min(1).max(8)).min(1), mode: z.enum(["fog", "clear"]), ...area },
   heal_terrain: { ...area, strategy: z.enum(["multi", "single"]).optional() },
   pin_terrain: { ...area, on: z.boolean().optional(), handLaid: z.boolean().optional() },
-  paint_terrain: { terrain: terrainRef, ...area, shape: z.enum(SHAPES).optional(), cover: share.optional(), grain: z.number().int().min(2).max(64).optional(), seed, symmetry: z.enum(SYMMETRIES).optional() },
-  place_doodad: { doodad: doodadRef, tileX: tile, tileY: tile, within: z.number().int().min(0).max(32).optional(), force: z.boolean().optional(), seed },
+  paint_terrain: { terrain: terrainRef, ...area, shape: z.enum(SHAPES).optional(), cover: share.optional(), grain: z.number().int().min(2).max(64).optional(), seed, symmetry: z.enum(SYMMETRIES).optional(), ...brush },
+  place_doodad: { doodad: doodadRef, tileX: tile.optional(), tileY: tile.optional(), points: z.array(tilePoint).length(2).optional(), within: z.number().int().min(0).max(32).optional(), force: z.boolean().optional(), seed },
   scatter_doodads: { doodad: doodadRef, ...area, count: z.number().int().min(1).max(2000).optional(), density: share.optional(), seed },
   remove_doodads: { indices, where: z.strictObject({ doodad: doodadRef.optional(), ...area }).optional() },
 } as const;
@@ -94,7 +98,10 @@ export const EDIT = z.discriminatedUnion("op", [
   editOf("place_unit"), editOf("move_units"), editOf("update_units"), editOf("remove_units"),
   editOf("add_location"), editOf("edit_location"), editOf("remove_locations"),
   editOf("place_sprite"), editOf("remove_sprites"), editOf("set_fog"),
-  editOf("heal_terrain"), editOf("pin_terrain"), editOf("paint_terrain"), editOf("place_doodad"), editOf("scatter_doodads"), editOf("remove_doodads"),
+  editOf("heal_terrain"), editOf("pin_terrain"), editOf("paint_terrain"), editOf("place_doodad").superRefine((e, ctx) => {
+    if (e.points && e.tileX === undefined && e.tileY === undefined) return;
+    for (const key of ["tileX", "tileY"] as const) if (e[key] === undefined) ctx.addIssue({ code: "custom", path: [key], message: t("Give tileX and tileY or two ramp endpoints.") });
+  }), editOf("scatter_doodads"), editOf("remove_doodads"),
 ], { error: () => NOT_AN_OP });
 
 export type MapEdit = z.infer<typeof EDIT>;
@@ -130,7 +137,7 @@ export const EDIT_ARGUMENT = z.strictObject({
   on: z.boolean().optional().describe("pin_terrain: false to unpin"),
   handLaid: z.boolean().optional().describe("pin_terrain: only tiles the isometric lattice cannot reproduce"),
   terrain: terrainRef.optional().describe("a terrain of the tileset: its name, or its id as map_terrain lists it"),
-  shape: z.enum(SHAPES).optional(), cover: share.optional().describe("paint_terrain: the share of the area to paint, in patches"), grain: z.number().int().min(2).max(64).optional().describe("the size of a patch, about, in tiles"),
+  ...brush, shape: z.enum(SHAPES).optional(), cover: share.optional().describe("paint_terrain: the share of the area to paint, in patches"), grain: z.number().int().min(2).max(64).optional().describe("the size of a patch, about, in tiles"),
   seed: seed.describe("repeatable tile variations, patches and scatter (default 1 for painting)"), symmetry: z.enum(SYMMETRIES).optional(),
   doodad: doodadRef.optional().describe("a doodad's id or name, a category's name for any of its doodads, or \"ramp\""),
   within: z.number().int().min(0).max(32).optional().describe("place_doodad: tiles to look around for a place it fits"), force: z.boolean().optional(),
@@ -526,9 +533,9 @@ function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit
         if (e.cover === undefined && e.grain !== undefined) refuse(t("`grain` shapes the patches of `cover`. Give `cover` too, the share of the area to paint."));
         const box = boxOf(tx, e);
         const cells = box ? tileRect(box) : { x0: 0, y0: 0, x1: tx.width, y1: tx.height };
-        const diamonds = strokeDiamonds(api, tx, cells, { shape: e.shape, cover: e.cover, grain: e.grain, seed: e.seed, symmetry: e.symmetry });
+        const diamonds = strokeDiamonds(api, tx, cells, e);
         if (!diamonds.length) refuse(t("the area is smaller than one diamond of the lattice (four tiles by two): nothing would be painted"));
-        const painted = tx.paintIsomDiamonds(diamonds, type.id, seeded(e.seed ?? 1));
+        const painted = tx.paintIsomDiamonds(diamonds, type.id, seeded(e.seed ?? 1), !!e.points);
         if (!painted) return refuse(t("The isometric brush cannot paint {terrain} on this tileset.", { terrain: type.name }));
         results.push({ op: e.op, terrain: type.name, id: type.id, diamonds: diamonds.length, refused: 0, ...painted });
         break;
@@ -536,10 +543,17 @@ function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit
       case "place_doodad": {
         const choices = doodadsOf(api, e.doodad);
         if (e.force && (choices.length > 1 || e.within)) refuse(t("`force` places one doodad exactly where it is told: name it by its id, without `within`"));
-        const placed = placeOneDoodad(api, tx, choices, e.tileX, e.tileY, { within: e.within, force: e.force, random: chanceOf(e.seed) });
+        const route = e.points && { from: e.points[0], to: e.points[1] };
+        if (route && (e.force || !choices.every((d) => d.ramp))) refuse(t("Two endpoints require a ramp without force."));
+        // A ramp's top-left tile usually lies a few tiles above and left of the crossing.
+        const x = e.tileX ?? Math.max(0, Math.floor((route!.from.x + route!.to.x - choices[0].width) / 2));
+        const y = e.tileY ?? Math.max(0, Math.floor((route!.from.y + route!.to.y - choices[0].height) / 2));
+        const within = e.within ?? (route ? 8 : 0);
+        const placed = placeOneDoodad(api, tx, choices, x, y, { within, route, force: e.force, random: chanceOf(e.seed) });
         if (!placed) {
+          if (route) refuse(t("No ramp fits and opens or shortens the route. Check the endpoints and nearby cliff shape."));
           const what = choices.length === 1 ? choices[0].name : t("none of the {n} doodads of {name}", { n: choices.length, name: String(e.doodad) });
-          const where = e.within ? t("within {n} tiles of {x},{y}", { n: e.within, x: e.tileX, y: e.tileY }) : t("at {x},{y}", { x: e.tileX, y: e.tileY });
+          const where = e.within ? t("within {n} tiles of {x},{y}", { n: e.within, x, y }) : t("at {x},{y}", { x, y });
           throw new CliError(
             choices.length === 1 ? t("{doodad} does not fit {where}: it goes on {ground}", { doodad: what, where, ground: groundFor(api, choices[0]) }) : t("{doodad} fits {where}", { doodad: what, where }),
             e.within ? t("map_terrain shows what ground is where.") : t("`within` looks around for a place it fits; `force` places it whatever is under it."),
@@ -621,7 +635,7 @@ export async function prepareEdits(input: Input, doc: OpenedMap, edits: readonly
     const after = host.document();
     const name = input.name;
     const outcome: MapEditOutcome = { edits: results, modified, diff: modified ? diffMaps({ name, doc: before }, { name: options.out && options.out !== STDIO ? options.out : name, doc: after }) : null, game, written: null };
-    return { before, after, outcome, tileset: host.api.tileset.raw()?.tileset };
+    return { before, after, outcome, tileset: host.api.tileset.raw()?.tileset, units: options.terrainPlan ? host.api.data.units() : null };
   } finally {
     host.dispose();
   }
@@ -652,7 +666,7 @@ export function editLine(r: EditResult): string {
       if (r.why) parts.push(({ pinned: t("pinned tiles"), none: t("no visible seams"), doodad: t("on placed doodads"), noMatch: t("no matching tile") })[r.why]);
       return parts.join(dot);
     }
-    case "paint_terrain": return `${r.terrain}${dot}${t("{n, plural, one {# tile} other {# tiles}} changed", { n: r.tiles })}${r.kept ? dot + t("{n} pinned tiles spared", { n: r.kept }) : ""}`;
+    case "paint_terrain": return `${r.terrain}${dot}${t("{n, plural, one {# tile} other {# tiles}} changed", { n: r.tiles })}${r.kept ? dot + t("{n} protected tiles spared", { n: r.kept }) : ""}`;
     case "place_doodad": return `${r.name}${dot}${r.tileX},${r.tileY}${dot}${r.width} × ${r.height}${dot}${r.index === null ? t("removed again") : t("doodad {index}", { index: r.index })}`;
     case "scatter_doodads": return r.placed.length ? t("{n, plural, one {# doodad} other {# doodads}} placed", { n: r.placed.length }) + (r.asked !== null && r.placed.length < r.asked ? pc.yellow(` ${t("(of {n} asked for: no more fit)", { n: r.asked })}`) : "") : pc.yellow(t("no doodad fits there"));
     case "remove_doodads": return r.matched ? t("{n, plural, one {# doodad} other {# doodads}} removed", { n: r.changed }) : pc.yellow(t("no doodad matches"));

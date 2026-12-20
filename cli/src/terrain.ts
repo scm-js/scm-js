@@ -8,6 +8,9 @@
  * Coordinates are tiles. A diamond of the isometric lattice is four tiles wide and two high, centred on the corner
  * of tile (2x, y), so an area is painted to the nearest diamond and its edge is the brush's, not the rectangle's.
  */
+import { placeDoodad } from "../../src/editor/doodads";
+import { walkingGrid } from "./analyze";
+import { checkEndpoints, measureRoute, type Route } from "./terraincheck";
 import type { OpenedMap } from "../../src/editor/mapFile";
 import { t } from "./i18n";
 import { areaRect, tileRect, TILE, type Area, type TileRect } from "./objects";
@@ -21,7 +24,7 @@ type Diamond = ReturnType<PluginApi["terrain"]["diamondAt"]>;
 /** The symmetries a stroke can be repeated under, by the editor's names for them (Tools ▸ Symmetry). */
 export const SYMMETRIES = ["h", "v", "hv", "rot180", "rot90", "diag", "adiag"] as const;
 export type Symmetry = (typeof SYMMETRIES)[number];
-export const SHAPES = ["rect", "ellipse"] as const;
+export const SHAPES = ["rect", "ellipse", "polygon", "path"] as const;
 export type Shape = (typeof SHAPES)[number];
 
 /* ── The game behind the host ───────────────────────────────── */
@@ -135,8 +138,14 @@ function noise(seed: number, grain: number): (x: number, y: number) => number {
 
 /* ── Painting ───────────────────────────────────────────────── */
 
+export interface BrushPoint { x: number; y: number; width?: number }
+
 export interface Stroke {
   shape?: Shape;
+  points?: BrushPoint[];
+  width?: number;
+  curve?: boolean;
+  roughness?: number;
   /** The share of the area to paint, in patches (0 to 1); the whole area without it. */
   cover?: number;
   /** How large a patch is, about, in tiles. */
@@ -145,13 +154,68 @@ export interface Stroke {
   symmetry?: Symmetry;
 }
 
+/** Catmull-Rom interpolation through the waypoints, with linear changes of width. */
+function curvedPath(points: BrushPoint[], width: number): BrushPoint[] {
+  const samples: BrushPoint[] = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const b = points[i - 1], c = points[i], a = points[i - 2] ?? b, d = points[i + 1] ?? c;
+    const steps = Math.min(20, Math.max(4, Math.ceil(Math.hypot(c.x - b.x, c.y - b.y) / 2)));
+    for (let j = 1; j <= steps; j++) {
+      const t = j / steps;
+      const point = (k: "x" | "y") => b[k] + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + t * (3 * (b[k] - c[k]) + d[k] - a[k])));
+      samples.push({ x: point("x"), y: point("y"), width: (1 - t) * (b.width ?? width) + t * (c.width ?? width) });
+    }
+  }
+  return samples;
+}
+
+/** A signed distance from the polygon or path boundary, in tiles. For a path,
+ * project onto each segment and interpolate the radius at that point. */
+export function freeformStroke(stroke: Stroke, mapWidth: number, mapHeight: number) {
+  const polygon = stroke.shape === "polygon";
+  const points = stroke.points ?? [];
+  if (points.length < (polygon ? 3 : 2)) throw new CliError(t("Give at least three points for a polygon or two for a path."));
+  if (points.some((p) => p.x > mapWidth || p.y > mapHeight)) throw new CliError(t("A brush point is outside the map."));
+  if (polygon && (stroke.width !== undefined || stroke.curve !== undefined || points.some((p) => p.width !== undefined))) {
+    throw new CliError(t("Only a path takes width or curve."));
+  }
+  if (points.some((p, i) => i && p.x === points[i - 1].x && p.y === points[i - 1].y)) throw new CliError(t("Consecutive brush points must differ."));
+  const [first, second] = points;
+  if (polygon && points.every((p) => (p.x - first.x) * (second.y - first.y) === (p.y - first.y) * (second.x - first.x))) {
+    throw new CliError(t("The polygon points cannot all lie on one line."));
+  }
+  const width = stroke.width ?? 6;
+  const line = stroke.curve ? curvedPath(points, width) : points;
+  const edges = line.slice(1).map((p, i) => [line[i], p]);
+  if (polygon) edges.push([line[line.length - 1], first]);
+  const vary = noise(stroke.seed ?? 1, 6);
+  const roughness = stroke.roughness ?? 0;
+  return (x: number, y: number) => {
+    let inside = false, distance = Infinity;
+    for (const [a, b] of edges) {
+      const dx = b.x - a.x, dy = b.y - a.y, length2 = dx * dx + dy * dy;
+      if (!length2) continue;
+      if (polygon && (a.y > y) !== (b.y > y) && x < a.x + (y - a.y) * dx / dy) inside = !inside;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / length2));
+      const radius = polygon ? 0 : ((1 - t) * (a.width ?? width) + t * (b.width ?? width)) / 2;
+      distance = Math.min(distance, Math.sqrt((x - a.x - t * dx) ** 2 + (y - a.y - t * dy) ** 2) - radius);
+    }
+    return (inside ? -distance : distance) <= (roughness ? roughness * (2 * vary(x, y) - 1) : 0);
+  };
+}
+
 /**
  * The diamonds a stroke paints: those of the area (`cells`), of the ellipse inside it, or the `cover` share of them
  * where the noise is highest, which makes patches about `grain` tiles across; then their images under the symmetry.
  */
 export function strokeDiamonds(api: PluginApi, tx: EditTransaction, cells: TileRect, stroke: Stroke): Diamond[] {
   let diamonds = api.terrain.diamondsIn(cells);
-  if (stroke.shape === "ellipse") {
+  if (stroke.shape === "path" || stroke.shape === "polygon") {
+    const includes = freeformStroke(stroke, tx.width, tx.height);
+    diamonds = diamonds.filter((d) => includes(d.x * 2, d.y));
+  } else if (stroke.points || stroke.width !== undefined || stroke.curve !== undefined || stroke.roughness !== undefined) {
+    throw new CliError(t("Use shape path or polygon with brush points."));
+  } else if (stroke.shape === "ellipse") {
     const mx = (cells.x0 + cells.x1) / 2, my = (cells.y0 + cells.y1) / 2;
     const rx = (cells.x1 - cells.x0) / 2, ry = (cells.y1 - cells.y0) / 2;
     diamonds = diamonds.filter((d) => ((d.x * 2 - mx) / rx) ** 2 + ((d.y - my) / ry) ** 2 <= 1);
@@ -186,7 +250,31 @@ export function strokeDiamonds(api: PluginApi, tx: EditTransaction, cells: TileR
 
 /* ── Doodads ────────────────────────────────────────────────── */
 
-export interface PlacedDoodad { id: number; name: string; tileX: number; tileY: number; width: number; height: number }
+export interface PlacedDoodad {
+  id: number; name: string; tileX: number; tileY: number; width: number; height: number;
+  route?: { before: ReturnType<typeof measureRoute>; after: NonNullable<ReturnType<typeof measureRoute>> };
+}
+
+/** Test legal ramps on scratch terrain. An existing detour does not prove that a ramp works. */
+function rampTrial(api: PluginApi, tx: EditTransaction, route: Route) {
+  const scn = tx.scenario as OpenedMap["scenario"];
+  checkEndpoints(scn, route);
+  const { tileset, doodads } = api.tileset.raw()!;
+  const files = { tileset, units: api.data.units() };
+  const pinned = new Set(api.terrain.pinned());
+  const before = measureRoute(walkingGrid(scn, files), route);
+  let tried = 0;
+  return (d: DoodadInfo, x: number, y: number) => {
+    const def = doodads.byId.get(d.id)!;
+    const stamp = placeDoodad(scn, def, x, y, 0);
+    if (stamp.tiles.some(({ at }) => pinned.has(at) || scn.tiles[at] !== scn.editorTiles[at])) return null;
+    if (++tried > 40) throw new CliError(t("No useful ramp among the nearest 40 fits. Try a closer search area."));
+    const tiles = scn.tiles.slice();
+    for (const c of stamp.tiles) tiles[c.at] = c.after;
+    const after = measureRoute(walkingGrid({ ...scn, tiles }, files), route);
+    return after && (!before || after.distance < before.distance) ? { before, after } : null;
+  };
+}
 
 /** Whether StarEdit's rule lets the doodad go with its top-left tile there. */
 const fits = (api: PluginApi, doodad: DoodadInfo, x: number, y: number) => api.query.doodadPlacement(doodad.id, x, y)?.ok === true;
@@ -196,7 +284,8 @@ const fits = (api: PluginApi, doodad: DoodadInfo, x: number, y: number) => api.q
  * fits; null when none fits there. `force` places the first choice at (x, y) whatever is under it. The choices are
  * tried in the order `random` puts them in, so a category is not always its first doodad.
  */
-export function placeOneDoodad(api: PluginApi, tx: EditTransaction, choices: readonly DoodadInfo[], x: number, y: number, o: { within?: number; force?: boolean; random: () => number }): (PlacedDoodad & { index: number }) | null {
+export function placeOneDoodad(api: PluginApi, tx: EditTransaction, choices: readonly DoodadInfo[], x: number, y: number, o: { within?: number; force?: boolean; random: () => number; route?: Route }): (PlacedDoodad & { index: number }) | null {
+  const trial = o.route ? rampTrial(api, tx, o.route) : null;
   const put = (doodad: DoodadInfo, px: number, py: number) => {
     const index = tx.placeDoodad(doodad.id, px, py);
     return index < 0 ? null : { index, id: doodad.id, name: doodad.name, tileX: px, tileY: py, width: doodad.width, height: doodad.height };
@@ -212,7 +301,12 @@ export function placeOneDoodad(api: PluginApi, tx: EditTransaction, choices: rea
     if (spot.x < 0 || spot.y < 0) continue;
     for (const doodad of order) {
       if (spot.x + doodad.width > tx.width || spot.y + doodad.height > tx.height) continue;
-      if (fits(api, doodad, spot.x, spot.y)) return put(doodad, spot.x, spot.y);
+      if (!fits(api, doodad, spot.x, spot.y)) continue;
+      if (!trial) return put(doodad, spot.x, spot.y);
+      const route = trial(doodad, spot.x, spot.y);
+      if (!route) continue;
+      const placed = put(doodad, spot.x, spot.y);
+      if (placed) return { ...placed, route };
     }
   }
   return null;

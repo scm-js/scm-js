@@ -138,6 +138,10 @@ inverted and off-map refused), `unitsWhere`.
   call (`api.terrain.setSymmetry`, restored in `finally`), takes each diamond's centre pixel (64x, 32y) through
   `tx.mirrorPoint` and back through `diamondAt`, deduplicated. `cover` is the share *before* the images. The batch pass counts
   changes and skipped pins. The same seed (default 1) reproduces the footprint and individual tile IDs.
+- **Paths and polygons** filter the same diamonds in `strokeDiamonds` before cover and symmetry. A path
+  interpolates width along segments, optionally sampled from a Catmull-Rom curve. A polygon uses the
+  even-odd rule. Seeded edge variation uses the existing noise function. `tx.paintIsomDiamonds` can
+  combine the pin mask with placed doodad tiles for a stroke, leaving the stored pin mask untouched.
 - **`pin_terrain`** uses `tx.pin`. Plain area pins need no game data. `handLaid` uses the loaded tileset and ISOM.
   Pins are archive members, so writes to bare CHK are refused. **`heal_terrain`** uses `tx.healPatches`
   by default (`strategy: "multi"`) or `tx.heal` (`"single"`), measuring with `api.terrain.seams` before and after.
@@ -152,6 +156,8 @@ inverted and off-map refused), `unitsWhere`.
   `api.query.doodadPlacement` (StarEdit's rule, not the palette's switch) and tries the choices in an order from the
   list's seeded run; `within` walks the tiles around by distance — that is what makes "a ramp near here" work without
   the model knowing which of a tileset's cliff shapes it painted; `force` is `tx.placeDoodad` as it is.
+  Two ramp points add a trial to the same search. `rampTrial` uses a scratch MTXM and the walking
+  grid from `analyze.ts` to verify a new or shorter route. Only the accepted stamp enters the transaction.
   `scatter_doodads` tries random spots (twenty a doodad wanted) and places where the rule says yes, whole inside the
   area. `remove_doodads` is `tx.removeDoodads`, safe once the catalogue is loaded. A third `Tracker` (`"doodad"`)
   gives doodad indices the units' meaning. One seeded run (`seeded(1)`) serves every edit of a list that gives no

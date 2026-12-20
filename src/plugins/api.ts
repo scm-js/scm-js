@@ -973,10 +973,11 @@ export interface EditTransaction {
   paintIsom(d: Diamond, terrainId: number, extent?: number): boolean;
   /**
    * Paint a whole footprint in one pass, forming the transitions around its perimeter.
+   * With keepDoodads, protect the tiles of placed scenery just for this stroke.
    * A seeded random source makes the tile variations repeatable. Returns the counts of
-   * changed and spared (pinned) tiles, or null without ISOM or a paintable terrain.
+   * changed and spared tiles, or null without ISOM or a paintable terrain.
    */
-  paintIsomDiamonds(diamonds: readonly Diamond[], terrainId: number, random?: () => number): { tiles: number; kept: number } | null;
+  paintIsomDiamonds(diamonds: readonly Diamond[], terrainId: number, random?: () => number, keepDoodads?: boolean): { tiles: number; kept: number } | null;
   /**
    * A terrain of another tileset (`terrain.borrowed()`) painted on `diamonds` by that tileset's own
    * isometric brush, each tile written as this tileset's copy of its picture — what the Isometric

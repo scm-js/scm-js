@@ -119,6 +119,22 @@ it("compares single and multi-tile healing, keeps a pinned corner and applies th
   expect(images(after)[0]).toBe(images(preview)[1]);
 });
 
+it("keeps a failed requirement attached to its plan, including for a separate output", async () => {
+  const routes = [{ from: { x: 5, y: 4 }, to: { x: 19, y: 10 } }];
+  const proposal = await call("map_terrain_plan", { starcraft, edits: [heal], routes });
+  expect(proposal.isError, text(proposal)).toBeFalsy();
+  expect(proposal.structuredContent).toMatchObject({ validation: { failures: ["Route 1 is blocked."] } });
+  const planId = proposal.structuredContent!.planId;
+  const preview = await call("map_terrain_preview", { planId });
+  expect(preview.structuredContent!.validation).toEqual(proposal.structuredContent!.validation);
+  expect(images(preview)).toHaveLength(2);
+  const out = join(starcraft, "copy.scx");
+  expect(text(await call("map_terrain_apply", { planId, out }))).toContain("Route 1 is blocked");
+  expect(text(await call("map_terrain_apply", { planId }))).toContain("Route 1 is blocked");
+  expect(readFileSync(path)).toEqual(original);
+  expect(() => readFileSync(out)).toThrow(/ENOENT/);
+});
+
 it("shows protection for a pin-only proposal and leaves the file untouched for a no-op", async () => {
   const planId = await plan([pin]);
   const preview = await call("map_terrain_preview", { planId });

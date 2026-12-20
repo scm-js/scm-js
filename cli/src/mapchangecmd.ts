@@ -188,11 +188,16 @@ Each edit is an object with an "op" and its fields:
   pin_terrain       same area. Protect tiles from painting and healing in .scm or .scx. Use on: false to unpin
                     or handLaid: true to target just the tiles the isometric brush cannot reproduce.
   paint_terrain     terrain (a name or id, as scmjs map terrain lists them), and rect, tiles or location (the whole
-                    map without one); shape rect or ellipse; cover (0 to 1: that share of the area, in patches),
+                    map without one). shape rect, ellipse, polygon or path. Give polygon at least three points
+                    {x, y} in tiles, path at least two. A path takes width (default 6, or per point) and
+                    curve. roughness varies polygon and path edges by up to that many tiles.
+                    cover (0 to 1: that share of the area, in patches),
                     grain (a patch's size in tiles), seed (patches and tile variations, default 1) and symmetry
                     h, v, hv, rot180, rot90, diag or adiag
   place_doodad      doodad (an id or name, a category for any of its doodads, or "ramp"), tileX, tileY (its top-left
                     tile); within (tiles to look around for a place it fits), force, seed
+                    For ramps, two points {x, y} in tiles require a new or shorter walk. The search
+                    defaults to within 8 of the crossing. Give tileX, tileY to guide it.
   scatter_doodads   doodad, and rect, tiles or location; count or density (0 to 1), seed
   remove_doodads    indices or where {doodad, rect, tiles, location}
 A unit is a name ("Terran Marine", "Zergling") or a units.dat id, a player 1 to 12 (12 is neutral). indices are the

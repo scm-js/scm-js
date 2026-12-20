@@ -42,6 +42,16 @@ decodes the proposed map again. Apply writes the same bytes once and refuses a c
 link, pass the original revision explicitly to `linkedWrite` and convert a revision conflict to a stale plan
 before the MCP wrapper can retry. A separate output uses exclusive creation in the original format.
 
+With `explore`, `terrainsearch.ts` starts every attempt from the original bytes. It reuses the
+generator's seed sequence and shares the original layout analysis across attempts. The optional
+heal runs once in the edit transaction on changed editor tiles. Opt-in crossing repairs replay
+the original strokes with local paths over blocked stretches. Route corridors bound the
+centre of the walk. The symbol-keyed geometry stays available to the renderer without adding
+minitile paths to the MCP response. The ranking compares ground
+requirements and layout before visual seams. Ignore repeated edit lists and keep the best variation of each
+ISOM layout with the same doodads and pins. Reserve room for up to three winners together before
+caching them. `comparisonPicture` draws them in rank order with the same crop and scale.
+
 ## Design
 
 - **The official SDK**, not a hand-written JSON-RPC loop: `@modelcontextprotocol/sdk` (`McpServer` +

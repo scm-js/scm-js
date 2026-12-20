@@ -228,8 +228,8 @@ export function runTransaction(store: Store, label: string, build: (tx: EditTran
       for (let r = 0; r < long.height; r++) for (let c = 0; c < long.width; c++) if (long.tiles[r * long.width + c]) cells.push((y + r) * w + x + c);
       return cells;
     },
-    removeDoodads: (indices) => {
-      const edit = removeDoodads(scn, loaded?.tileset ?? null, loaded?.doodads ?? NO_DOODADS, indices);
+    removeDoodads: (indices, random) => {
+      const edit = removeDoodads(scn, loaded?.tileset ?? null, loaded?.doodads ?? NO_DOODADS, indices, random);
       applyChanges(scn, edit.tiles, "do", "mtxm");
       applyDoodadChanges(scn, edit.doodads);
       applySpriteChanges(scn, edit.sprites);

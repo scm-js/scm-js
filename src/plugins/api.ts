@@ -1079,7 +1079,8 @@ export interface EditTransaction {
    * if (axis) api.document.edit("Wide ramp", (tx) => { tx.pin(tx.placeStretchedDoodad(ramp, 40, 30, axis, 3)); });
    */
   placeStretchedDoodad(doodadId: number, tx: number, ty: number, axis: StretchAxis, steps: number, owner?: number): number[];
-  removeDoodads(indices: readonly number[]): number;
+  /** Supply a seeded random source for repeatable ground variations when the underlying tile is missing. */
+  removeDoodads(indices: readonly number[], random?: () => number): number;
   /**
    * Make doodads plain terrain: their records go, their tiles stay (in TILE as well as
    * MTXM, so the cells are ground to every tool from here on) and an overlay stays as an

@@ -589,7 +589,7 @@ function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit
           });
         }
         doodads.removing(which, i);
-        results.push({ op: e.op, matched: which.length, changed: tx.removeDoodads(which) });
+        results.push({ op: e.op, matched: which.length, changed: tx.removeDoodads(which, seeded(1)) });
         break;
       }
     }
@@ -612,19 +612,30 @@ export async function editMap(input: Input, doc: OpenedMap, edits: readonly MapE
 }
 
 /** Prepare a write, dry run or proposal. The host may replace archive members such as the pin mask. */
-export async function prepareEdits(input: Input, doc: OpenedMap, edits: readonly MapEdit[], options: EditOptions & { terrainPlan?: boolean }) {
+export async function prepareEdits(input: Input, doc: OpenedMap, edits: readonly MapEdit[], options: EditOptions & { terrainPlan?: { before: OpenedMap; heal: boolean } }) {
   if (edits.some((e) => e.op === "pin_terrain") && outputFormat(doc, input.path, options.out ?? null) === "chk") {
     throw new CliError(t("A .chk cannot store terrain pins. Use a .scm or .scx archive."));
   }
-  const before = await loadMapInput(input);
+  const before = options.terrainPlan?.before ?? await loadMapInput(input);
   // Before the host: it reads the tileset and the unit tables that are in memory when it is made.
   const game = options.terrainPlan || needsGame(edits) ? await needTileset(doc, options.starcraft) : null;
   if (!game) noHostGame();
   const host = openHost(doc, "map edit");
   try {
     let results: EditResult[] = [], current = 0;
+    let healing: ReturnType<EditTransaction["healPatches"]> | undefined;
     try {
-      host.api.document.edit("map edit", (tx) => { results = applyEdits(host.api, tx, edits, (i) => { current = i; }, game); });
+      host.api.document.edit("map edit", (tx) => {
+        results = applyEdits(host.api, tx, edits, (i) => { current = i; }, game);
+        // An explicit heal already says where to blend. Otherwise stay on changed ground,
+        // including transitions, even when the edits are far apart.
+        if (options.terrainPlan?.heal && !edits.some((e) => e.op === "heal_terrain")) {
+          const changed: number[] = [];
+          const old = before.scenario.editorTiles, now = tx.scenario.editorTiles;
+          for (let at = 0; at < now.length; at++) if (now[at] !== old[at]) changed.push(at);
+          if (changed.length) healing = tx.healPatches(changed);
+        }
+      });
     } catch (e) {
       // The reason's own hint first (what the map has, how a unit is named), then what became of the list.
       const reason = e instanceof Error ? e.message : String(e);
@@ -635,7 +646,7 @@ export async function prepareEdits(input: Input, doc: OpenedMap, edits: readonly
     const after = host.document();
     const name = input.name;
     const outcome: MapEditOutcome = { edits: results, modified, diff: modified ? diffMaps({ name, doc: before }, { name: options.out && options.out !== STDIO ? options.out : name, doc: after }) : null, game, written: null };
-    return { before, after, outcome, tileset: host.api.tileset.raw()?.tileset, units: options.terrainPlan ? host.api.data.units() : null };
+    return { before, after, outcome, healing, tileset: host.api.tileset.raw()?.tileset, units: options.terrainPlan ? host.api.data.units() : null };
   } finally {
     host.dispose();
   }

@@ -26,7 +26,7 @@ import {
   stepsToPx, withoutSpecks,
 } from "../cli/src/walk";
 import { CliError, visible } from "../cli/src/ui";
-import { checkTerrain } from "../cli/src/terraincheck";
+import { checkTerrain, geometry } from "../cli/src/terraincheck";
 import { testMap } from "./support/maps";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "scmjs-analyze-"));
@@ -226,6 +226,21 @@ function twoBases(): Scenario {
 }
 
 describe("a map laid out", () => {
+  it("rejects a detour through another crossing, with repair spans confined to each wall", () => {
+    const scn = twoBases();
+    const files = { tileset: tileset(), units: null, speeds: null };
+    const route = { from: { x: 20, y: 16 }, to: { x: 44, y: 16 } };
+    for (let y = 0; y < 30; y++) scn.tiles[y * 64 + 24] = 1;
+    const check = checkTerrain(scn, scn, files, [route, { ...route, corridor: 4 }], false);
+    expect(check.after.routes[0]!.distance).toBeGreaterThan(48);
+    expect(check.after.routes[1]).toBeNull();
+    expect(check.failures).toEqual(["Route 2 is blocked."]);
+    expect(check.after[geometry][1].gaps).toEqual([
+      [{ x: 23, y: 16 }, { x: 25, y: 16 }], [{ x: 31, y: 16 }, { x: 33, y: 16 }],
+    ]);
+    expect(JSON.stringify(check)).not.toContain('"path"');
+  });
+
   it("compares existing analysis for a proposal, detecting the last crossing closing", () => {
     const before = twoBases(), after = twoBases();
     after.tiles[40 * 64 + 32] = 1;

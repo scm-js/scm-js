@@ -22,6 +22,7 @@ import { editMap, needsGame, parseEdits, printEdits } from "../cli/src/mapedit";
 import { createMcpServer } from "../cli/src/mcp";
 import { runOnMap } from "../cli/src/run";
 import { freeformStroke, listDoodads, listTerrain, printDoodads, printTerrain, seeded } from "../cli/src/terrain";
+import { compareScores, crossings, explainRank, variant } from "../cli/src/terrainsearch";
 import { CliError, visible } from "../cli/src/ui";
 import { testMap } from "./support/maps";
 
@@ -30,6 +31,49 @@ const failure = async (p: Promise<unknown>): Promise<CliError> => p.then(() => {
 const open = async (path: string) => { const input = await readInput(path); return { input, doc: await loadMapInput(input) }; };
 
 describe("terrain and doodad edits: the list", () => {
+  it("keeps supplied path points and widths, varies extra bends reproducibly and leaves pins alone", () => {
+    const points = [{ x: 0, y: 4, width: 2 }, { x: 32, y: 4 }, { x: 64, y: 4, width: 10 }];
+    const list = parseEdits([{ op: "paint_terrain", shape: "path", points, terrain: "Water" }, { op: "pin_terrain" }]);
+    const map = { width: 64, height: 64 };
+    const options = { bend: 12, seed: 5 };
+    const result = variant(list, options, 1, map);
+    expect(result).toEqual(variant(list, options, 1, map));
+    expect(result).not.toEqual(variant(list, options, 2, map));
+    expect(result[1]).toBe(list[1]);
+    expect(variant(list, options, 0, map)[0]).toMatchObject({ points, seed: 5 });
+    const brush = result[0];
+    expect(brush.op).toBe("paint_terrain");
+    if (brush.op !== "paint_terrain") return;
+    expect(brush.points!.filter((_, i) => i % 2 === 0)).toEqual(points);
+    expect(brush.points!.map((p) => p.width)).toEqual([2, 4, undefined, 8, 10]);
+    expect(brush.points!.every((p) => p.y >= 0 && p.y <= 16)).toBe(true);
+  });
+
+  it("prefers required routes and connected starts over a better looking but broken layout", () => {
+    const score = { failures: 0, blockedRoutes: 0, blockedStarts: 0, disconnectedPairs: 0, lostExpansions: 0, newWarnings: 0, rankSpread: 0, seams: 50, routeLength: 80, changedTiles: 100 };
+    expect(compareScores(score, { ...score, failures: 1, seams: 0 })).toBeLessThan(0);
+    expect(compareScores({ ...score, failures: 1 }, { ...score, failures: 1, blockedRoutes: 1, routeLength: 0 })).toBeLessThan(0);
+    expect(compareScores(score, { ...score, disconnectedPairs: 1, seams: 0 })).toBeLessThan(0);
+    expect(compareScores(score, { ...score, rankSpread: 0.2, seams: 0 })).toBeLessThan(0);
+    expect(compareScores(score, { ...score, seams: 49 })).toBeGreaterThan(0);
+    expect(compareScores(score, { ...score })).toBe(0);
+    expect(explainRank(score, { ...score, failures: 1, seams: 0 })).toMatch(/failed checks.*seams/);
+  });
+
+  it("widens a crossing in place even when asked to check the same path in reverse", () => {
+    const from = { x: 18, y: 16 }, to = { x: 18, y: 48 };
+    const routes = [{ from, to }, { from: to, to: from, minWidth: 5 }];
+    const strokes = new Map();
+    const drawings = routes.map((route) => ({ route, path: [], failed: true, gaps: [[from, to] as [typeof from, typeof to]] }));
+    const first = crossings(drawings, "Dirt", 0, strokes);
+    drawings[0].failed = false;
+    const second = crossings(drawings, "Dirt", 1, strokes);
+    expect(first).toMatchObject([{ width: 9 }]);
+    expect(second).toMatchObject([{ width: 13 }]);
+    drawings[1].failed = false;
+    expect(crossings(drawings, "Dirt", 1, strokes)).toEqual([]);
+  });
+
   it("fills concave polygons in either direction, including the boundary", () => {
     const points = [{ x: 4, y: 4 }, { x: 20, y: 4 }, { x: 12, y: 12 }, { x: 20, y: 20 }, { x: 4, y: 20 }];
     for (const polygon of [points, points.slice().reverse(), [...points, points[0]]]) {
@@ -343,6 +387,87 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
       await Promise.all([server.connect(a), client.connect(b)]);
       return { client, call: async (name: string, args: Record<string, unknown>) => (await client.callTool({ name, arguments: args })) as Result };
     }
+
+    it("keeps one layout across cosmetic seeds and opens only the missing crossing", async () => {
+      const { client, call } = await connected();
+      try {
+        const path = await fresh();
+        const river = { op: "paint_terrain", terrain: "Water", shape: "path", width: 8, points: [{ x: 0, y: 32 }, { x: 64, y: 32 }] };
+        const routes = [18, 46].map((x) => ({ from: { x, y: 16 }, to: { x, y: 48 }, minWidth: 2 }));
+        const west = { ...river, terrain: "Dirt", width: 10, points: [routes[0].from, routes[0].to] };
+        const args = { path, edits: [river, west], routes };
+        const cut = await call("map_terrain_plan", { ...args, routes: routes.map((r) => ({ ...r, corridor: 4 })) });
+        expect(cut.structuredContent).toMatchObject({ validation: { failures: ["Route 2 is blocked."] } });
+        const result = await call("map_terrain_plan", { ...args, explore: { attempts: 4, seed: 3, crossingTerrain: "Dirt", overlay: "routes" } });
+        expect(result.isError, text(result)).toBeFalsy();
+        expect(result.structuredContent).toMatchObject({
+          duplicates: 3, alternatives: [{ applicable: true, initialFailures: ["Route 2 is blocked."],
+            repairs: [{ points: [{ x: 46 }, { x: 46 }] }] }],
+          validation: { after: { routes: [{ distance: 32 }, { distance: 32 }] } },
+        });
+        const selected = { path, planId: result.structuredContent!.planId };
+        const preview = await call("map_terrain_preview", { ...selected, overlay: "routes" });
+        const plain = await call("map_terrain_preview", { ...selected, overlay: "none", scale: 8, tiles: { x0: 0, x1: 64, y0: 0, y1: 64 } });
+        expect(result.content[1]).toEqual(preview.content[2]);
+        expect(preview.content[2]).not.toEqual(plain.content[2]);
+        const long = await call("map_terrain_plan", { path, edits: [river],
+          routes: [{ from: { x: 18, y: 4 }, to: { x: 18, y: 60 } }], explore: { attempts: 2, crossingTerrain: "Jungle" } });
+        const bounds = (long.structuredContent!.delta as { bounds: { y0: number; y1: number } }).bounds;
+        expect(bounds.y0).toBeGreaterThan(10);
+        expect(bounds.y1).toBeLessThan(54);
+      } finally { await client.close(); }
+    }, 30_000);
+
+    it("ranks, repairs and compares river alternatives, then applies the selected runner-up exactly", async () => {
+      const { client, call } = await connected();
+      try {
+        const path = await fresh(), original = readFileSync(path);
+        const river = { op: "paint_terrain", terrain: "Water", shape: "path", curve: true, roughness: 1,
+          points: [{ x: 0, y: 32 }, { x: 20, y: 29, width: 10 }, { x: 42, y: 36 }, { x: 64, y: 32 }] };
+        const routes = [18, 46].map((x) => ({ from: { x, y: 16 }, to: { x, y: 48 }, minWidth: 2 }));
+        const request = { path, edits: [river], routes, requireConnected: true,
+          explore: { attempts: 4, seed: 3, bend: 6, crossingTerrain: "Dirt" } };
+        const pinned = await call("map_terrain_plan", {
+          path, edits: [{ op: "pin_terrain" }, { ...river, roughness: 0 }], explore: { attempts: 3 },
+        });
+        expect(pinned.structuredContent).toMatchObject({
+          duplicates: 2, alternatives: [{ delta: { tiles: 0, pins: 4096 } }],
+        });
+        const cut = await call("map_terrain_plan", { ...request, explore: { attempts: 2, seed: 3, bend: 6, heal: false } });
+        expect(cut.structuredContent).toMatchObject({
+          alternatives: [{ applicable: false, repairs: [] }, { applicable: false, repairs: [] }],
+        });
+        expect(cut.structuredContent).not.toHaveProperty("alternatives.0.healing.tiles");
+        const plan = await call("map_terrain_plan", request);
+        expect(plan.isError, text(plan)).toBeFalsy();
+        const { alternatives, planId } = plan.structuredContent as {
+          alternatives: { planId: string; score: Parameters<typeof compareScores>[0] }[]; planId: string;
+        };
+        expect(alternatives).toHaveLength(3);
+        expect(alternatives[0].planId).toBe(planId);
+        for (const [i, a] of alternatives.entries()) {
+          expect(a).toMatchObject({ rank: i + 1, applicable: true, failures: [], healing: { tiles: expect.any(Number) },
+            initialFailures: expect.arrayContaining(["Route 1 is blocked.", "Route 2 is blocked."]),
+            repairs: expect.arrayContaining([expect.objectContaining({ terrain: "Dirt", shape: "path" })]) });
+          if (i) expect(compareScores(alternatives[i - 1].score, a.score)).toBeLessThanOrEqual(0);
+        }
+        const repeat = await call("map_terrain_plan", request);
+        expect(plan.content[1].type).toBe("image");
+        expect(repeat.content[1]).toEqual(plan.content[1]);
+        expect(readFileSync(path)).toEqual(original);
+        const views = [];
+        const view = { path, tiles: { x0: 0, y0: 0, x1: 64, y1: 64 }, scale: 8, overlay: "none" };
+        for (const a of alternatives) {
+          const preview = await call("map_terrain_preview", { ...view, planId: a.planId });
+          expect(preview.structuredContent).toMatchObject({ validation: { failures: [], after: { pairs: [{ ground: expect.any(Number) }] } } });
+          views.push(preview.content[2]);
+        }
+        expect(new Set(views.map((v) => JSON.stringify(v))).size).toBe(3);
+        expect((await call("map_terrain_apply", { path, planId: alternatives[1].planId })).isError).toBeFalsy();
+        expect((await call("map_terrain_inspect", view)).content[1]).toEqual(views[1]);
+        expect((await call("map_terrain_apply", { path, planId })).isError).toBe(true);
+      } finally { await client.close(); }
+    }, 30_000);
 
     it("can preview a dividing river but cannot apply it when the player starts must stay connected", async () => {
       const { client, call } = await connected();

@@ -109,6 +109,18 @@ function blank(width: number, height: number, hex = PAD_COLOR): Picture {
   return { width, height, pixels };
 }
 
+/** Same-scale comparison strip used for map diffs and ranked terrain alternatives. */
+export function pictureRow(parts: Picture[], gap: number): Picture {
+  const total = parts.reduce((n, p) => n + p.width, 0) + gap * (parts.length - 1);
+  const out = blank(total, Math.max(...parts.map((p) => p.height)), GAP_COLOR);
+  let x = 0;
+  for (const part of parts) {
+    blit(out, part, x, 0);
+    x += part.width + gap;
+  }
+  return out;
+}
+
 /** `src` copied onto `dst` with its top left at (x, y), cut to `dst`. */
 function blit(dst: Picture, src: Picture, x: number, y: number): void {
   const w = Math.min(src.width, dst.width - x);
@@ -308,12 +320,10 @@ export function sideBySide(a: OpenedMap | Scenario, b: OpenedMap | Scenario, gra
     { name: "a", ...pa }, ...(change ? [{ name: "changes" as const, picture: change.picture, marks: change.marks }] : []), { name: "b", ...pb },
   ];
   const gap = options.gap ?? Math.min(32, Math.max(4, 2 * (options.scale ?? 2)));
-  const total = parts.reduce((n, p) => n + p.picture.width, 0) + gap * (parts.length - 1);
-  const out = blank(total, Math.max(...parts.map((p) => p.picture.height)), GAP_COLOR);
+  const out = pictureRow(parts.map((p) => p.picture), gap);
   const marks: Mark[] = [], panels: SideBySide["panels"] = [];
   let x = 0;
   for (const p of parts) {
-    blit(out, p.picture, x, 0);
     for (const m of p.marks) marks.push({ ...m, x0: m.x0 + x, x1: m.x1 + x });
     panels.push({ name: p.name, x, width: p.picture.width });
     x += p.picture.width + gap;

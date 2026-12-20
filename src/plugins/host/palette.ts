@@ -9,8 +9,7 @@ import { peekUnitAssets } from "../../formats/units/load";
 import { gameDataSourceAtom } from "../../atoms/gameDataAtoms";
 import { currentAssetSource } from "../../gamedata/source";
 import { displayColorHex } from "../../data/players";
-import { dataSetUnitGroups, setPluginDataSetGroups, starEditUnitGroups, unitName } from "../../data/units";
-import { unitGroupsRevisionAtom } from "../../atoms/gameDataAtoms";
+import { dataSetUnitGroups, starEditUnitGroups, unitName } from "../../data/units";
 import { spriteCatalogue, spriteName } from "../../data/sprites";
 import { unitGeometry } from "../../editor/units";
 import { addPlacementRule, type PlacementRule } from "../../editor/placement";
@@ -104,12 +103,6 @@ export function paletteApi(store: Store, info: PluginInfo, bag: Contributions): 
     placementOptions: () => ({ ...store.get(placementOptionsAtom) }),
     setPlacementOptions: (patch) => store.set(placementOptionsAtom, { ...store.get(placementOptionsAtom), ...patch }),
     addPlacementRule: (rule) => bag.add(addPlacementRule(guardedPlacementRule(info.name, rule))).dispose,
-    setDataSetGroups: (groups) => {
-      const refresh = () => store.set(unitGroupsRevisionAtom, (r) => r + 1);
-      const remove = setPluginDataSetGroups(groups);
-      refresh();
-      return bag.add(() => { remove(); refresh(); }).dispose;
-    },
     doodadPlacement: () => ({ ...store.get(doodadPlacementAtom) }),
     setDoodadPlacement: (patch) => store.set(doodadPlacementAtom, { ...store.get(doodadPlacementAtom), ...patch }),
     locationSnap: () => store.get(locationSnapAtom),

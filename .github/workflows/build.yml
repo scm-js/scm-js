@@ -158,7 +158,11 @@ env:
   NODE_VERSION: 22
   # The Node the single executables of `scmjs` carry (`cli-binary`): 24 or newer, whose
   # single executable imports files from disk (TypeScript, plugins, the engine's runners).
-  SEA_NODE_VERSION: 24
+  # Pinned: from 24.24.0 the macOS x64 executable dies at start once the bundle is injected
+  # ("dyld: failed to set up thread local variables … unsupported thread-local, larger than
+  # 4GB"), on an Intel Mac and under Rosetta alike. 24.22.3 is the last version known good.
+  # Before raising it, check that the x64 build's --version check passes on macOS.
+  SEA_NODE_VERSION: 24.22.3
 
 jobs:
   channel:

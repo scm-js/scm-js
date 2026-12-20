@@ -1,4 +1,6 @@
-import { msg, translate } from "../i18n";
+import { msg, t, translate } from "../i18n";
+import { raceUnitIds } from "../formats/mod/races";
+import { dataSetRaces } from "./races";
 /** Unit type catalogue: StarEdit names by units.dat id, and the palette's grouping of them. */
 
 export type RaceKey = "terran" | "zerg" | "protoss" | "neutral";
@@ -82,6 +84,8 @@ let loadedNames: LoadedNames | null = null;
 export interface UnitCatalogue {
   count: number;
   extended: readonly { id: number; race: RaceKey; building: boolean }[];
+  /** Every type the data set's units.dat flags as a building, for the types a declared race lists (`DataSetRace.units`). */
+  buildings?: ReadonlySet<number>;
 }
 
 let loadedCatalogue: UnitCatalogue | null = null;
@@ -103,39 +107,64 @@ export function unitTypeCount(): number {
 
 /**
  * StarEdit's groups less the types the data set groups itself (a mod's Zerg unit in the slot
- * of a Terran building): `UNIT_GROUPS` as it is for the game's own data.
+ * of a Terran building, a type one of its declared races lists): `UNIT_GROUPS` as it is for
+ * the game's own data.
  */
 export function starEditUnitGroups(): UnitGroup[] {
   const moved = new Set((loadedCatalogue?.extended ?? []).filter((u) => u.id < UNIT_NAMES.length).map((u) => u.id));
+  for (const id of raceClaims().keys()) if (id < UNIT_NAMES.length) moved.add(id);
   if (moved.size === 0) return UNIT_GROUPS;
   return UNIT_GROUPS.map((g) => ({ ...g, units: g.units.filter((id) => !moved.has(id)) })).filter((g) => g.units.length > 0);
 }
 
-/** Groups a plugin gave the data set's types (`palette.setDataSetGroups`), or null for the default grouping. */
-let pluginDataSetGroups: readonly UnitGroup[] | null = null;
+interface RaceWithUnits { id: number; name: string; like?: 0 | 1 | 2; units: readonly number[] }
 
 /**
- * Let a plugin group the data set's types itself: a data set's races beyond the game's three (a mod's own races) have
- * no StarEdit race bits, so the default grouping lists all their types as Neutral. Returns the function that removes it.
+ * The races the data set in use declares (`data/races.ts`, installed with the session's source, so they always belong to
+ * the data set in use) that list unit types of their own (`DataSetRace.units`).
  */
-export function setPluginDataSetGroups(groups: readonly UnitGroup[] | null): () => void {
-  const mine = groups && groups.length > 0 ? groups.map((g) => ({ race: g.race, label: g.label, units: [...g.units] })) : null;
-  pluginDataSetGroups = mine;
-  return () => { if (pluginDataSetGroups === mine) pluginDataSetGroups = null; };
+function racesWithUnits(): RaceWithUnits[] {
+  return dataSetRaces().map((r) => ({ id: r.id, name: r.name, ...(r.like !== undefined ? { like: r.like } : {}), units: raceUnitIds(r) })).filter((r) => r.units.length > 0).sort((a, b) => a.id - b.id);
 }
 
-/** The palette groups for the types the data set groups itself (past the game's 228, and any it moved), by race and building, in id order; empty for the game's own data. A plugin's groups (`setPluginDataSetGroups`) replace the default ones, listing only the data set's own types. */
+/** Which declared race lists each type, among the types the data set has: the first race (by byte) to list it. */
+function raceClaims(races: readonly RaceWithUnits[] = racesWithUnits()): Map<number, RaceWithUnits> {
+  const claims = new Map<number, RaceWithUnits>();
+  const count = unitTypeCount();
+  for (const race of races) for (const id of race.units) if (id < count && !claims.has(id)) claims.set(id, race);
+  return claims;
+}
+
+/** Whether a type is a building: the data set's units.dat where it was read, else StarEdit's groups for the game's types. */
+function isBuildingType(id: number): boolean {
+  if (loadedCatalogue?.buildings) return loadedCatalogue.buildings.has(id);
+  const own = loadedCatalogue?.extended.find((u) => u.id === id);
+  if (own) return own.building;
+  return UNIT_GROUPS.some((g) => g.label.endsWith(" Buildings") && g.units.includes(id));
+}
+
+const LIKE_RACE: Record<0 | 1 | 2, RaceKey> = { 0: "zerg", 1: "terran", 2: "protoss" };
+
+/**
+ * The palette groups for the types the data set groups itself; empty for the game's own data. First each
+ * declared race that lists types (`DataSetRace.units`): its units, then its buildings, in the order the race lists them.
+ * Then the rest — the types past the game's 228 and any it moved that no race lists — by race and building, in id order.
+ */
 export function dataSetUnitGroups(): UnitGroup[] {
   const extended = loadedCatalogue?.extended ?? [];
-  if (pluginDataSetGroups) {
-    const own = new Set(extended.map((u) => u.id));
-    const groups = pluginDataSetGroups.map((g) => ({ ...g, units: g.units.filter((id) => own.has(id)) })).filter((g) => g.units.length > 0);
-    if (groups.length > 0) return groups;
-  }
+  const races = racesWithUnits();
+  const claims = raceClaims(races);
   const out: UnitGroup[] = [];
+  for (const race of races) {
+    const mine = race.units.filter((id) => claims.get(id) === race);
+    for (const building of [false, true]) {
+      const units = mine.filter((id) => isBuildingType(id) === building);
+      if (units.length > 0) out.push({ race: race.like !== undefined ? LIKE_RACE[race.like] : "neutral", label: `${race.name} ${building ? "Buildings" : "Units"}`, units, dataSetRace: race.id, building });
+    }
+  }
   for (const race of ["terran", "zerg", "protoss", "neutral"] as const) {
     for (const building of [false, true]) {
-      const units = extended.filter((u) => u.race === race && u.building === building).map((u) => u.id);
+      const units = extended.filter((u) => u.race === race && u.building === building && !claims.has(u.id)).map((u) => u.id);
       if (units.length > 0) out.push({ race, label: DATA_SET_GROUP_LABELS[race][building ? 1 : 0], units });
     }
   }
@@ -149,8 +178,8 @@ export function dataSetUnitGroups(): UnitGroup[] {
  */
 export function shownUnitGroups(dataSet: string): { key: string; label: string; race: RaceKey; units: number[] }[] {
   return [
-    ...starEditUnitGroups().map((g) => ({ key: g.label, label: translate(g.label), race: g.race, units: g.units })),
-    ...dataSetUnitGroups().map((g) => ({ key: `dataset:${g.label}`, label: `${dataSet} · ${translate(g.label)}`, race: g.race, units: g.units })),
+    ...starEditUnitGroups().map((g) => ({ key: g.label, label: unitGroupLabel(g), race: g.race, units: g.units })),
+    ...dataSetUnitGroups().map((g) => ({ key: `dataset:${g.label}`, label: `${dataSet} · ${unitGroupLabel(g)}`, race: g.race, units: g.units })),
   ];
 }
 
@@ -182,9 +211,21 @@ export const techLabel = (id: number) => translate(techName(id));
 
 export interface UnitGroup {
   race: RaceKey;
+  /** In English: StarEdit's group name, or a declared race's name and "Units" or "Buildings". */
   label: string;
   /** units.dat ids, in palette order. */
   units: number[];
+  /** For a group of a race the data set declares: the race's byte (`DataSetRace.id`). */
+  dataSetRace?: number;
+  /** For a group of a race the data set declares: whether it holds the race's buildings. */
+  building?: boolean;
+}
+
+/** A group's heading in the user's language: a declared race's name stays as the data set spells it. */
+export function unitGroupLabel(g: UnitGroup): string {
+  if (g.dataSetRace === undefined) return translate(g.label);
+  const race = dataSetRaces().find((r) => r.id === g.dataSetRace)?.name ?? g.label;
+  return g.building ? t("{race} Buildings", { race }) : t("{race} Units", { race });
 }
 
 /** SCMDraft-style palette grouping. Every id 0–227 appears exactly once (see tests/dat.test.ts). */

@@ -24,6 +24,23 @@ export const FIRST_DATASET_RACE = 8;
  */
 export const GAME_RACE_NAMES: readonly string[] = Array.from({ length: FIRST_DATASET_RACE }, (_, id) => PLAYER_RACES.find((r) => r.value === id)!.label);
 
+/** The most unit types a race may list: units.dat ids are 16-bit. */
+const MAX_UNIT_ID = 0xffff;
+
+/**
+ * The unit types a declared race lists as its own (`units`, a row's field beside id and name): whole numbers 0–65535,
+ * in the order given, each once. A row without the field, or with something else in it, lists none. Which race a type
+ * belongs to is the mod's code, not its files (a Cosmonarchy Askosi unit carries the Terran flag), so the data set says
+ * it here, and the Units palette groups by it.
+ */
+export function raceUnitIds(race: DataSetRace): number[] {
+  const units = (race as { units?: unknown }).units;
+  if (!Array.isArray(units)) return [];
+  const seen = new Set<number>();
+  for (const id of units) if (typeof id === "number" && Number.isInteger(id) && id >= 0 && id <= MAX_UNIT_ID) seen.add(id);
+  return [...seen];
+}
+
 /** Whether two tables say the same (after `normalizeRaces`): the same ids, names, letters and `like`s, in order. */
 export function sameRaces(a: readonly DataSetRace[], b: readonly DataSetRace[]): boolean {
   return a.length === b.length && a.every((r, i) => r.id === b[i].id && r.name === b[i].name && r.letter === b[i].letter && r.like === b[i].like);

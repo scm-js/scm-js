@@ -69,7 +69,7 @@ Their MCP tools (`map_run`, `map_edit`, `map_units`, `map_locations`, `map_terra
 - **The list is JSON**: a list, or `{ "edits": [...] }`, so the tool's argument and the command's file are one shape;
   `--edits -` reads stdin, refused when the map is `-` too. Kinds by `op`: `place_unit`, `move_units`,
   `update_units`, `remove_units`, `add_location`, `edit_location`, `remove_locations`, `place_sprite`,
-  `remove_sprites`, `set_fog`, `paint_terrain`, `place_doodad`, `scatter_doodads`, `remove_doodads` (`EDIT` in
+  `remove_sprites`, `set_fog`, `heal_terrain`, `pin_terrain`, `paint_terrain`, `place_doodad`, `scatter_doodads`, `remove_doodads` (`EDIT` in
   mapedit.ts is the list). One entry per placed thing rather than lists inside a tool: the list *is* the batch.
 - **All or nothing.** The whole list is one `api.document.edit("map edit", tx => …)`. An edit that cannot be done
   throws inside the builder; `runTransaction` rolls the earlier edits back and rethrows, and `editMap` turns it into
@@ -108,7 +108,7 @@ Their MCP tools (`map_run`, `map_edit`, `map_units`, `map_locations`, `map_terra
   `indices` (the order `map dump` lists them) or `where`. `set_fog` is `tx.setFog` over the tiles an area touches,
   players 1–8. `map diff` has no group for sprites or fog, so they show as THG2 / MASK changed; the edit's own line
   says what was done.
-- **Opt in to the game by the list.** `needsGame(edits)`: any terrain or doodad kind, or a `place_unit` with `snap` or
+- **Opt in to the game by the list.** `needsGame(edits)`: any terrain or doodad kind except plain area pins, or a `place_unit` with `snap` or
   `check`. A list without them looks for no copy and writes the same bytes everywhere — which is why `snap`/`check` are
   fields and not the default: the same list must do the same on CI (no game) and on a desk. `snap`/`check` on a copy
   without unit tables (1.16.1 lacking `patch_rt.mpq`) are refused rather than silently skipped.
@@ -131,15 +131,21 @@ inverted and off-map refused), `unitsWhere`.
 
 ## Terrain and doodads (`terrain.ts`)
 
-- **`paint_terrain`** is `tx.paintIsom(d, id, 1)` a diamond, the editor's own brush, so cliffs and shores are its.
+- **`paint_terrain`** sends a whole stroke to `tx.paintIsomDiamonds` (`paintIsomStroke`, terrain.md), including a seeded
+  random source for tile variations; the result's `blank` counts tiles the stroke left as tile 0 (yellow in `editLine`).
+  `map_terrain_plan` counts blank tiles map-wide in `terrainDelta.blank` and `map_terrain_apply` refuses a plan that adds any.
   `strokeDiamonds`: `api.terrain.diamondsIn(cells)`; `ellipse` keeps the diamonds whose centre tile (2x, y) is inside
   the ellipse in the area; `cover` ranks the diamonds by value noise (a lattice `grain` tiles apart, eased, hashed from
   `seed`) and keeps the top share, which gives patches rather than speckle; `symmetry` sets the editor's mode for the
   call (`api.terrain.setSymmetry`, restored in `finally`), takes each diamond's centre pixel (64x, 32y) through
-  `tx.mirrorPoint` and back through `diamondAt`, deduplicated. `cover` is the share *before* the images. Tiles changed
-  are counted by comparing `scn.tiles` before and after (the transaction has no count per stroke).
-- **The terrain is reproducible from a seed, the exact tiles are not**: the host passes `Math.random` for a terrain's
-  variations (said in the guide; a seeded brush would need the host to take a `random`).
+  `tx.mirrorPoint` and back through `diamondAt`, deduplicated. `cover` is the share *before* the images. The batch pass counts
+  changes and skipped pins. The same seed (default 1) reproduces the footprint and individual tile IDs.
+- **`pin_terrain`** uses `tx.pin`. Plain area pins need no game data. `handLaid` uses the loaded tileset and ISOM.
+  Pins are archive members, so writes to bare CHK are refused. **`heal_terrain`** uses `tx.healPatches`
+  by default (`strategy: "multi"`) or `tx.heal` (`"single"`), measuring with `api.terrain.seams` before and after.
+  Both exclude pins before scoring. The multi-tile pass reports `patches` and `extraSeamsRemoved`.
+- **`prepareEdits`** returns the original, the host document (including changes to extras), the result and the
+  tileset. Both `editMap` and MCP terrain plans use it. See `cli-mcp.md` for the plan cache.
 - **No `replace_terrain`.** `tx.replaceTerrain` is the Rect brush's (flat tiles swapped, edges left as they were),
   which a model would use across heights and get wrong; an isometric replace needs each diamond's terrain, and a
   diamond's centre is a tile corner.
@@ -196,9 +202,9 @@ inverted and off-map refused), `unitsWhere`.
 
 - Run `map edit` inside the linked editor (the link carries the edit's result only): a map on a mod's tileset is
   painted here with the installation's tables, and the editor would use its own.
-- Terrain: `replace_terrain`, heal, pins, blocks and paste; stretched ramps (`placeStretchedDoodad`); doodads
+- Terrain: `replace_terrain`, blocks and paste; stretched ramps (`placeStretchedDoodad`); doodads
   mirrored under a symmetry (needs `doodadTwin`); units and doodads moved or removed when terrain is painted under them
-  (the editor's "remove stranded" is the palette's, not the transaction's); a seeded brush.
+  (the editor's "remove stranded" is the palette's, not the transaction's).
 - Units and locations: elevation flags on locations; a count on `place_unit`; the affected indices of
   `move`/`update`/`remove` in the data (only counts today); sprite names (ids only without a table).
 - Settings: sounds (`tx.sounds.add` wants the file's bytes), the CUWP slots (`tx.cuwp`), the tileset change

@@ -972,6 +972,15 @@ export interface EditTransaction {
    */
   paintIsom(d: Diamond, terrainId: number, extent?: number): boolean;
   /**
+   * Paint a whole footprint in one pass, forming the transitions around its perimeter.
+   * Where one pass would leave blank tiles (ground no tile joins, such as water beside
+   * jungle), the footprint is painted a diamond at a time instead, as `paintIsom` paints,
+   * whichever leaves fewer. A seeded random source makes the tile variations repeatable.
+   * Returns the counts of changed and spared (pinned) tiles and of tiles left blank, or
+   * null without ISOM or a paintable terrain.
+   */
+  paintIsomDiamonds(diamonds: readonly Diamond[], terrainId: number, random?: () => number): { tiles: number; kept: number; blank: number } | null;
+  /**
    * A terrain of another tileset (`terrain.borrowed()`) painted on `diamonds` by that tileset's own
    * isometric brush, each tile written as this tileset's copy of its picture — what the Isometric
    * tab's "From other tilesets" list paints. The diamonds are set at once, as one stroke. Only the
@@ -1170,9 +1179,15 @@ export interface EditTransaction {
    */
   heal(cells: Cells): number;
   /**
+   * Heal, then search overlapping 2×2 blocks for neighbouring tiles that fit together.
+   * Applies the same restrictions as `heal`. Returns the total tiles changed, the number
+   * of blocks improved and how many additional visible seams the block search removed.
+   */
+  healPatches(cells: Cells): { tiles: number; patches: number; extraSeamsRemoved: number };
+  /**
    * Pin (or with `on` false, unpin) tiles. A pinned tile is left as it is by everything
    * that lays terrain by rule, in the editor and in a transaction alike: `paintIsom`,
-   * `stampTerrain`, `fillFlat`, `fillArea`, `replaceTerrain`, `tilesFromIsom` and `heal`.
+   * `stampTerrain`, `fillFlat`, `fillArea`, `replaceTerrain`, `tilesFromIsom`, `heal` and `healPatches`.
    * `setTile`, `setTiles`, `placeBlend`, `paste` and the doodad calls still write it. Pins
    * are saved with the map. Returns how many tiles' pins changed.
    */

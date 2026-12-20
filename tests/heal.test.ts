@@ -1,3 +1,4 @@
+import { patchTilesetFiles, seamTilesetFiles } from "./support/seamTileset";
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,52 +8,12 @@ import { loadMap } from "../src/formats/mpq/scm";
 import { loadTileset, megatileForTile, tileGroupOf, type Tileset } from "../src/formats/tileset/decode";
 import { TILESET_FILENAMES } from "../src/formats/tileset/load";
 import { SEAM_SHOWS, seamStep } from "../src/editor/blend";
-import { countSeams, healMiss, healTiles, shownSeams } from "../src/editor/heal";
+import { countSeams, healMiss, healTiles, kindKey, shownSeams } from "../src/editor/heal";
+import { healPatches } from "../src/editor/healPatches";
 
 /* ── A synthetic tileset ── */
 
-const RED = 1, GREEN = 2, NEAR_RED = 3;
-
-/**
- * Megatiles, all in group 2 (tile `0x20 + m - 1`) unless said:
- *   1 red, 2 green, 3 near-red,
- *   4 red with its last column of pixels green: red ground that ends on green,
- *   5 left half red, right half green: ends on green too, but is not red ground,
- *   6 (group 3, tile 0x30) the picture of 4 on a megatile a unit can walk.
- */
-function synthetic(): Tileset {
-  const palette = new Uint8Array(1024);
-  const set = (i: number, r: number, g: number, b: number) => { palette[i * 4] = r; palette[i * 4 + 1] = g; palette[i * 4 + 2] = b; palette[i * 4 + 3] = 255; };
-  set(RED, 255, 0, 0);
-  set(GREEN, 0, 255, 0);
-  set(NEAR_RED, 250, 4, 4);
-  // minitiles: 0 unused, 1 red, 2 green, 3 near-red, 4 red with a green last column
-  const minitiles = new Uint8Array(5 * 64);
-  minitiles.fill(RED, 64, 128);
-  minitiles.fill(GREEN, 128, 192);
-  minitiles.fill(NEAR_RED, 192, 256);
-  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) minitiles[256 + y * 8 + x] = x === 7 ? GREEN : RED;
-  const count = 7;
-  const vx4 = new Uint8Array(count * 32), vf4 = new Uint8Array(count * 32);
-  const refs = new DataView(vx4.buffer), flags = new DataView(vf4.buffer);
-  const paint = (m: number, mini: (col: number) => number) => { for (let i = 0; i < 16; i++) refs.setUint16((m * 16 + i) * 2, mini(i % 4) << 1, true); };
-  paint(1, () => 1);
-  paint(2, () => 2);
-  paint(3, () => 3);
-  paint(4, (c) => (c === 3 ? 4 : 1));
-  paint(5, (c) => (c < 2 ? 1 : 2));
-  paint(6, (c) => (c === 3 ? 4 : 1));
-  for (let i = 0; i < 16; i++) flags.setUint16((6 * 16 + i) * 2, 1, true);
-  const cv5 = new Uint8Array(4 * 52);
-  const groups = new DataView(cv5.buffer);
-  groups.setUint16(2 * 52, 2, true);
-  for (let s = 0; s < 5; s++) groups.setUint16(2 * 52 + 20 + s * 2, s + 1, true);
-  groups.setUint16(3 * 52, 3, true);
-  groups.setUint16(3 * 52 + 20, 6, true);
-  return loadTileset({ cv5, vf4, vr4: minitiles, vx4, wpe: palette });
-}
-
-const ts = synthetic();
+const ts = loadTileset(seamTilesetFiles());
 const [R, G, NR, R_TO_G, HALF, WALKABLE] = [0x20, 0x21, 0x22, 0x23, 0x24, 0x30];
 
 function map(width: number, tiles: number[]): Scenario {
@@ -130,6 +91,60 @@ describe("the Heal brush", () => {
   });
 });
 
+describe("healing neighbouring tiles together", () => {
+  const set = loadTileset(patchTilesetFiles());
+  const original = [0x20, 0x21, 0x30, 0x31];
+  const square = () => map(2, original);
+
+  it("gets past a local minimum with four simultaneous changes, without mutating the input", () => {
+    const scn = square();
+    expect(countSeams(scn, set)).toBe(2);
+    expect(healTiles(scn, set, all(scn))).toEqual([]);
+    const result = healPatches(scn, set, all(scn));
+    expect(result).toEqual({
+      patches: 1, extraSeamsRemoved: 2,
+      changes: original.map((before, at) => ({ at, before, after: before + 2 })),
+    });
+    expect([...scn.tiles]).toEqual(original);
+    expect(healPatches(scn, set, [0, 1, 2, 3, 3])).toEqual(result);
+    const smooth = map(2, result.changes.map((c) => c.after));
+    expect(countSeams(smooth, set)).toBe(0);
+    expect(healPatches(smooth, set, all(smooth)).changes).toEqual([]);
+  });
+
+  it("scores fixed neighbours across the boundary and leaves doodads and omitted cells untouched", () => {
+    const scn = square();
+    for (const skip of all(scn)) {
+      const partial = all(scn).filter((at) => at !== skip);
+      expect(healPatches(scn, set, partial).changes).toEqual([]);
+      const doodad = square();
+      doodad.editorTiles[skip] = 0;
+      expect(healPatches(doodad, set, all(scn)).changes).toEqual([]);
+    }
+    expect(healPatches(scn, set, [0, 1]).changes).toEqual([]);
+    expect(healPatches(scn, set, [1, 2]).changes).toEqual([]);
+  });
+
+  it("handles a pair at the map edge and preserves the brush's single-tile fixes", () => {
+    const row = map(2, original.slice(0, 2));
+    expect(healPatches(row, set, all(row))).toMatchObject({ patches: 1, extraSeamsRemoved: 1 });
+    const scn = map(3, [R, R, G]);
+    expect(healPatches(scn, ts, [1])).toEqual({ changes: healTiles(scn, ts, [1]), patches: 0, extraSeamsRemoved: 0 });
+  });
+
+  it("rejects a matching edge that changes the interior pattern despite the same mean colour", () => {
+    const files = patchTilesetFiles();
+    // Swap two 120-red interior squares in the top left alternative for black
+    // and 240-red. The average of the whole tile and every edge stay the same.
+    files.wpe.set([240, 0, 0, 255], 4 * 4);
+    const middle = 3 * 1024 + 5 * 64;
+    files.vr4.fill(0, middle, middle + 64);
+    files.vr4.fill(4, middle + 64, middle + 128);
+    const scn = square();
+    expect(healPatches(scn, loadTileset(files), all(scn)).changes).toEqual([]);
+  });
+});
+
 /* ── The game's maps, where they are present ── */
 
 const TILESET_DIR = join(import.meta.dirname, "..", "public", "tileset");
@@ -171,6 +186,31 @@ describe.skipIf(!have)("healing the game's own maps", () => {
       expect(countSeams(scn, tileset), file).toBe(after);
       // A second pass finds little left to do: what could be mended was.
       expect(healTiles(scn, tileset, cells).length, file).toBeLessThanOrEqual(changes.length / 4 + 2);
+    }
+  }, 60_000);
+
+  it("only removes seams beyond the ordinary brush, preserving gameplay on every map", async () => {
+    for (const file of maps) {
+      const scn = parseScenario((await loadMap(new Uint8Array(readFileSync(join(FIXTURES, file))))).chk);
+      const tileset = tilesetOf(tilesetIndex(scn));
+      const cells = all(scn);
+      const lines = (tiles: Uint16Array) => {
+        const found = new Set<string>();
+        shownSeams({ ...scn, tiles }, tileset, cells, (at, side) => found.add(`${at}:${side}`));
+        return found;
+      };
+      const single = scn.tiles.slice(), multi = scn.tiles.slice();
+      for (const c of healTiles(scn, tileset, cells)) single[c.at] = c.after;
+      const { changes, patches, extraSeamsRemoved } = healPatches(scn, tileset, cells);
+      for (const c of changes) {
+        expect(kindKey(tileset, c.after), file).toBe(kindKey(tileset, c.before));
+        expect(scn.editorTiles[c.at], file).toBe(c.before);
+        multi[c.at] = c.after;
+      }
+      const before = lines(single), after = lines(multi);
+      expect([...after].filter((edge) => !before.has(edge)), file).toEqual([]);
+      expect(before.size - after.size, file).toBe(extraSeamsRemoved);
+      expect(extraSeamsRemoved, file).toBeGreaterThanOrEqual(patches);
     }
   }, 60_000);
 

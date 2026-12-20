@@ -362,19 +362,25 @@ export function setLinkLabel(text: string): void { label = text; }
 
 /** A linked map as the editor has it now, or null when the file is not linked. */
 export async function linkedRead(path: string): Promise<Uint8Array | null> {
+  return (await linkedSnapshot(path))?.bytes ?? null;
+}
+
+/** Keep the revision with these bytes for callers comparing a snapshot across multiple tool calls. */
+export async function linkedSnapshot(path: string): Promise<{ bytes: Uint8Array; revision: number } | null> {
   const link = await linkFor(path);
   if (!link) return null;
   const a = await link.call("read");
   if (!a.bytes) throw new LinkError("failed", t("The editor sent no map for {name}", { name: link.name }));
-  readAt.set(link.path, Number(a.result.rev));
-  return a.bytes;
+  const revision = Number(a.result.rev);
+  readAt.set(link.path, revision);
+  return { bytes: a.bytes, revision };
 }
 
 /** Put `bytes` in the editor as the linked map at `path`, one undo step. False when the file is not linked. */
-export async function linkedWrite(path: string, bytes: Uint8Array): Promise<boolean> {
+export async function linkedWrite(path: string, bytes: Uint8Array, revision?: number): Promise<boolean> {
   const link = await linkFor(path);
   if (!link) return false;
-  const base = readAt.get(link.path);
+  const base = revision ?? readAt.get(link.path);
   const a = await link.call("apply", { label, ...(base === undefined ? {} : { base }) }, bytes);
   // What this process holds is now what the editor holds: a second change in the same run starts from here.
   if (typeof a.result.rev === "number") readAt.set(link.path, a.result.rev);

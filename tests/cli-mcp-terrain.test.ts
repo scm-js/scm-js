@@ -1,0 +1,167 @@
+/** Exercise the whole MCP workflow with a tiny tileset and a real map archive, even on CI without a game. */
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { Creator } from "mopaq";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createMcpServer } from "../cli/src/mcp";
+import { openMapBytes, writeMapBytes } from "../src/editor/mapFile";
+import { pinsOf } from "../src/editor/pins";
+import { createScenario } from "../src/formats/chk/create";
+import { patchTilesetFiles, seamTilesetFiles } from "./support/seamTileset";
+
+const tiles = { x0: 15, y0: 8, x1: 16, y1: 12 };
+const heal = { op: "heal_terrain", tiles };
+const pin = { op: "pin_terrain", tiles: { ...tiles, y1: 9 } };
+let client: Client, path: string, starcraft: string, original: Buffer;
+const call = async (name: string, args: Record<string, unknown>) => await client.callTool({ name, arguments: { path, ...args } }) as CallToolResult;
+const text = (r: CallToolResult) => r.content.map((c) => c.type === "text" ? c.text : "").join("");
+const images = (r: CallToolResult) => r.content.flatMap((c) => c.type === "image" ? [c.data] : []);
+async function plan(edits: unknown[] = [pin, heal]) {
+  const r = await call("map_terrain_plan", { starcraft, edits });
+  expect(r.isError, text(r)).toBeFalsy();
+  return r.structuredContent!.planId as string;
+}
+
+beforeEach(async () => {
+  starcraft = mkdtempSync(join(tmpdir(), "scmjs-test-terrain-"));
+  const archive = new Creator({});
+  for (const [ext, data] of Object.entries(seamTilesetFiles())) archive.addFile(`tileset\\jungle.${ext}`, data);
+  for (const [ext, data] of Object.entries(patchTilesetFiles())) archive.addFile(`tileset\\badlands.${ext}`, data);
+  writeFileSync(join(starcraft, "StarDat.mpq"), archive.write());
+  writeFileSync(join(starcraft, "BrooDat.mpq"), new Creator({}).write());
+  // Vertical seam between red and green. Only the red side has a matching end tile.
+  const ground = Uint16Array.from({ length: 1024 }, (_, i) => i % 32 < 16 ? 0x20 : 0x21);
+  const scenario = createScenario({ width: 32, height: 32, era: 4, name: "Test", tiles: ground });
+  path = join(starcraft, "test.scx");
+  original = Buffer.from(await writeMapBytes(scenario, { format: "scx" }));
+  writeFileSync(path, original);
+  const { server } = createMcpServer({ sets: [], root: starcraft });
+  client = new Client({ name: "test", version: "1" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+});
+afterEach(async () => { vi.restoreAllMocks(); await client.close(); });
+
+it("counts joins crossing a crop once, renders the area at native scale and bounds the details", async () => {
+  const result = await call("map_terrain_inspect", { starcraft, tiles, limit: 2 });
+  expect(result.isError, text(result)).toBeFalsy();
+  expect(result.structuredContent).toMatchObject({ rect: tiles, seams: 4, scale: 32, overlay: "seams", tiles: 4, pinned: 0 });
+  expect(result.structuredContent!.worst).toHaveLength(2);
+  expect(result.structuredContent!.worst).toMatchObject([
+    { from: { x: 15, y: 8, id: 0x20 }, side: "right", to: { x: 16, id: 0x21 } },
+    { from: { y: 9 }, side: "right" },
+  ]);
+  const png = Buffer.from(images(result)[0], "base64");
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([32, 128]);
+  const wide = await call("map_terrain_inspect", { starcraft, tiles: { ...tiles, x1: 17 }, overlay: "walkability" });
+  expect(wide.structuredContent).toMatchObject({ seams: 4, walkableMinitiles: 0 });
+  expect(readFileSync(path)).toEqual(original);
+});
+
+it("compares alternatives without writing, then applies the chosen tiles and pins exactly once", async () => {
+  const planId = await plan();
+  const alternative = await plan([heal]);
+  const preview = await call("map_terrain_preview", { planId, tiles, overlay: "seams" });
+  expect(preview.isError, text(preview)).toBeFalsy();
+  expect(preview.structuredContent).toMatchObject({
+    before: { seams: 4, pinned: 0 }, after: { seams: 1, pinned: 1 },
+    delta: { tiles: 3, pins: 1, gameplayTiles: 0, walkabilityMinitiles: 0, bounds: tiles, seams: { before: 32, after: 29 } },
+  });
+  expect(images(preview)).toHaveLength(2);
+  expect(images(preview)[0]).not.toBe(images(preview)[1]);
+  expect((await call("map_terrain_preview", { planId: alternative, tiles })).structuredContent).toMatchObject({ after: { seams: 0 } });
+  expect(readFileSync(path)).toEqual(original);
+  const applied = await call("map_terrain_apply", { planId });
+  expect(applied.isError, text(applied)).toBeFalsy();
+  const saved = await openMapBytes(readFileSync(path), "test.scx");
+  expect(pinsOf(saved.extras, saved.scenario)![8 * 32 + 15]).toBe(1);
+  for (let y = 0; y < 32; y++) expect(saved.scenario.tiles[y * 32 + 15]).toBe(y > 8 && y < 12 ? 0x23 : 0x20);
+  const after = await call("map_terrain_inspect", { starcraft, tiles });
+  expect(images(after)[0]).toBe(images(preview)[1]);
+  expect(text(await call("map_terrain_apply", { planId }))).toMatch(/already applied/);
+  const now = readFileSync(path);
+  for (const name of ["map_terrain_preview", "map_terrain_apply"]) {
+    expect(text(await call(name, { planId: alternative }))).toMatch(/changed/);
+  }
+  expect(readFileSync(path)).toEqual(now);
+});
+
+it("compares single and multi-tile healing, keeps a pinned corner and applies the exact preview", async () => {
+  const square = { ...tiles, x1: 17, y1: 10 };
+  const area = { op: "heal_terrain", tiles: square };
+  const ground = Uint16Array.from({ length: 1024 }, (_, i) => (i < 9 * 32 ? 0x20 : 0x30) + Number(i % 32 >= 16));
+  const scenario = createScenario({ width: 32, height: 32, era: 0, name: "Corners", tiles: ground });
+  const source = Buffer.from(await writeMapBytes(scenario, { format: "scx" }));
+  writeFileSync(path, source);
+  const single = await call("map_terrain_plan", { starcraft, edits: [{ ...area, strategy: "single" }] });
+  expect(single.structuredContent).toMatchObject({ modified: false, edits: [{ strategy: "single", tiles: 0, before: 2, after: 2 }] });
+  const protectedEdit = await call("map_terrain_plan", { starcraft, edits: [pin, area] });
+  expect(protectedEdit.structuredContent).toMatchObject({ delta: { pins: 1, tiles: 0 }, edits: [{}, { pinned: 1, patches: 0 }] });
+  const multi = await call("map_terrain_plan", { starcraft, edits: [area] });
+  expect(multi.structuredContent).toMatchObject({
+    edits: [{ strategy: "multi", before: 2, after: 0, patches: 1, extraSeamsRemoved: 2, tiles: 4 }],
+    delta: { tiles: 4, bounds: square, gameplayTiles: 0, walkabilityMinitiles: 0 },
+  });
+  const direct = await call("map_edit", { starcraft, edits: [{ ...area, strategy: "multi" }], dryRun: true });
+  expect(direct.structuredContent!.edits).toEqual(multi.structuredContent!.edits);
+  expect((await call("map_terrain_plan", { starcraft, edits: [{ ...area, strategy: "other" }] })).isError).toBe(true);
+  expect((await call("map_edit", { starcraft, edits: [{ ...pin, strategy: "multi" }] })).isError).toBe(true);
+  const planId = multi.structuredContent!.planId;
+  const preview = await call("map_terrain_preview", { planId, tiles: square, overlay: "seams" });
+  expect(readFileSync(path)).toEqual(source);
+  expect((await call("map_terrain_apply", { planId })).isError).toBeFalsy();
+  const after = await call("map_terrain_inspect", { starcraft, tiles: square });
+  expect(after.structuredContent).toMatchObject({ seams: 0 });
+  expect(images(after)[0]).toBe(images(preview)[1]);
+});
+
+it("shows protection for a pin-only proposal and leaves the file untouched for a no-op", async () => {
+  const planId = await plan([pin]);
+  const preview = await call("map_terrain_preview", { planId });
+  expect(preview.structuredContent).toMatchObject({
+    before: { overlay: "protection", pinned: 0, rect: { x0: 13, y0: 6, x1: 18, y1: 11 } },
+    after: { overlay: "protection", pinned: 1 },
+  });
+  expect(images(preview)[0]).not.toBe(images(preview)[1]);
+  expect((await call("map_terrain_apply", { planId })).isError).toBeFalsy();
+  const held = readFileSync(path);
+  const again = await plan([pin]);
+  expect((await call("map_terrain_apply", { planId: again })).structuredContent).toMatchObject({ written: null });
+  expect(readFileSync(path)).toEqual(held);
+});
+
+it("handles pins without a game, explains a blocked heal, and rolls back a bad edit list", async () => {
+  const pinned = await call("map_edit", { edits: [pin] });
+  expect(pinned.structuredContent).toMatchObject({ modified: true, game: null, edits: [{ tiles: 1, total: 1 }] });
+  const held = readFileSync(path);
+  const blocked = await call("map_edit", { starcraft, edits: [{ ...heal, tiles: pin.tiles }] });
+  expect(blocked.structuredContent).toMatchObject({ modified: false, edits: [{ why: "pinned", before: 1, after: 1, pinned: 1 }] });
+  const edits = [{ ...pin, on: false }, heal];
+  expect((await call("map_edit", { starcraft, edits, dryRun: true })).structuredContent).toMatchObject({ written: null, edits: [{ total: 0 }, { tiles: 4, after: 0 }] });
+  expect((await call("map_edit", { starcraft, edits: [...edits, { op: "remove_doodads", indices: [99] }] })).isError).toBe(true);
+  expect(readFileSync(path)).toEqual(held);
+  expect((await call("map_edit", { edits: [pin], out: join(starcraft, "lost.chk") })).isError).toBe(true);
+});
+
+it("checks source path, server root, output, expiry, operation fields and single-use semantics", async () => {
+  const planId = await plan();
+  const out = join(starcraft, "result.scx");
+  expect((await call("map_terrain_plan", { edits: [{ op: "remove_units", indices: [0] }] })).isError).toBe(true);
+  expect((await call("map_terrain_plan", { edits: [{ ...heal, seed: 3 }] })).isError).toBe(true);
+  expect(text(await call("map_terrain_apply", { path: out, planId }))).toMatch(/another map/);
+  expect(text(await call("map_terrain_apply", { out: join(starcraft, "..", "escape.scx"), planId }))).toMatch(/outside/);
+  const results = await Promise.all([1, 2].map(() => call("map_terrain_apply", { out, planId })));
+  expect(results.filter((r) => !r.isError)).toHaveLength(1);
+  const copy = readFileSync(out);
+  expect(copy).not.toEqual(original);
+  expect(readFileSync(path)).toEqual(original);
+  expect(text(await call("map_terrain_apply", { out, planId: await plan([heal]) }))).toMatch(/already exists/);
+  expect(readFileSync(out)).toEqual(copy);
+  const expired = await plan();
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 16 * 60_000);
+  expect(text(await call("map_terrain_apply", { planId: expired }))).toMatch(/expired/);
+});

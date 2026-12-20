@@ -1,0 +1,213 @@
+/** Terrain proposals live in one MCP server. Preview reads the serialized result, apply writes those very bytes. */
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { z } from "zod";
+import { isomReport } from "../../src/editor/isom";
+import { openMapBytes } from "../../src/editor/mapFile";
+import { formatOf } from "../../src/editor/save";
+import type { Tileset } from "../../src/formats/tileset/decode";
+import { mapOutputBytes, outputFormat, type Written } from "./exchange";
+import { loadMapInput, openMap, readInput, writeError } from "./files";
+import { linkedWrite, linkFor, LinkError } from "./link";
+import { EDIT_ARGUMENT, EDIT_ROWS, editLine, parseEdits, prepareEdits, TERRAIN_OPS } from "./mapedit";
+import { ok, path, starcraftArg, tool, written, type Reg } from "./mcpkit";
+import { openHost } from "./run";
+import { needTileset } from "./terrain";
+import { LEGEND, OVERLAYS, terrainDelta, terrainView, viewRect } from "./terrainview";
+import { CliError } from "./ui";
+import { isWebAddress } from "./weblink";
+
+const viewArgs = {
+  ...EDIT_ARGUMENT.pick({ tiles: true, rect: true, location: true }).shape,
+  overlay: z.enum(OVERLAYS).optional().describe("one diagnostic layer over the terrain"),
+  scale: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(8), z.literal(16), z.literal(32)]).optional().describe("pixels per tile, up to 1024 pixels per side. Automatic up to 32 by default"),
+  limit: z.number().int().min(1).max(50).optional().describe("worst seams to list, 12 by default"),
+};
+const terrainEdit = EDIT_ARGUMENT.pick({
+  tiles: true, rect: true, location: true, strategy: true, on: true, handLaid: true, terrain: true, shape: true, cover: true,
+  grain: true, seed: true, symmetry: true, doodad: true, tileX: true, tileY: true, within: true, force: true,
+  count: true, density: true, indices: true, where: true,
+}).extend({ op: z.enum(TERRAIN_OPS) });
+
+const PLAN_MS = 15 * 60_000;
+const MAX_BYTES = 64 * 1024 * 1024;
+const planId = z.string().min(1).describe("the planId returned by map_terrain_plan on this server");
+const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+const image = (png: Uint8Array) => ({ type: "image" as const, mimeType: "image/png", data: Buffer.from(png).toString("base64") });
+
+interface Plan {
+  file: string;
+  source: string;
+  revision?: number;
+  expires: number;
+  bytes: Uint8Array;
+  format: string;
+  tileset: Tileset;
+  delta: ReturnType<typeof terrainDelta>;
+  modified: boolean;
+  applying?: boolean;
+}
+
+function stale(): never {
+  throw new CliError("The map or its editor link changed since this terrain plan was made. Run map_terrain_plan again.");
+}
+
+function summary(d: Plan["delta"]): string {
+  const blank = d.blank.after !== d.blank.before ? ` Blank tiles ${d.blank.before} → ${d.blank.after}.` : "";
+  return `${d.tiles} tiles and ${d.pins} pins changed. Visible seams ${d.seams.before} → ${d.seams.after}. Gameplay flags changed on ${d.gameplayTiles} tiles, walkability on ${d.walkabilityMinitiles} minitiles.${blank} Net changes to units ${d.units}, doodads ${d.doodads}, sprites ${d.sprites}.`;
+}
+
+/** Blank tiles draw black in the game. No proposal that adds them is written. */
+function blankTiles(d: Plan["delta"]): string | null {
+  const added = d.blank.after - d.blank.before;
+  return added > 0 ? `The plan leaves ${added} more blank tiles, where the tileset has no tile for the join. Change the stroke (move or widen it, or paint the ground between first) and plan again.` : null;
+}
+
+/** No asynchronous work between checking the disk copy and replacing it. An explicit output is always a new file. */
+async function applyPlan(plan: Plan, file: string, out?: string): Promise<Written | null> {
+  if (out !== undefined) {
+    if (formatOf(out) !== plan.format || isWebAddress(out)) throw new CliError(`Use a new .${plan.format} file for out, or omit out to apply in place.`);
+    if (await linkFor(out)) throw new CliError("The output is already linked to the editor. Choose a new file.");
+  }
+  if (plan.revision !== undefined) {
+    const current = await readInput(file);
+    if (current.liveRevision !== plan.revision || digest(current.bytes) !== plan.source) stale();
+    if (out === undefined) {
+      if (!plan.modified) return null;
+      if (!await linkedWrite(file, plan.bytes, plan.revision)) stale();
+      return { path: file, bytes: plan.bytes.length, live: true };
+    }
+  } else {
+    if (await linkFor(file) || digest(readFileSync(file)) !== plan.source) stale();
+    if (!plan.modified && out === undefined) return null;
+  }
+  const target = out ?? file;
+  try {
+    if (out !== undefined) mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, plan.bytes, { flag: out === undefined ? "w" : "wx" });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "EEXIST") throw new CliError("The output file already exists. Choose a new file.");
+    throw writeError(target, e);
+  }
+  return { path: target, bytes: plan.bytes.length };
+}
+
+export function addTerrainTools(reg: Reg): void {
+  const plans = new Map<string, Plan>();
+  function remember(plan: Plan) {
+    if (plan.bytes.length > MAX_BYTES) throw new CliError("This map exceeds the 64 MiB terrain plan cache. Use map_edit with dryRun instead.");
+    let size = plan.bytes.length;
+    for (const [id, p] of plans) {
+      if (p.expires <= Date.now()) plans.delete(id);
+      else size += p.bytes.length;
+    }
+    for (const [id, p] of plans) {
+      if (plans.size < 8 && size <= MAX_BYTES) break;
+      plans.delete(id);
+      size -= p.bytes.length;
+    }
+    const id = randomUUID();
+    plans.set(id, plan);
+    return id;
+  }
+  function lookup(id: string, file: string): Plan {
+    const plan = plans.get(id);
+    if (!plan || plan.expires <= Date.now()) {
+      plans.delete(id);
+      throw new CliError("Unknown, expired or already applied terrain plan. Run map_terrain_plan again.");
+    }
+    if (isWebAddress(file) || resolve(file) !== plan.file) throw new CliError("This plan belongs to another map. Use its original path.");
+    return plan;
+  }
+
+  reg("map_terrain_inspect", {
+    title: "Inspect terrain and find visible seams",
+    description: "A cropped terrain PNG with visible seams marked by default. Choose tiles, rect (pixels), location or the whole map. Use editor_state's marked area as tiles for a selection. Lists the worst joins with coordinates, tile IDs, names, height, walkability out of 16 and buildability. For areas up to 64 tiles, the data includes every cell. Includes pins, suspected hand-laid tiles and a map-wide ISOM report. Needs tileset data from the linked editor or StarCraft.",
+    inputSchema: { path, ...viewArgs, starcraft: starcraftArg },
+    annotations: { readOnlyHint: true },
+  }, tool(async ({ path: file, starcraft, overlay = "seams", scale, limit, ...area }) => {
+    const { doc } = await openMap(file);
+    const rect = viewRect(doc, area);
+    await needTileset(doc, starcraft);
+    const host = openHost(doc, "inspect terrain");
+    try {
+      const ts = host.api.tileset.raw()!.tileset;
+      const { report, png } = terrainView(doc, ts, rect, overlay, scale, limit);
+      const isom = isomReport(doc.scenario, ts);
+      const result = ok([
+        `Area ${rect.x0},${rect.y0} to ${rect.x1},${rect.y1} at ${report.scale} px per tile. ${report.tiles} tiles, ${report.seams} visible seams, ${report.pinned} pinned, ${report.handLaid ?? "unknown"} likely hand-laid. ${report.legend}.`,
+        !isom ? "No usable ISOM." : isom.stale ? "The map's ISOM is stale. Check hand-laid areas before painting." : "ISOM present.",
+        ...report.worst.map((s) => `${s.from.x},${s.from.y} ${s.side} · ${s.from.label} (${s.from.id}) / ${s.to.label} (${s.to.id}) · step ${s.step}`),
+      ], { ...report, isom, tileset: host.api.tileset.name() });
+      result.content.push(image(png));
+      return result;
+    } finally { host.dispose(); }
+  }));
+
+  reg("map_terrain_plan", {
+    title: "Propose terrain edits without writing",
+    description: "Prepare one alternative from map_edit's terrain and doodad operations, including pin_terrain, paint_terrain and heal_terrain. Healing tries neighbouring tiles together by default. For comparison, plan again with strategy 'single'. Each edit has its own area (the whole map by default). Run again with other edits for more alternatives. Returns a planId and whole-map impact. Preview or apply on this server within 15 minutes. Up to 8 plans and 64 MiB of map bytes are kept. Needs tileset data.",
+    inputSchema: { path, edits: z.array(terrainEdit).min(1), starcraft: starcraftArg },
+    annotations: { readOnlyHint: true },
+  }, tool(async ({ path: file, edits, starcraft }) => {
+    if (isWebAddress(file)) throw new CliError("Use a local map or one linked to the editor for terrain proposals.");
+    const list = parseEdits(edits);
+    const { input, doc } = await openMap(file);
+    const source = digest(input.bytes);
+    const { before, after, outcome, tileset } = await prepareEdits(input, doc, list, { starcraft, terrainPlan: true });
+    if (!tileset) throw new CliError("No tileset is loaded for this map.");
+    const bytes = outcome.modified ? await mapOutputBytes(after, file, null) : input.bytes;
+    const delta = terrainDelta(before, await openMapBytes(bytes, input.name), tileset);
+    const expires = Date.now() + PLAN_MS;
+    const id = remember({ file: resolve(file), source, revision: input.liveRevision, expires, bytes, format: outputFormat(doc, file, null), tileset, delta, modified: outcome.modified });
+    const lines = outcome.edits.slice(0, EDIT_ROWS).map((edit) => `${edit.op} · ${editLine(edit)}`);
+    if (outcome.edits.length > EDIT_ROWS) lines.push(`… and ${outcome.edits.length - EDIT_ROWS} more edits.`);
+    const blank = blankTiles(delta);
+    return ok([`Terrain plan ${id}. Nothing written. Use map_terrain_preview with this path and planId.`, ...lines, summary(delta), ...(blank ? ["Preview only. " + blank] : [])],
+      { planId: id, expiresAt: new Date(expires).toISOString(), modified: outcome.modified, edits: outcome.edits, delta });
+  }));
+
+  reg("map_terrain_preview", {
+    title: "Compare the original terrain and a proposal",
+    description: "Two PNGs in order, original then proposed, with the same crop and overlay. Defaults to the changed area plus a two-tile margin. Use a smaller area to zoom in. Regional seam and terrain counts accompany the whole-map delta. Reads the exact plan without writing or rerunning the brush.",
+    inputSchema: { path, planId, ...viewArgs },
+    annotations: { readOnlyHint: true },
+  }, tool(async ({ path: file, planId: id, overlay, scale, limit, ...area }) => {
+    const plan = lookup(id, file);
+    const input = await readInput(file);
+    if (input.liveRevision !== plan.revision || digest(input.bytes) !== plan.source) stale();
+    const before = await loadMapInput(input);
+    const after = await openMapBytes(plan.bytes, input.name);
+    const rect = viewRect(before, area, plan.delta.bounds);
+    const layer = overlay ?? (plan.delta.pins && !plan.delta.tiles ? "protection" : "none");
+    const a = terrainView(before, plan.tileset, rect, layer, scale, limit);
+    const b = terrainView(after, plan.tileset, rect, layer, scale, limit);
+    const result = ok([`Original then proposed, tiles ${rect.x0},${rect.y0} to ${rect.x1},${rect.y1} at ${a.report.scale} px per tile. ${LEGEND[layer]}. Visible seams in view ${a.report.seams} → ${b.report.seams}.`, summary(plan.delta)],
+      { planId: id, before: a.report, after: b.report, delta: plan.delta });
+    result.content.push(image(a.png), image(b.png));
+    return result;
+  }));
+
+  reg("map_terrain_apply", {
+    title: "Apply a terrain proposal",
+    description: "Apply the exact plan once to the unchanged map, as one undo step when linked. Optionally give out to write a new file of the same format. Refuses a changed source, an expired plan or an existing output.",
+    inputSchema: { path, planId, out: z.string().min(1).optional() },
+    annotations: { destructiveHint: true },
+  }, tool(async ({ path: file, planId: id, out }) => {
+    const plan = lookup(id, file);
+    const blank = blankTiles(plan.delta);
+    if (blank) throw new CliError(blank);
+    if (plan.applying) throw new CliError("This terrain plan is already being applied.");
+    plan.applying = true;
+    try {
+      const w = await applyPlan(plan, file, out);
+      plans.delete(id);
+      return ok([w ? written(w) : "The plan changes nothing. Nothing written.", summary(plan.delta)], { planId: id, delta: plan.delta, written: w });
+    } catch (e) {
+      // The general MCP wrapper retries a linked edit on conflict. A proposal must never be rebased.
+      if (e instanceof LinkError && e.code === "changed") stale();
+      throw e;
+    } finally { plan.applying = false; }
+  }));
+}

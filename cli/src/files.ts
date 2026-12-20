@@ -1,7 +1,7 @@
 /** Reading what the person named: what kind of file it is, and a map or replay out of it, as the editor reads them. */
 import { writeFileSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { linkedRead } from "./link";
+import { linkedSnapshot } from "./link";
 import { isWebAddress, readWebLink } from "./weblink";
 import { basename, dirname, join, resolve } from "node:path";
 import { tempFolder } from "./lifecycle";
@@ -18,6 +18,7 @@ export interface Input {
   path: string; name: string; bytes: Uint8Array; kind: FileKind | null;
   /** Read from the editor the file is linked to, not from disk (link.ts). */
   live?: boolean;
+  liveRevision?: number;
   /** Downloaded from a scmjs.dev link (weblink.ts): `path` is the link, `name` the file's name on the server. */
   link?: string;
 }
@@ -46,8 +47,8 @@ export async function readInput(path: string, stdin: Readable = process.stdin): 
   // A scmjs.dev link to a map or replay: downloaded through the public endpoints, no sign-in (weblink.ts).
   if (isWebAddress(path)) return await readWebLink(path);
   // A map linked to the editor is read from there: what the editor has now, unsaved changes included (link.ts).
-  const live = await linkedRead(path);
-  if (live) return { path, name: basename(path), bytes: live, kind: kindOf(basename(path), live), live: true };
+  const live = await linkedSnapshot(path);
+  if (live) return { path, name: basename(path), bytes: live.bytes, kind: kindOf(basename(path), live.bytes), live: true, liveRevision: live.revision };
   let bytes: Uint8Array;
   try {
     if ((await stat(path)).isDirectory()) throw new CliError(t("{path} is a folder", { path }), t("Name a map (.scm, .scx, .chk) or a replay (.rep)."), 2);

@@ -12,7 +12,8 @@ lazily in an `addHelpText` function) and the tests know the list without reachin
 do not restate a count. By family:
 
 - **`map_*`**: info, check, dump, find, diff, triggers_export, triggers_import, strings_export, strings_import,
-  strings_prune, script_export, script_import, script_api, set, settings, resize, new, build, run, units, locations, edit, terrain, doodads, generate, optimize,
+  strings_prune, script_export, script_import, script_api, set, settings, resize, new, build, run, units, locations, edit, terrain, terrain_inspect,
+  terrain_plan, terrain_preview, terrain_apply, doodads, generate, optimize,
   preview, analyze, trace, cost, test, coverage, balance.
 - **`editor_*`**: open, state, show, picture, save, close (no terminal commands of their own).
 - **`replay_*`**: info, map, sync. **`mod_*`**: info, check, diff, unpack, pack, new, header, play.
@@ -23,13 +24,26 @@ Commands with **no tool**, on purpose or not yet: `map open|play|share|fetch|mer
 rush|heatmap|triggers edit|strings edit`, `replay watch|export|open|share`, `mod build|test`, `bot *`, `plugin *`,
 `init`, `login`. (`share` covers map and replay sharing; `editor_open` covers opening.)
 
+## Terrain plans
+
+`mcpterrain.ts` registers four tools in the map set. `terrainview.ts` uses the same `shownSeams` visitor for
+the overlay and the ranked joins. Regional counts include seams crossing the frame. Gameplay deltas compare
+`kindKey` and the sixteen walkability bits per tile over the whole result.
+
+`map_terrain_plan` runs `prepareEdits` with the terrain subset of `map_edit`, then stores the bytes from
+`mapOutputBytes` and the tileset in this server's cache. Each proposal has its own ID, source path, digest and
+linked revision. Keep up to eight proposals for fifteen minutes with a 64 MiB budget for map bytes. Preview
+decodes the proposed map again. Apply writes the same bytes once and refuses a changed source. On a live
+link, pass the original revision explicitly to `linkedWrite` and convert a revision conflict to a stale plan
+before the MCP wrapper can retry. A separate output uses exclusive creation in the original format.
+
 ## Design
 
 - **The official SDK**, not a hand-written JSON-RPC loop: `@modelcontextprotocol/sdk` (`McpServer` +
   `StdioServerTransport`, zod schemas → JSON Schema) brings protocol negotiation, `ping`, errors and a client for the
   tests. Its cost is under 1 MB of the bundle (SDK, zod, zod-to-json-schema, ajv and helpers — all permissive licences,
   in ATTRIBUTION.md's CLI table and the notices).
-- **Tools are registered per family** (`mcpmaps.ts`, `mcpgame.ts`, `mcpeditor.ts`, `mcpreplay.ts`, `mcpmods.ts`,
+- **Tools are registered per family** (`mcpmaps.ts`, `mcpterrain.ts`, `mcpgame.ts`, `mcpeditor.ts`, `mcpreplay.ts`, `mcpmods.ts`,
   `mcpaccount.ts`) over `mcpkit.ts` (`ok`, `failed`, the path confinement, `noPipe`); `createMcpServer` in `mcp.ts`
   only calls them and re-exports what the tests import.
 - **One tool per command, the command's functions underneath**: each tool calls the same module the commander action
@@ -272,7 +286,7 @@ will not move it. `tests/cli-mcp.test.ts` bounds `map_edit`'s size.
 **Tool sets** (2026-11-19, on the user's "Is 59 tools too many"): with the script tools the list was 100 KB (about
 28,000 tokens in an app that loads every tool up front, and one approval a tool in Claude Desktop). The capstone run
 touched 26 of the 59 and none of the mod, replay or account tools. So `scmjs mcp` serves the map tools (`map_*`,
-`editor_*`, `doctor`: 40) and three sets are asked for: `mods` (8), `replays` (`replay_info`, `replay_map`) and
+`editor_*`, `doctor`: 44) and three sets are asked for: `mods` (8), `replays` (`replay_info`, `replay_map`) and
 `account` (`account_*`, `library_*`, `share`, `replay_sync`: 9), 27% of the text between them.
 - `TOOL_SETS` / `McpOptions.sets` (`mcpkit.ts`): `createMcpServer` with no `sets` registers everything (tests, the
   help text's list); `serveStdio` asks `toolSetsOf(flag)`: `--tools all | maps | mods,account`, else the environment

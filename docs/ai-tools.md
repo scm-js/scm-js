@@ -318,6 +318,7 @@ uploaded until you say yes. Then it gives you the link.
 | "What happens if the hero walks into the lair before the third quest?" | `map_test` |
 | "Which of my maps still mention the Marine?" | `map_find` |
 | "Give Player 1 six more Marines in the Base location and make the Ghost invincible." | `map_units`, `map_locations`, `map_edit` |
+| "Protect my hand-laid ramp and show me how you would blend the ground around it." | `map_terrain_inspect`, `map_terrain_plan`, `map_terrain_preview` |
 | "Put a plateau in the middle with a ramp on its south side, and a few lakes around it." | `map_terrain`, `map_edit`, `map_preview` |
 | "Make Player 3 a Protoss computer in the second force, and give Zerglings 50 hit points." | `map_settings`, `map_set` |
 | "Show me the map." | `map_preview`, which answers with the picture |
@@ -490,7 +491,7 @@ side, and a few lakes around it" on a flat jungle map is one `map_edit`:
 
 ```
   0  paint_terrain  Water · 2,080 tiles changed
-  1  paint_terrain  High Dirt · 786 tiles changed
+  1  paint_terrain  High Dirt · 784 tiles changed
   2  place_doodad   Cliff #13 · 32,38 · 6 × 6 · doodad 0
 ✔ ridge.scx: 3 edits · 4 sections changed · written to ridge.scx · 11 KB
 ```
@@ -512,6 +513,53 @@ To start from a whole new map, the model uses `map_generate`. It writes a symmet
 map from a seed, with mains on high ground (each with a ramp), naturals, free bases and a
 middle. Before the map is written, it passes Check Map and every start is walked to every
 other.
+
+### Inspect and blend terrain
+
+Ask the model to **show the seams around this ramp**. On a linked map it can use
+`editor_state` to find the area you marked. For a file, give it a location name or a
+rectangle. `map_terrain_inspect` draws that area and lists the worst joins, including ones
+at the edge of the picture. Pink lines mark seams. Some are intentional details in a cliff
+or a doodad. A smaller area gives a closer look, up to 32 pixels per tile. For 64 tiles or
+fewer you also get every tile's ID and properties.
+
+For example, to protect hand-laid tiles and try the [Heal brush](guide.md#heal) around the
+ramp above, the model can send this to `map_terrain_plan`.
+
+```json
+{ "path": "ridge.scx", "edits": [
+  { "op": "pin_terrain", "handLaid": true, "tiles": { "x0": 22, "y0": 30, "x1": 46, "y1": 46 } },
+  { "op": "heal_terrain", "strategy": "multi", "tiles": { "x0": 22, "y0": 30, "x1": 46, "y1": 46 } }
+] }
+```
+
+The default `multi` strategy runs the Heal brush, then tries changing up to four
+neighbouring tiles together. This can fix a corner where changing any one tile would open
+a new seam. The extra pass can touch smooth tiles beside a seam. Pin details you want to
+keep. For a lighter alternative, ask for a second plan with `"strategy": "single"` to use
+the brush alone.
+
+Each plan gives a `planId` and a count of changes over the whole map, including any change
+to gameplay flags and walkability. The heal result also tells you how many 2×2 patches
+improved and how many extra seams that removed. Nothing has changed on the map yet.
+
+- `map_terrain_preview` takes the same `path` and the returned `planId`. The first PNG
+  shows the original and the second shows the proposal. By default it frames the changes
+  with two tiles to spare. Give `tiles`, `rect` or `location` to look elsewhere.
+- Both inspection and preview take `overlay`. Choose `seams`, `walkability`,
+  `buildability`, `elevation`, `protection` (pins, likely hand-laid tiles and doodads) or
+  `none`. For this example, showing the same rectangle with `seams` on the classic Jungle
+  tileset took the count from 11 to 7 with `single` and to 6 with `multi`. The latter
+  changed six tiles, all with the same gameplay flags as before.
+- `map_terrain_apply` takes the same `path` and `planId` and writes exactly the previewed
+  result. On a linked map this is one undo step. For a separate copy, use `out` with a new
+  file name of the same format. If the map changed, make a fresh plan. A successful apply
+  uses up that plan. A plan that leaves more blank tiles than the map had (black squares
+  where the tileset has no tile for a join) can be previewed but not applied. Move or
+  widen the stroke, or paint the ground between first.
+
+Plans stay in memory on the same server for up to 15 minutes. It keeps at most eight plans
+and 64 MiB of map data, dropping the oldest first. Restarting the server clears them.
 
 ### Players, forces and settings
 
@@ -637,22 +685,22 @@ can leave these four tools unapproved so that it always asks.
 
 ## The tools
 
-There are 59 tools in four sets. The map tools are always on. The other three sets are
+There are 63 tools in four sets. The map tools are always on. The other three sets are
 switched on in the Claude Desktop extension's settings, or with `--tools` after `mcp`
 (`--tools mods,account`, or `--tools all`). When a set is off, the AI is told so and can
 tell you how to switch it on.
 
 | Set | Name for `--tools` | Tools | How many |
 | --- | --- | --- | --- |
-| Maps | always on | `map_…`, `editor_…`, `doctor` | 40 |
+| Maps | always on | `map_…`, `editor_…`, `doctor` | 44 |
 | Mods | `mods` | `mod_…` | 8 |
 | Replays | `replays` | `replay_info`, `replay_map` | 2 |
 | scmjs.dev account | `account` | `account_…`, `library_…`, `share`, `replay_sync` | 9 |
 
-Every tool except the `editor_` tools and `account_login` is one of the commands in the
-[command line guide](cli.md), and its arguments are the command's options by name:
-`--dry-run` becomes `dryRun`, `--in` becomes `in`. A tool answers with the text the
-command prints and, beside it, the command's `--json` data.
+Most tools correspond to a command in the [command line guide](cli.md). Their arguments
+follow the command’s options. For example, `--dry-run` becomes `dryRun`, `--in` becomes
+`in`. A tool answers with the text the command prints and, beside it, the command's
+`--json` data.
 
 | Tools | What they do | Write files |
 | --- | --- | --- |
@@ -661,6 +709,9 @@ command prints and, beside it, the command's `--json` data.
 | `map_triggers_import`, `map_strings_import`, `map_strings_prune` | The text back into the map, passed inline, and the unused strings dropped | Yes |
 | `map_units`, `map_locations` | [The units and the locations as rows](cli.md#listing-units-and-locations): a unit's index, type, player and position, filtered by type, player or area; a location's number, name and bounds | No |
 | `map_terrain`, `map_doodads` | [The terrain and the doodads](cli.md#listing-terrain-and-doodads): the tileset's terrains with the tiles each covers and the map as a grid of letters; the doodads placed, and the ones the tileset has | No |
+| `map_terrain_inspect` | [Inspect an area](#inspect-and-blend-terrain) with a picture, seam scores, tile properties and ISOM status | No |
+| `map_terrain_plan`, `map_terrain_preview` | [Try terrain and doodad edits](#inspect-and-blend-terrain) and compare pictures of the original and the result | No |
+| `map_terrain_apply` | Apply a terrain plan to the unchanged source or write a new copy | Yes |
 | `map_edit` | [A list of edits](cli.md#editing-units-locations-sprites-and-fog) to units, locations, sprites, fog, [terrain and doodads](cli.md#painting-terrain-and-placing-doodads), applied together or not at all | Yes |
 | `map_settings` | [The players, the forces](cli.md#players-forces-and-other-settings), and the unit, upgrade and technology settings and switch names the map changes | No |
 | `map_set` | The map's name, description and revision, and [its players, forces, unit, upgrade and technology settings and switch names](cli.md#players-forces-and-other-settings) | Yes |
@@ -712,6 +763,8 @@ A few tools differ from their commands:
   `--remove`. `map_script_api` takes the map as `path` and the words as `search`.
 - `map_set` takes the settings as arguments (`players`, `forces`, `units`, `upgrades`,
   `techs`, `switches`), where the command takes a file with `--settings`.
+- The [terrain proposals and pictures](#inspect-and-blend-terrain) are available over MCP.
+  The terminal and `map_edit` share the same terrain operations.
 - `map_edit` takes the list itself as `edits`, where the command takes a file. An edit
   that cannot be done comes back as an error naming it, such as
   `edits[1] (remove_units): there is no unit 99: the map's units are 0 to 20`, and nothing
@@ -785,19 +838,19 @@ of them need your copy of StarCraft.
 
 ### The tools that need the game
 
-`map_preview`, `map_analyze`, `map_terrain`, `map_doodads`, `map_generate`, `map_trace`,
-`map_cost`, `map_test`, `map_coverage` and `map_balance` need [your copy of the
-game](cli.md#commands-that-need-starcraft), and the ones that run it fetch the engine the
-first time. `map_edit` needs it only for terrain, doodads, `snap` and `check`, and
-`map_set` only for a unit's, upgrade's or technology's numbers. On a map linked to the
-editor, these tools read the editor's game data instead and need no copy on this computer.
-`map_run` gives a script the game's data when a copy is there, and runs without it when it
-is not; the terrain and doodad parts of the plugin API then do nothing and say so.
-`doctor` tells the model whether the game and the engine are there and what you would need
-to install, so the model can tell you instead of failing. When the game is not in one of
-the usual places, set the **StarCraft folder** in the Claude Desktop extension's settings,
-or `SCMJS_STARCRAFT` in another app's MCP settings; the model can also pass the folder as
-`starcraft`.
+`map_preview`, `map_analyze`, `map_terrain`, `map_terrain_inspect`, `map_terrain_plan`,
+`map_doodads`, `map_generate`, `map_trace`, `map_cost`, `map_test`, `map_coverage` and
+`map_balance` need [your copy of the game](cli.md#commands-that-need-starcraft), and the
+ones that run it fetch the engine the first time. `map_edit` needs it only for terrain
+(except plain pinning), doodads, `snap` and `check`, and `map_set` only for a unit's,
+upgrade's or technology's numbers. On a map linked to the editor, these tools read the
+editor's game data instead and need no copy on this computer. `map_run` gives a script the
+game's data when a copy is there, and runs without it when it is not; the terrain and
+doodad parts of the plugin API then do nothing and say so. `doctor` tells the model
+whether the game and the engine are there and what you would need to install, so the model
+can tell you instead of failing. When the game is not in one of the usual places, set the
+**StarCraft folder** in the Claude Desktop extension's settings, or `SCMJS_STARCRAFT` in
+another app's MCP settings; the model can also pass the folder as `starcraft`.
 
 `map_build` and the compile check of `map_script_import` need TypeScript 6. The Claude
 Desktop extension carries its own copy. With other apps, install it once in the maps
@@ -820,5 +873,6 @@ command give the same answer.
 | `cli/src/link.ts` | A map linked to the editor: the page between the command and the editor, and the reads and writes that go through it |
 | `src/services/editorLink.ts` | The editor's end of a link: the map handed over, a changed one taken back as an undo step, the selection and the view |
 | `cli/src/mapedit.ts`, `cli/src/objects.ts` | `map_edit` and the lists of units and locations |
+| `cli/src/mcpterrain.ts`, `cli/src/terrainview.ts` | Terrain inspection, proposal storage, regional previews and applying a proposal |
 | `cli/src/terrain.ts` | `map_terrain`, `map_doodads` and what the terrain and doodad edits lay |
 | `cli/src/settings.ts` | `map_settings` and the settings `map_set` sets |

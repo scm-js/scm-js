@@ -123,10 +123,15 @@ export function importStrings(doc: OpenedMap, fileName: string, text: string): S
  */
 export async function writeBack(doc: OpenedMap, inputPath: string, outPath: string | null, stdout?: Writable): Promise<Written> {
   const path = toStdout(inputPath, outPath) ? STDIO : outPath ?? inputPath;
+  return writeOutput(await mapOutputBytes(doc, inputPath, outPath), path, stdout);
+}
+
+/** Serialize as writeBack would, so a proposal can preview and apply the same bytes. */
+export async function mapOutputBytes(doc: OpenedMap, inputPath: string, outPath: string | null): Promise<Uint8Array> {
+  const path = toStdout(inputPath, outPath) ? STDIO : outPath ?? inputPath;
   const format = outputFormat(doc, inputPath, outPath);
   const { format: _format, ...asOpened } = defaultSaveOptions(doc.scenario, doc.origin ?? null, path === STDIO ? doc.fileName : path);
-  const bytes = await writeMapBytes(doc.scenario, { format, extras: doc.extras, stored: doc.stored ?? null, options: asOpened });
-  return writeOutput(bytes, path, stdout);
+  return writeMapBytes(doc.scenario, { format, extras: doc.extras, stored: doc.stored ?? null, options: asOpened });
 }
 
 /** What was written: the path (`-` for standard output) and the size. */

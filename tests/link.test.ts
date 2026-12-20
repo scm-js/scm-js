@@ -414,6 +414,26 @@ describe("the command's end of a link", () => {
       const terrain = (await client.callTool({ name: "map_terrain", arguments: { path: file, grid: false } })) as { structuredContent?: { game: string; terrains: { name: string; tiles: number }[] } };
       expect(terrain.structuredContent!.game).toBe("the editor's game data (StarCraft: Brood War)");
       expect(terrain.structuredContent!.terrains.find((x) => x.name === "High Dirt")!.tiles).toBeGreaterThan(200);
+
+      // A proposal uses the unsaved map and the editor's tileset. Even a revision-only change invalidates it.
+      const propose = async () => {
+        const result = await client.callTool({ name: "map_terrain_plan", arguments: { path: file, edits: [
+          { op: "paint_terrain", terrain: "Water", tiles: { x0: 10, y0: 10, x1: 24, y1: 24 }, seed: 3 },
+          { op: "heal_terrain" },
+        ] } });
+        expect(result.isError).toBeFalsy();
+        return { path: file, planId: result.structuredContent!.planId };
+      };
+      const old = await propose();
+      editor.rev++;
+      expect((await client.callTool({ name: "map_terrain_apply", arguments: old })).isError).toBe(true);
+      const current = await propose();
+      expect((await client.callTool({ name: "map_terrain_preview", arguments: current })).isError).toBeFalsy();
+      expect(editor.labels).toHaveLength(1);
+      const applied = await client.callTool({ name: "map_terrain_apply", arguments: current });
+      expect(applied.structuredContent).toMatchObject({ written: { live: true } });
+      expect(editor.labels).toEqual(["scmjs map edit", "scmjs map terrain apply"]);
+      expect(readFileSync(file).equals(readFileSync(join(made, "flat.scx")))).toBe(true);
     } finally { await client.close(); }
   }, 30_000);
 

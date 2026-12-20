@@ -14,16 +14,17 @@
  * without one is applied as before, with no copy looked for, and a position is taken as given.
  */
 import { z } from "zod";
+import { healMiss } from "../../src/editor/heal";
 import type { OpenedMap } from "../../src/editor/mapFile";
 import type { DoodadRecord, SpriteRecord, UnitRecord } from "../../src/formats/chk/sections/objects";
 import { unitName } from "../../src/data/units";
 import { diffMaps, printDiff, summarizeDiff, type MapDiff } from "./diff";
-import { writeBack, type Written } from "./exchange";
+import { outputFormat, writeBack, type Written } from "./exchange";
 import { loadMapInput, toStdout, STDIO, type Input } from "./files";
 import { t } from "./i18n";
 import { areaRect, locationIndex, nameOf, playerLabel, TILE, tileRect, UNIT_STATES, unitsWhere, unitType, within, type PixelRect } from "./objects";
 import { noHostGame, openHost, type EditTransaction, type HostGame, type PluginApi } from "./run";
-import { doodadsOf, groundFor, needTileset, paintDiamonds, placeOneDoodad, scatterDoodads, seeded, SHAPES, strokeDiamonds, SYMMETRIES, terrainOf, type PlacedDoodad } from "./terrain";
+import { doodadsOf, groundFor, needTileset, placeOneDoodad, scatterDoodads, seeded, SHAPES, strokeDiamonds, SYMMETRIES, terrainOf, type PlacedDoodad } from "./terrain";
 import { CliError, dot, mark, num, pc, size } from "./ui";
 
 /* ── The list's shape ───────────────────────────────────────── */
@@ -62,6 +63,8 @@ const OPS = {
   place_sprite: { sprite: upTo(516).optional(), unit: unitRef.optional(), player: player.optional(), ...at, flipped: z.boolean().optional(), disabled: z.boolean().optional() },
   remove_sprites: { indices, where: z.strictObject({ sprite: upTo(0xffff).optional(), unit: unitRef.optional(), player: player.optional(), ...area }).optional() },
   set_fog: { players: z.array(z.number().int().min(1).max(8)).min(1), mode: z.enum(["fog", "clear"]), ...area },
+  heal_terrain: { ...area, strategy: z.enum(["multi", "single"]).optional() },
+  pin_terrain: { ...area, on: z.boolean().optional(), handLaid: z.boolean().optional() },
   paint_terrain: { terrain: terrainRef, ...area, shape: z.enum(SHAPES).optional(), cover: share.optional(), grain: z.number().int().min(2).max(64).optional(), seed, symmetry: z.enum(SYMMETRIES).optional() },
   place_doodad: { doodad: doodadRef, tileX: tile, tileY: tile, within: z.number().int().min(0).max(32).optional(), force: z.boolean().optional(), seed },
   scatter_doodads: { doodad: doodadRef, ...area, count: z.number().int().min(1).max(2000).optional(), density: share.optional(), seed },
@@ -69,10 +72,11 @@ const OPS = {
 } as const;
 
 /** The kinds of edit that read the game's files: the tileset for terrain and doodads. */
-const GAME_OPS = new Set<string>(["paint_terrain", "place_doodad", "scatter_doodads", "remove_doodads"]);
+export const TERRAIN_OPS = ["heal_terrain", "pin_terrain", "paint_terrain", "place_doodad", "scatter_doodads", "remove_doodads"] as const;
+const GAME_OPS = new Set<string>(TERRAIN_OPS);
 
 /** Whether a list has an edit that needs the person's copy of the game: terrain, doodads, a unit snapped or checked. */
-export const needsGame = (edits: readonly MapEdit[]) => edits.some((e) => GAME_OPS.has(e.op) || (e.op === "place_unit" && (e.snap === true || e.check === true)));
+export const needsGame = (edits: readonly MapEdit[]) => edits.some((e) => (e.op === "pin_terrain" ? e.handLaid : GAME_OPS.has(e.op)) || (e.op === "place_unit" && (e.snap === true || e.check === true)));
 
 export const EDIT_OPS = Object.keys(OPS) as (keyof typeof OPS)[];
 
@@ -90,7 +94,7 @@ export const EDIT = z.discriminatedUnion("op", [
   editOf("place_unit"), editOf("move_units"), editOf("update_units"), editOf("remove_units"),
   editOf("add_location"), editOf("edit_location"), editOf("remove_locations"),
   editOf("place_sprite"), editOf("remove_sprites"), editOf("set_fog"),
-  editOf("paint_terrain"), editOf("place_doodad"), editOf("scatter_doodads"), editOf("remove_doodads"),
+  editOf("heal_terrain"), editOf("pin_terrain"), editOf("paint_terrain"), editOf("place_doodad"), editOf("scatter_doodads"), editOf("remove_doodads"),
 ], { error: () => NOT_AN_OP });
 
 export type MapEdit = z.infer<typeof EDIT>;
@@ -122,9 +126,12 @@ export const EDIT_ARGUMENT = z.strictObject({
   hitPoints: percent.describe("percent"), shields: percent, energy: percent, resources: upTo(0xffffffff).optional(), hangar: upTo(0xffff).optional(),
   cloaked: z.boolean().optional(), burrowed: z.boolean().optional(), lifted: z.boolean().optional(), hallucinated: z.boolean().optional(), invincible: z.boolean().optional(),
   snap: z.boolean().optional().describe("place_unit: put a building on the building grid"), check: z.boolean().optional().describe("place_unit: refuse a position the editor would refuse"),
+  strategy: OPS.heal_terrain.strategy.describe("heal_terrain: multi (default) tries 2×2 patches after the single-tile brush. single stops after the brush."),
+  on: z.boolean().optional().describe("pin_terrain: false to unpin"),
+  handLaid: z.boolean().optional().describe("pin_terrain: only tiles the isometric lattice cannot reproduce"),
   terrain: terrainRef.optional().describe("a terrain of the tileset: its name, or its id as map_terrain lists it"),
   shape: z.enum(SHAPES).optional(), cover: share.optional().describe("paint_terrain: the share of the area to paint, in patches"), grain: z.number().int().min(2).max(64).optional().describe("the size of a patch, about, in tiles"),
-  seed: seed.describe("the same seed gives the same patches and the same scatter"), symmetry: z.enum(SYMMETRIES).optional(),
+  seed: seed.describe("repeatable tile variations, patches and scatter (default 1 for painting)"), symmetry: z.enum(SYMMETRIES).optional(),
   doodad: doodadRef.optional().describe("a doodad's id or name, a category's name for any of its doodads, or \"ramp\""),
   within: z.number().int().min(0).max(32).optional().describe("place_doodad: tiles to look around for a place it fits"), force: z.boolean().optional(),
   count: z.number().int().min(1).max(2000).optional(), density: share.optional().describe("scatter_doodads: the share of the area's tiles to cover"),
@@ -172,7 +179,9 @@ export type EditResult =
   | { op: "remove_locations"; removed: LocationNamed[] }
   | { op: "place_sprite"; kind: "pure" | "unit"; sprite: string; player: number; x: number; y: number; index: number | null }
   | { op: "set_fog"; mode: "fog" | "clear"; players: number[]; tiles: number }
-  | { op: "paint_terrain"; terrain: string; id: number; diamonds: number; refused: number; tiles: number }
+  | { op: "heal_terrain"; strategy: "multi" | "single"; tiles: number; before: number; after: number; pinned: number; patches: number; extraSeamsRemoved: number; why?: "pinned" | "none" | "doodad" | "noMatch" }
+  | { op: "pin_terrain"; on: boolean; tiles: number; total: number }
+  | { op: "paint_terrain"; terrain: string; id: number; diamonds: number; refused: number; tiles: number; kept: number; blank: number }
   | ({ op: "place_doodad"; index: number | null } & PlacedDoodad)
   | { op: "scatter_doodads"; asked: number | null; placed: (PlacedDoodad & { index: number | null })[] }
   | { op: "remove_doodads"; matched: number; changed: number };
@@ -479,16 +488,49 @@ function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit
         results.push({ op: e.op, mode: e.mode, players, tiles: tx.setFog(cells, players.reduce((m, p) => m | (1 << (p - 1)), 0), e.mode) });
         break;
       }
+      case "pin_terrain":
+      case "heal_terrain": {
+        const box = boxOf(tx, e);
+        const cells = box ? tileRect(box) : { x0: 0, y0: 0, x1: tx.width, y1: tx.height };
+        if (e.op === "pin_terrain") {
+          if (e.handLaid && !api.terrain.hasIsom()) refuse(t("Finding hand-laid tiles needs isometric data."));
+          const on = e.on ?? true;
+          const changed = tx.pin(e.handLaid ? api.terrain.handLaid(cells) : cells, on);
+          results.push({ op: e.op, on, tiles: changed, total: api.terrain.pinned().length });
+          break;
+        }
+        const pins = new Set(api.terrain.pinned());
+        const open: number[] = [];
+        let pinned = 0;
+        for (let y = Math.max(0, cells.y0); y < Math.min(tx.height, cells.y1); y++) {
+          for (let x = Math.max(0, cells.x0); x < Math.min(tx.width, cells.x1); x++) {
+            const at = y * tx.width + x;
+            if (pins.has(at)) pinned++;
+            else open.push(at);
+          }
+        }
+        const before = api.terrain.seams(cells);
+        const strategy = e.strategy ?? "multi";
+        const { tiles: changed, patches, extraSeamsRemoved } = before && strategy === "multi"
+          ? tx.healPatches(open)
+          : { tiles: before ? tx.heal(open) : 0, patches: 0, extraSeamsRemoved: 0 };
+        const after = changed ? api.terrain.seams(cells) : before;
+        const miss = changed ? null : healMiss(scn, api.tileset.raw()!.tileset, open);
+        const why = miss?.why === "none" && before ? "pinned" : miss?.why;
+        results.push({ op: e.op, strategy, tiles: changed, before, after, pinned, patches, extraSeamsRemoved, why });
+        break;
+      }
       case "paint_terrain": {
         if (!api.terrain.hasIsom()) refuse(t("the map has no isometric lattice to paint on: Rebuild ISOM in the editor's Terrain palette makes one from its tiles"));
         const type = terrainOf(api, e.terrain);
-        if (e.cover === undefined && (e.grain !== undefined || e.seed !== undefined)) refuse(t("`grain` and `seed` shape the patches of `cover`: give `cover` too, the share of the area to paint"));
+        if (e.cover === undefined && e.grain !== undefined) refuse(t("`grain` shapes the patches of `cover`. Give `cover` too, the share of the area to paint."));
         const box = boxOf(tx, e);
         const cells = box ? tileRect(box) : { x0: 0, y0: 0, x1: tx.width, y1: tx.height };
         const diamonds = strokeDiamonds(api, tx, cells, { shape: e.shape, cover: e.cover, grain: e.grain, seed: e.seed, symmetry: e.symmetry });
         if (!diamonds.length) refuse(t("the area is smaller than one diamond of the lattice (four tiles by two): nothing would be painted"));
-        const painted = paintDiamonds(tx, type, diamonds);
-        results.push({ op: e.op, terrain: painted.terrain, id: painted.id, diamonds: painted.diamonds, refused: painted.refused, tiles: painted.tiles });
+        const painted = tx.paintIsomDiamonds(diamonds, type.id, seeded(e.seed ?? 1));
+        if (!painted) return refuse(t("The isometric brush cannot paint {terrain} on this tileset.", { terrain: type.name }));
+        results.push({ op: e.op, terrain: type.name, id: type.id, diamonds: diamonds.length, refused: 0, ...painted });
         break;
       }
       case "place_doodad": {
@@ -550,9 +592,19 @@ function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit
  * the comparison, with the same loader.
  */
 export async function editMap(input: Input, doc: OpenedMap, edits: readonly MapEdit[], options: EditOptions = {}): Promise<MapEditOutcome> {
+  const { outcome, after } = await prepareEdits(input, doc, edits, options);
+  if ((outcome.modified || options.out || toStdout(input.path, options.out)) && !options.dryRun) outcome.written = await writeBack(after, input.path, options.out ?? null);
+  return outcome;
+}
+
+/** Prepare a write, dry run or proposal. The host may replace archive members such as the pin mask. */
+export async function prepareEdits(input: Input, doc: OpenedMap, edits: readonly MapEdit[], options: EditOptions & { terrainPlan?: boolean }) {
+  if (edits.some((e) => e.op === "pin_terrain") && outputFormat(doc, input.path, options.out ?? null) === "chk") {
+    throw new CliError(t("A .chk cannot store terrain pins. Use a .scm or .scx archive."));
+  }
   const before = await loadMapInput(input);
   // Before the host: it reads the tileset and the unit tables that are in memory when it is made.
-  const game = needsGame(edits) ? await needTileset(doc, options.starcraft) : null;
+  const game = options.terrainPlan || needsGame(edits) ? await needTileset(doc, options.starcraft) : null;
   if (!game) noHostGame();
   const host = openHost(doc, "map edit");
   try {
@@ -569,9 +621,7 @@ export async function editMap(input: Input, doc: OpenedMap, edits: readonly MapE
     const after = host.document();
     const name = input.name;
     const outcome: MapEditOutcome = { edits: results, modified, diff: modified ? diffMaps({ name, doc: before }, { name: options.out && options.out !== STDIO ? options.out : name, doc: after }) : null, game, written: null };
-    // Changed, or --out named, or the map going down a pipe: the next step needs a map either way.
-    if ((modified || options.out || toStdout(input.path, options.out)) && !options.dryRun) outcome.written = await writeBack(after, input.path, options.out ?? null);
-    return outcome;
+    return { before, after, outcome, tileset: host.api.tileset.raw()?.tileset };
   } finally {
     host.dispose();
   }
@@ -595,7 +645,14 @@ export function editLine(r: EditResult): string {
     case "remove_locations": return r.removed.map((l) => `${l.number}  ${l.name}`).join(", ");
     case "place_sprite": return `${r.kind === "unit" ? t("{unit} (unit sprite)", { unit: r.sprite }) : r.sprite}${dot}${playerLabel(r.player)}${dot}${r.x},${r.y}${dot}${r.index === null ? t("removed again") : t("sprite {index}", { index: r.index })}`;
     case "remove_sprites": return r.matched ? t("{what} removed", { what: spriteCount(r.changed) }) : pc.yellow(t("no sprite matches"));
-    case "paint_terrain": return `${r.terrain}${dot}${t("{n, plural, one {# tile} other {# tiles}} changed", { n: r.tiles })}${r.refused ? pc.yellow(` ${t("({n, plural, one {# diamond} other {# diamonds}} the tileset cannot join to the ground beside)", { n: r.refused })}`) : ""}`;
+    case "pin_terrain": return (r.on ? t("{n} tiles pinned", { n: r.tiles }) : t("{n} tiles unpinned", { n: r.tiles })) + dot + t("{n} pinned in all", { n: r.total });
+    case "heal_terrain": {
+      const parts = [t("{n} tiles healed", { n: r.tiles }), t("visible seams {before} → {after}", { before: r.before, after: r.after })];
+      if (r.patches) parts.push(t("patches improved {patches}, additional seams removed {n}", { n: r.extraSeamsRemoved, patches: r.patches }));
+      if (r.why) parts.push(({ pinned: t("pinned tiles"), none: t("no visible seams"), doodad: t("on placed doodads"), noMatch: t("no matching tile") })[r.why]);
+      return parts.join(dot);
+    }
+    case "paint_terrain": return `${r.terrain}${dot}${t("{n, plural, one {# tile} other {# tiles}} changed", { n: r.tiles })}${r.kept ? dot + t("{n} pinned tiles spared", { n: r.kept }) : ""}${r.blank ? dot + pc.yellow(t("{n, plural, one {# tile} other {# tiles}} left blank: the tileset has no tile for that join", { n: r.blank })) : ""}`;
     case "place_doodad": return `${r.name}${dot}${r.tileX},${r.tileY}${dot}${r.width} × ${r.height}${dot}${r.index === null ? t("removed again") : t("doodad {index}", { index: r.index })}`;
     case "scatter_doodads": return r.placed.length ? t("{n, plural, one {# doodad} other {# doodads}} placed", { n: r.placed.length }) + (r.asked !== null && r.placed.length < r.asked ? pc.yellow(` ${t("(of {n} asked for: no more fit)", { n: r.asked })}`) : "") : pc.yellow(t("no doodad fits there"));
     case "remove_doodads": return r.matched ? t("{n, plural, one {# doodad} other {# doodads}} removed", { n: r.changed }) : pc.yellow(t("no doodad matches"));

@@ -19,7 +19,7 @@ import { peekUnitAssets } from "../../formats/units/load";
 import { addLocation, applyLocationChanges, editLocation, ensureLocationSlots, removeLocations, type LocationChange, restoreAnywhere } from "../../editor/locations";
 import { checkPlacement } from "../../editor/placement";
 import { applyChanges, stampTerrain, stampTile, Stroke, type Rect, type TileChange, floodRegion, replaceTerrain } from "../../editor/terrain";
-import { applyIsomChanges, hasIsom, isomWidth, paintIsom, paintIsomDiamonds, rebuildIsomFromTiles, tilesFromIsom } from "../../editor/isom";
+import { applyIsomChanges, hasIsom, isomWidth, newBlankTiles, paintIsom, paintIsomStroke, rebuildIsomFromTiles, tilesFromIsom } from "../../editor/isom";
 import { hasEdits, hasMembers } from "../../editor/history";
 import { addUnits, applyUnitChanges, makeUnit, nextSerial, removeUnits, snapPlacement, unitGeometry, updateUnits, type UnitChange, moveUnits } from "../../editor/units";
 import { addSprites, applySpriteChanges, clampSprite, makeSprite, removeSprites, type SpriteChange, moveSprites, updateSprites } from "../../editor/sprites";
@@ -144,11 +144,11 @@ export function runTransaction(store: Store, label: string, build: (tx: EditTran
     },
     paintIsomDiamonds: (diamonds, terrainId, random) => {
       if (!hasIsom(scn) || !loaded) return null;
-      const edit = paintIsomDiamonds(scn, loaded.tileset, diamonds, terrainId, random, pinned());
+      const edit = paintIsomStroke(scn, loaded.tileset, diamonds, terrainId, random, pinned());
       if (!edit) return null;
       tiles.add(edit.tiles);
       isom.add(edit.isom);
-      return { tiles: edit.tiles.length, kept: edit.kept.length };
+      return { tiles: edit.tiles.length, kept: edit.kept.length, blank: newBlankTiles(edit) };
     },
     paintBorrowed: (diamonds, terrainId) => paintBorrowedIn(store, scn, diamonds ?? [], terrainId, pinned(), applyTiles, membersBefore, notes),
     paintCopy: (diamonds, terrainId) => paintCopyIn(store, scn, diamonds ?? [], terrainId, pinned(), applyTiles, (applied, isomChanges) => { tiles.add(applied); isom.add(isomChanges); }, membersBefore, notes),

@@ -181,7 +181,7 @@ export type EditResult =
   | { op: "set_fog"; mode: "fog" | "clear"; players: number[]; tiles: number }
   | { op: "heal_terrain"; strategy: "multi" | "single"; tiles: number; before: number; after: number; pinned: number; patches: number; extraSeamsRemoved: number; why?: "pinned" | "none" | "doodad" | "noMatch" }
   | { op: "pin_terrain"; on: boolean; tiles: number; total: number }
-  | { op: "paint_terrain"; terrain: string; id: number; diamonds: number; refused: number; tiles: number; kept: number }
+  | { op: "paint_terrain"; terrain: string; id: number; diamonds: number; refused: number; tiles: number; kept: number; blank: number }
   | ({ op: "place_doodad"; index: number | null } & PlacedDoodad)
   | { op: "scatter_doodads"; asked: number | null; placed: (PlacedDoodad & { index: number | null })[] }
   | { op: "remove_doodads"; matched: number; changed: number };
@@ -652,7 +652,7 @@ export function editLine(r: EditResult): string {
       if (r.why) parts.push(({ pinned: t("pinned tiles"), none: t("no visible seams"), doodad: t("on placed doodads"), noMatch: t("no matching tile") })[r.why]);
       return parts.join(dot);
     }
-    case "paint_terrain": return `${r.terrain}${dot}${t("{n, plural, one {# tile} other {# tiles}} changed", { n: r.tiles })}${r.kept ? dot + t("{n} pinned tiles spared", { n: r.kept }) : ""}`;
+    case "paint_terrain": return `${r.terrain}${dot}${t("{n, plural, one {# tile} other {# tiles}} changed", { n: r.tiles })}${r.kept ? dot + t("{n} pinned tiles spared", { n: r.kept }) : ""}${r.blank ? dot + pc.yellow(t("{n, plural, one {# tile} other {# tiles}} left blank: the tileset has no tile for that join", { n: r.blank })) : ""}`;
     case "place_doodad": return `${r.name}${dot}${r.tileX},${r.tileY}${dot}${r.width} × ${r.height}${dot}${r.index === null ? t("removed again") : t("doodad {index}", { index: r.index })}`;
     case "scatter_doodads": return r.placed.length ? t("{n, plural, one {# doodad} other {# doodads}} placed", { n: r.placed.length }) + (r.asked !== null && r.placed.length < r.asked ? pc.yellow(` ${t("(of {n} asked for: no more fit)", { n: r.asked })}`) : "") : pc.yellow(t("no doodad fits there"));
     case "remove_doodads": return r.matched ? t("{n, plural, one {# doodad} other {# doodads}} removed", { n: r.changed }) : pc.yellow(t("no doodad matches"));

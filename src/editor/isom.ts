@@ -842,6 +842,71 @@ export function paintIsomDiamonds(
   return edit;
 }
 
+/** Tiles an edit turned blank: rects whose lattice no tile group resolves, drawn black. */
+export function newBlankTiles(edit: IsomEdit): number {
+  let n = 0;
+  for (const c of edit.tiles) if (c.after === 0 && c.before !== 0) n++;
+  return n;
+}
+
+/** One edit out of several brush touches: each tile's first `before` and last `after`. */
+function joinEdits(edits: readonly IsomEdit[]): IsomEdit {
+  const join = (lists: TileChange[][]) => {
+    const by = new Map<number, TileChange>();
+    for (const list of lists) {
+      for (const c of list) {
+        const first = by.get(c.at);
+        if (first) first.after = c.after;
+        else by.set(c.at, { ...c });
+      }
+    }
+    return [...by.values()].filter((c) => c.after !== c.before);
+  };
+  return {
+    tiles: join(edits.map((e) => e.tiles)),
+    isom: join(edits.map((e) => e.isom)),
+    kept: [...new Set(edits.flatMap((e) => e.kept))],
+  };
+}
+
+/**
+ * A stroke drawn by a caller (an area, a path, a polygon) painted as `paintIsomDiamonds`
+ * paints it, unless that one pass leaves blank tiles. Where the ripples from two parts of a
+ * wide footprint meet, the pass can settle on a lattice no tile group resolves (water
+ * painted beside jungle on Jungle World, for one), and those tiles are blank. StarEdit's
+ * brush, one diamond a touch, lets each touch re-pick what the touch before it laid, so it
+ * does not leave them there. The diamond-by-diamond stroke is kept when it leaves fewer.
+ */
+export function paintIsomStroke(
+  scn: Scenario & { isom: Uint16Array },
+  tileset: Tileset,
+  diamonds: readonly Diamond[],
+  terrainType: number,
+  random: () => number = Math.random,
+  pinned: Uint8Array | null = null,
+): IsomEdit | null {
+  const snapshot = () => ({ tiles: scn.tiles.slice(), editorTiles: scn.editorTiles.slice(), isom: scn.isom.slice() });
+  const restore = (s: ReturnType<typeof snapshot>) => {
+    scn.tiles.set(s.tiles);
+    scn.editorTiles.set(s.editorTiles);
+    scn.isom.set(s.isom);
+  };
+  const original = snapshot();
+  const once = paintIsomDiamonds(scn, tileset, diamonds, terrainType, random, pinned);
+  if (!once || newBlankTiles(once) === 0) return once;
+  const painted = snapshot();
+  restore(original);
+  const touches: IsomEdit[] = [];
+  for (const d of diamonds) {
+    const edit = paintIsom(scn, tileset, d, terrainType, 1, random, pinned);
+    if (edit) touches.push(edit);
+  }
+  const each = joinEdits(touches);
+  if (newBlankTiles(each) < newBlankTiles(once)) return each;
+  restore(painted);
+  return once;
+}
+
 /** Apply (or take back) the ISOM half of an edit. */
 export function applyIsomChanges(scn: Scenario, changes: readonly TileChange[], direction: "do" | "undo" = "do") {
   if (changes.length === 0 || !scn.isom) return;

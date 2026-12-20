@@ -604,6 +604,52 @@ separate file. Without requirements the report is advisory, so island maps are p
 These are estimates for a small ground unit using terrain and static obstacles. The report
 flags missing unit tables. Use `map_test` to check actual play.
 
+### Compare terrain designs
+
+Ask the model to **show me three winding rivers with dirt crossings near the west and east
+sides, and keep the players connected**. On the flat 64 × 64 Jungle map above, it can send
+one request to `map_terrain_plan`.
+
+```json
+{
+  "path": "ridge.scx",
+  "edits": [
+    {
+      "op": "paint_terrain", "terrain": "Water", "shape": "path", "curve": true,
+      "roughness": 1,
+      "points": [{"x":0,"y":32}, {"x":20,"y":29,"width":10}, {"x":42,"y":36}, {"x":64,"y":32}]
+    }
+  ],
+  "routes": [
+    {"from":{"x":18,"y":16}, "to":{"x":18,"y":48}, "minWidth":2},
+    {"from":{"x":46,"y":16}, "to":{"x":46,"y":48}, "minWidth":2}
+  ],
+  "requireConnected": true,
+  "explore": {"attempts":4, "seed":3, "bend":6, "crossingTerrain":"Dirt"}
+}
+```
+
+The picture shows up to three distinct proposals from left to right, all at the same
+scale. Ask for `"overlay":"seams"` inside `explore` to mark difficult joins. The model can
+use the second entry in `alternatives` to preview your second choice and apply that
+`planId`. The top-level `planId` is the first choice. Planning never writes the map, and
+any option marked `applicable: false` is for preview only.
+
+- `explore` tries 2 to 6 layouts, four by default. The first uses your path points. Later
+  attempts vary the brush and doodad seeds. Set `bend` from 0 to 16 tiles to allow extra
+  bends between points. The default is 0. An edit's own seed takes precedence over the
+  base `seed`, which defaults to 1.
+- The planner blends changed ground unless you set `"heal":false` or include an explicit
+  `heal_terrain` edit. It ranks passing plans first, then favours ground access, expansion
+  sites and balance before comparing visible seams, route lengths and tiles changed.
+- Only supply `crossingTerrain` when you want land paths. For a blocked or narrow route
+  the planner can paint a straight path between the endpoints and try widening it once. It
+  checks the whole result after each try and keeps a repair only if the score improves. A
+  walk can detour across another crossing. Check the picture for the number and position
+  of crossings you want.
+
+Omit `explore` to try just the edits you supplied.
+
 ### Players, forces and settings
 
 `map_settings` reads the Scenario menu's settings: the players, the forces, and the unit
@@ -753,7 +799,7 @@ follow the command’s options. For example, `--dry-run` becomes `dryRun`, `--in
 | `map_units`, `map_locations` | [The units and the locations as rows](cli.md#listing-units-and-locations): a unit's index, type, player and position, filtered by type, player or area; a location's number, name and bounds | No |
 | `map_terrain`, `map_doodads` | [The terrain and the doodads](cli.md#listing-terrain-and-doodads): the tileset's terrains with the tiles each covers and the map as a grid of letters; the doodads placed, and the ones the tileset has | No |
 | `map_terrain_inspect` | [Inspect an area](#inspect-and-blend-terrain) with a picture, seam scores, tile properties and ISOM status | No |
-| `map_terrain_plan`, `map_terrain_preview` | [Try terrain and doodad edits](#inspect-and-blend-terrain) and compare pictures of the original and the result | No |
+| `map_terrain_plan`, `map_terrain_preview` | [Try terrain and doodad edits](#inspect-and-blend-terrain), [compare designs](#compare-terrain-designs) and preview the result | No |
 | `map_terrain_apply` | Apply a terrain plan to the unchanged source or write a new copy | Yes |
 | `map_edit` | [A list of edits](cli.md#editing-units-locations-sprites-and-fog) to units, locations, sprites, fog, [terrain and doodads](cli.md#painting-terrain-and-placing-doodads), applied together or not at all | Yes |
 | `map_settings` | [The players, the forces](cli.md#players-forces-and-other-settings), and the unit, upgrade and technology settings and switch names the map changes | No |

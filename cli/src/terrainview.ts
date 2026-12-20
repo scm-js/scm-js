@@ -7,6 +7,7 @@ import { pinsOf } from "../../src/editor/pins";
 import { tilesetIndex } from "../../src/formats/chk/scenario";
 import { megatileForTile, TileFlag, type Tileset } from "../../src/formats/tileset/decode";
 import { tileInfo } from "../../src/formats/tileset/palette";
+import { pictureRow } from "./diffpicture";
 import { areaRect, tileRect, type Area, type TileRect } from "./objects";
 import { encodePng } from "./png";
 import { PNG_SCALES, terrainPicture } from "./preview";
@@ -72,6 +73,24 @@ const HEIGHTS: Color[] = [[60, 132, 255], [255, 193, 40], [248, 69, 195]];
 const BLOCKED: Color = [251, 47, 64];
 
 export function terrainView(doc: OpenedMap, ts: Tileset, rect: TileRect, overlay: Overlay, requested?: number, limit = 12) {
+  const { report, pic } = drawTerrain(doc, ts, rect, overlay, requested, limit);
+  return { report, png: encodePng(pic.pixels, pic.width, pic.height) };
+}
+
+/** One crop and scale across all the finalists, including any outlying transitions. */
+export function comparisonPicture(before: OpenedMap, choices: { doc: OpenedMap; ts: Tileset; bounds: TileRect | null }[], overlay: Overlay) {
+  const boxes = choices.flatMap((c) => c.bounds ? [c.bounds] : []);
+  const rect = viewRect(before, {}, boxes.length ? {
+    x0: Math.min(...boxes.map((b) => b.x0)), x1: Math.max(...boxes.map((b) => b.x1)),
+    y0: Math.min(...boxes.map((b) => b.y0)), y1: Math.max(...boxes.map((b) => b.y1)),
+  } : null);
+  const w = rect.x1 - rect.x0, h = rect.y1 - rect.y0;
+  const scale = PNG_SCALES.findLast((s) => s * w * choices.length + 8 * (choices.length - 1) <= 1024 && s * h <= 768) ?? 1;
+  const pic = pictureRow(choices.map(({ doc, ts }) => drawTerrain(doc, ts, rect, overlay, scale, 1).pic), 8);
+  return { rect, scale, overlay, png: encodePng(pic.pixels, pic.width, pic.height) };
+}
+
+function drawTerrain(doc: OpenedMap, ts: Tileset, rect: TileRect, overlay: Overlay, requested?: number, limit = 12) {
   const scn = doc.scenario;
   const { x0, y0, x1, y1 } = rect;
   const width = x1 - x0, height = y1 - y0, longest = Math.max(width, height);
@@ -148,5 +167,5 @@ export function terrainView(doc: OpenedMap, ts: Tileset, rect: TileRect, overlay
     worst: worst.map(({ at, other, side, step }) => ({ from: cell(at), side, to: cell(other), step: Math.round(step * 100) / 100 })),
     ...(indices.length <= 64 ? { cells: indices.map(cell) } : {}),
   };
-  return { report, png: encodePng(pic.pixels, pic.width, pic.height) };
+  return { report, pic };
 }

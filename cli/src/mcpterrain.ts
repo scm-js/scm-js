@@ -7,15 +7,15 @@ import { isomReport } from "../../src/editor/isom";
 import { openMapBytes } from "../../src/editor/mapFile";
 import { formatOf } from "../../src/editor/save";
 import type { Tileset } from "../../src/formats/tileset/decode";
-import { mapOutputBytes, outputFormat, type Written } from "./exchange";
+import { outputFormat, type Written } from "./exchange";
 import { loadMapInput, openMap, readInput, writeError } from "./files";
 import { linkedWrite, linkFor, LinkError } from "./link";
-import { EDIT_ARGUMENT, EDIT_ROWS, editLine, parseEdits, prepareEdits, TERRAIN_OPS, tilePoint } from "./mapedit";
+import { EDIT_ARGUMENT, EDIT_ROWS, editLine, parseEdits, TERRAIN_OPS, tilePoint } from "./mapedit";
 import { ok, path, starcraftArg, tool, written, type Reg } from "./mcpkit";
 import { openHost } from "./run";
 import { needTileset } from "./terrain";
-import { checkTerrain } from "./terraincheck";
-import { LEGEND, OVERLAYS, terrainDelta, terrainView, viewRect } from "./terrainview";
+import { exploreSchema, terrainAlternatives, type Candidate } from "./terrainsearch";
+import { comparisonPicture, LEGEND, OVERLAYS, terrainView, viewRect } from "./terrainview";
 import { CliError } from "./ui";
 import { isWebAddress } from "./weblink";
 
@@ -46,8 +46,8 @@ interface Plan {
   bytes: Uint8Array;
   format: string;
   tileset: Tileset;
-  delta: ReturnType<typeof terrainDelta>;
-  validation: ReturnType<typeof checkTerrain> | null;
+  delta: Candidate["delta"];
+  validation: Candidate["validation"];
   modified: boolean;
   applying?: boolean;
 }
@@ -110,7 +110,6 @@ async function applyPlan(plan: Plan, file: string, out?: string): Promise<Writte
 export function addTerrainTools(reg: Reg): void {
   const plans = new Map<string, Plan>();
   function remember(plan: Plan) {
-    if (plan.bytes.length > MAX_BYTES) throw new CliError("This map exceeds the 64 MiB terrain plan cache. Use map_edit with dryRun instead.");
     let size = plan.bytes.length;
     for (const [id, p] of plans) {
       if (p.expires <= Date.now()) plans.delete(id);
@@ -161,33 +160,55 @@ export function addTerrainTools(reg: Reg): void {
 
   reg("map_terrain_plan", {
     title: "Propose terrain edits without writing",
-    description: "Prepare one alternative from map_edit's terrain and doodad operations, including pin_terrain, paint_terrain and heal_terrain. Healing tries neighbouring tiles together by default. For comparison, plan again with strategy 'single'. Paint polygons or paths from tile points {x,y}, with optional path width per point, curve and seeded roughness. For place_doodad with doodad 'ramp', two points ask for a ramp that opens or shortens the route. Each edit has its own area (the whole map by default). Terrain changes affecting gameplay report before/after ground access and map_analyze warnings. Failed requirements allow preview only. Run again with other edits for more alternatives. Returns a planId and whole-map impact. Preview or apply on this server within 15 minutes. Up to 8 plans and 64 MiB of map bytes are kept. Needs tileset data.",
+    description: "Prepare proposals from map_edit's terrain and doodad operations, including pin_terrain, paint_terrain and heal_terrain. Healing tries neighbouring tiles together by default. For comparison, plan again with strategy 'single'. Paint polygons or paths from tile points {x,y}, with optional path width per point, curve and seeded roughness. For place_doodad with doodad 'ramp', two points ask for a ramp that opens or shortens the route. Each edit has its own area (the whole map by default). Terrain changes affecting gameplay report before/after ground access and map_analyze warnings. Failed requirements allow preview only. For design choices, pass explore to vary the seed and optionally bend paths, heal changed terrain and compare up to three distinct results side by side. Returns a planId per choice. Rank prioritizes requirements, access and balance before seam count. Preview or apply on this server within 15 minutes. Up to 8 plans and 64 MiB of map bytes are kept. Needs tileset data.",
     inputSchema: {
       path, edits: z.array(terrainEdit).min(1), starcraft: starcraftArg,
+      explore: exploreSchema.extend({ overlay: viewArgs.overlay }).optional(),
       requireConnected: z.boolean().optional().describe("Require two or more player starts, all reachable by ground."),
       routes: z.array(z.strictObject({ from: tilePoint, to: tilePoint, minWidth: z.number().positive().max(256).optional() })).max(8).optional()
         .describe("Required small-unit walks between tiles. Optional minimum width in tiles along the shortest walk, including endpoints."),
     },
     annotations: { readOnlyHint: true },
-  }, tool(async ({ path: file, edits, starcraft, routes = [], requireConnected = false }) => {
+  }, tool(async ({ path: file, edits, starcraft, explore, routes = [], requireConnected = false }) => {
     if (isWebAddress(file)) throw new CliError("Use a local map or one linked to the editor for terrain proposals.");
     const list = parseEdits(edits);
     const { input, doc } = await openMap(file);
     const source = digest(input.bytes);
-    const { before, after, outcome, tileset, units } = await prepareEdits(input, doc, list, { starcraft, terrainPlan: true });
-    if (!tileset) throw new CliError("No tileset is loaded for this map.");
-    const bytes = outcome.modified ? await mapOutputBytes(after, file, null) : input.bytes;
-    const proposed = await openMapBytes(bytes, input.name);
-    const delta = terrainDelta(before, proposed, tileset);
-    const validation = delta.gameplayTiles || delta.units || routes.length || requireConnected
-      ? checkTerrain(before.scenario, proposed.scenario, { tileset, units, speeds: null }, routes, requireConnected)
-      : null;
+    const { choices, attempts, duplicates, refused } = await terrainAlternatives({
+      input, before: doc, edits: list, starcraft, routes, requireConnected, explore,
+    }, MAX_BYTES);
+    const comparison = explore ? comparisonPicture(doc, await Promise.all(choices.map(async (c) => ({
+      doc: await openMapBytes(c.bytes, input.name), ts: c.tileset, bounds: c.delta.bounds,
+    }))), explore.overlay ?? "none") : null;
     const expires = Date.now() + PLAN_MS;
-    const id = remember({ file: resolve(file), source, revision: input.liveRevision, expires, bytes, format: outputFormat(doc, file, null), tileset, delta, validation, modified: outcome.modified });
-    const lines = outcome.edits.slice(0, EDIT_ROWS).map((edit) => `${edit.op} · ${editLine(edit)}`);
-    if (outcome.edits.length > EDIT_ROWS) lines.push(`… and ${outcome.edits.length - EDIT_ROWS} more edits.`);
-    return ok([`Terrain plan ${id}. Nothing written. Use map_terrain_preview with this path and planId.`, ...lines, summary(delta), ...checks(validation)],
-      { planId: id, expiresAt: new Date(expires).toISOString(), modified: outcome.modified, edits: outcome.edits, delta, validation });
+    const ids = choices.map(({ bytes, tileset, delta, validation, modified }) => remember({
+      file: resolve(file), source, revision: input.liveRevision, expires, bytes,
+      format: outputFormat(doc, file, null), tileset, delta, validation, modified,
+    }));
+    const first = choices[0];
+    const primary = { planId: ids[0], expiresAt: new Date(expires).toISOString(), modified: first.modified,
+      edits: first.edits, delta: first.delta, validation: first.validation };
+    if (!comparison) {
+      const lines = first.edits.slice(0, EDIT_ROWS).map((edit) => `${edit.op} · ${editLine(edit)}`);
+      if (first.edits.length > EDIT_ROWS) lines.push(`… and ${first.edits.length - EDIT_ROWS} more edits.`);
+      return ok([`Terrain plan ${ids[0]}. Nothing written. Use map_terrain_preview with this path and planId.`, ...lines, summary(first.delta), ...checks(first.validation)], primary);
+    }
+    const { png, ...view } = comparison;
+    const alternatives = choices.map((c, i) => ({
+      rank: i + 1, planId: ids[i], attempt: c.attempt, score: c.score, delta: c.delta, healing: c.healing,
+      repairs: c.repairs, initialFailures: c.initialFailures, failures: c.validation!.failures,
+      applicable: !c.validation!.failures.length,
+    }));
+    const result = ok([
+      `Left to right in rank order. ${LEGEND[view.overlay]}. ${attempts} attempts, ${duplicates} duplicates, ${refused.length} refused. Nothing written.`,
+      ...alternatives.map((a) => {
+        const s = a.score!;
+        return `#${a.rank} · ${a.planId} · attempt ${a.attempt} · ${a.applicable ? "eligible" : "preview only, " + a.failures.join(" ")} · ${s.disconnectedPairs} disconnected pairs · ${s.newWarnings} new warnings · ${s.seams} seams · ${s.changedTiles} tiles changed · ${a.repairs.length} crossing edits`;
+      }),
+      "Preview a candidate with map_terrain_preview or apply its planId using map_terrain_apply.",
+    ], { ...primary, attempts, duplicates, refused, alternatives, comparison: view });
+    result.content.push(image(png));
+    return result;
   }));
 
   reg("map_terrain_preview", {

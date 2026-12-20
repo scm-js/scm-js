@@ -86,15 +86,21 @@ function snapshot(scn: Scenario, files: LayoutFiles, routes: Route[]) {
     starts: layout?.starts.map(({ player, tile, level, natural, wayOut }) => ({ player, tile, level, natural, wayOut })) ?? [],
     pairs: layout?.pairs.map(({ a, b, ground, narrowest }) => ({ a, b, ground, narrowest })) ?? [],
     expansions: layout?.bases.filter((b) => b.mainOf === null && b.hall !== null) ?? [],
+    rankSpread: layout?.rankSpread?.spread ?? null,
     warnings: layout?.verdicts.filter((v) => v.level === "warn").map((v) => v.text) ?? [],
     blockedStarts: starts.filter((p) => endpoint(grid, { x: Math.floor(p.x / TILE), y: Math.floor(p.y / TILE) }) < 0).map((p) => p.player),
   };
 }
 
-/** Reports are advisory unless the caller supplied requirements. Failed plans remain previewable. */
-export function checkTerrain(before: Scenario, after: Scenario, files: LayoutFiles, routes: Route[], requireConnected: boolean) {
+/** Share one unmodified map analysis across all alternatives and repair attempts. */
+function terrainBaseline(before: Scenario, files: LayoutFiles, routes: Route[]) {
   for (const r of routes) checkEndpoints(before, r);
-  const a = snapshot(before, files, routes), b = snapshot(after, files, routes);
+  return snapshot(before, files, routes);
+}
+
+/** Reports are advisory unless the caller supplied requirements. Failed plans remain previewable. */
+export function checkTerrain(before: Scenario, after: Scenario, files: LayoutFiles, routes: Route[], requireConnected: boolean, baseline?: ReturnType<typeof terrainBaseline>) {
+  const a = baseline ?? terrainBaseline(before, files, routes), b = snapshot(after, files, routes);
   const failures: string[] = [];
   if (requireConnected) {
     if (!b.pairs.length) failures.push("Need at least two starts with distinct players.");

@@ -135,6 +135,37 @@ it("keeps a failed requirement attached to its plan, including for a separate ou
   expect(() => readFileSync(out)).toThrow(/ENOENT/);
 });
 
+it("collapses equivalent alternatives without expanding an explicit heal or changing the file", async () => {
+  const proposal = await call("map_terrain_plan", { starcraft, edits: [pin, heal], explore: { attempts: 6, overlay: "seams" } });
+  expect(proposal.isError, text(proposal)).toBeFalsy();
+  const planId = proposal.structuredContent!.planId;
+  expect(proposal.structuredContent).toMatchObject({
+    attempts: 6, duplicates: 5, refused: [], comparison: { overlay: "seams" },
+    alternatives: [{ rank: 1, attempt: 1, planId, applicable: true, repairs: [], delta: { pins: 1, tiles: 3 } }],
+  });
+  const preview = await call("map_terrain_preview", { planId, overlay: "seams" });
+  expect(images(proposal)).toEqual([images(preview)[1]]);
+  expect(readFileSync(path)).toEqual(original);
+});
+
+it("keeps a failed search preview-only, validates search bounds and reports impossible requests", async () => {
+  const args = { starcraft, edits: [heal], requireConnected: true };
+  const result = await call("map_terrain_plan", { ...args, explore: {} });
+  expect(result.structuredContent).toMatchObject({
+    alternatives: [{ applicable: false, score: { failures: 1 } }], attempts: 4, duplicates: 3,
+  });
+  const planId = result.structuredContent!.planId;
+  expect((await call("map_terrain_preview", { planId })).isError).toBeFalsy();
+  expect((await call("map_terrain_apply", { planId })).isError).toBe(true);
+  for (const explore of [{ attempts: 1 }, { attempts: 7 }, { bend: -2 }, { crossingTerrain: "Dirt" }, { heall: false }]) {
+    expect((await call("map_terrain_plan", { ...args, explore })).isError).toBe(true);
+  }
+  const bad = await call("map_terrain_plan", { ...args, edits: [{ op: "remove_doodads", indices: [99] }], explore: {} });
+  expect(bad.isError).toBe(true);
+  expect(text(bad)).toContain("edits[0]");
+  expect(readFileSync(path)).toEqual(original);
+});
+
 it("shows protection for a pin-only proposal and leaves the file untouched for a no-op", async () => {
   const planId = await plan([pin]);
   const preview = await call("map_terrain_preview", { planId });

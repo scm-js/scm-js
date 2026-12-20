@@ -25,9 +25,9 @@ import { diffMaps, printDiff, summarizeDiff, type MapDiff } from "./diff";
 import { outputFormat, writeBack, type Written } from "./exchange";
 import { loadMapInput, toStdout, STDIO, type Input } from "./files";
 import { t } from "./i18n";
-import { areaRect, locationIndex, nameOf, playerLabel, TILE, tileRect, UNIT_STATES, unitsWhere, unitType, within, type PixelRect } from "./objects";
+import { areaRect, locationIndex, nameOf, playerLabel, TILE, tileRect, UNIT_STATES, unitsWhere, unitType, within, type PixelRect, type TileRect } from "./objects";
 import { noHostGame, openHost, type EditTransaction, type HostGame, type PluginApi } from "./run";
-import { doodadsOf, groundFor, needTileset, placeOneDoodad, scatterDoodads, sceneryGroup, seeded, SHAPES, strokeDiamonds, SYMMETRIES, terrainOf, type PlacedDoodad } from "./terrain";
+import { doodadsOf, groundFor, isBridge, nearestFit, needTileset, placeOneDoodad, scatterDoodads, sceneryGroup, seeded, shapeBridgeChannel, SHAPES, strokeDiamonds, SYMMETRIES, terrainExtent, terrainOf, whyNotHere, type PlacedDoodad } from "./terrain";
 import { CliError, dot, mark, num, pc, size } from "./ui";
 
 /* ── The list's shape ───────────────────────────────────────── */
@@ -200,10 +200,13 @@ export type EditResult =
   | { op: "set_fog"; mode: "fog" | "clear"; players: number[]; tiles: number }
   | { op: "heal_terrain"; strategy: "multi" | "single" | "context"; context?: ReturnType<EditTransaction["healPatches"]>["context"]; tiles: number; before: number; after: number; pinned: number; handLaidSkipped: number | null; patches: number; extraSeamsRemoved: number; why?: "pinned" | "none" | "doodad" | "noMatch" | "handLaid" }
   | { op: "pin_terrain"; on: boolean; tiles: number; total: number }
-  | { op: "paint_terrain"; terrain: string; id: number; diamonds: number; refused: number; tiles: number; kept: number; blank: number }
-  | ({ op: "place_doodad"; index: number | null } & PlacedDoodad)
+  | { op: "paint_terrain"; terrain: string; id: number; diamonds: number; refused: number; tiles: number; kept: number; blank: number; extent: Extent | null }
+  | ({ op: "place_doodad"; index: number | null; reshaped?: TileRect } & PlacedDoodad)
   | { op: "scatter_doodads"; asked: number | null; decoration?: DecorationReport; placed: (PlacedDoodad & { index: number | null })[] }
   | { op: "remove_doodads"; matched: number; changed: number };
+
+/** Where a painted terrain ended up: its bounds and its widest run across and down, in tiles. */
+type Extent = { x0: number; y0: number; x1: number; y1: number; across: number; down: number };
 
 export interface MapEditOutcome {
   /** One result an edit, in the list's order. */
@@ -569,30 +572,56 @@ function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit
         // Placed scenery keeps its tiles whatever the stroke's shape: painting under a doodad would strand it. remove_doodads clears it first.
         const painted = tx.paintIsomDiamonds(diamonds, type.id, seeded(e.seed ?? 1), true);
         if (!painted) return refuse(t("The isometric brush cannot paint {terrain} on this tileset.", { terrain: type.name }));
-        results.push({ op: e.op, terrain: type.name, id: type.id, diamonds: diamonds.length, refused: 0, ...painted });
+        results.push({ op: e.op, terrain: type.name, id: type.id, diamonds: diamonds.length, refused: 0, ...painted, extent: terrainExtent(api, type.id, diamonds, tx.width, tx.height) });
         break;
       }
       case "place_doodad": {
-        const choices = doodadsOf(api, e.doodad);
+        let choices = doodadsOf(api, e.doodad);
         if (e.force && (choices.length > 1 || e.within)) refuse(t("`force` places one doodad exactly where it is told: name it by its id, without `within`"));
         const route = e.points && { from: e.points[0], to: e.points[1] };
-        if (route && (e.force || !choices.every((d) => d.ramp))) refuse(t("Two endpoints require a ramp without force."));
+        if (route) {
+          if (e.force) refuse(t("Two points search for a ramp or bridge that opens the walk between them; `force` places one doodad as told. Give one or the other."));
+          // A category with a ramp or bridge among other pieces (Cliff, say): the ones that can carry a walk.
+          choices = choices.filter((d) => d.ramp || isBridge(d));
+          if (!choices.length) refuse(t("Two points find a ramp or bridge that opens the walk between them, and {name} has none. Use doodad \"ramp\" or \"bridge\".", { name: String(e.doodad) }));
+        }
         // A ramp's top-left tile usually lies a few tiles above and left of the crossing.
         const x = e.tileX ?? Math.max(0, Math.floor((route!.from.x + route!.to.x - choices[0].width) / 2));
         const y = e.tileY ?? Math.max(0, Math.floor((route!.from.y + route!.to.y - choices[0].height) / 2));
         const within = e.within ?? (route ? 8 : 0);
-        const placed = placeOneDoodad(api, tx, choices, x, y, { within, route, force: e.force, random: chanceOf(e.seed) });
+        let placed = placeOneDoodad(api, tx, choices, x, y, { within, route, force: e.force, random: chanceOf(e.seed) });
+        let reshaped: ReturnType<typeof shapeBridgeChannel> = null;
+        // A bridge fits only a straight diagonal channel: shape one where the walk crosses the water, then look again.
+        if (!placed && route && choices.some(isBridge)) {
+          reshaped = shapeBridgeChannel(api, tx, route, e.seed ?? 1);
+          const bridges = choices.filter(isBridge);
+          if (reshaped) {
+            const cx = Math.floor((reshaped.x0 + reshaped.x1 - bridges[0].width) / 2), cy = Math.floor((reshaped.y0 + reshaped.y1 - bridges[0].height) / 2);
+            placed = placeOneDoodad(api, tx, bridges, cx, cy, { within: 10, route, random: chanceOf(e.seed) });
+          }
+          if (!placed) refuse(reshaped
+            ? t("No bridge spans the water between the two points, even across a straight channel shaped at {x0},{y0}–{x1},{y1}. Bridges suit water running east–west or on a diagonal: choose points where the river runs that way, away from a sharp bend, one on each bank.", { ...reshaped })
+            : t("The line between the two points crosses no water to bridge. Give a point on each bank."));
+        }
         if (!placed) {
           if (route) refuse(t("No ramp fits and opens or shortens the route. Check the endpoints and nearby cliff shape."));
           const what = choices.length === 1 ? choices[0].name : t("none of the {n} doodads of {name}", { n: choices.length, name: String(e.doodad) });
           const where = e.within ? t("within {n} tiles of {x},{y}", { n: e.within, x, y }) : t("at {x},{y}", { x, y });
+          // Why not here, and the nearest place one does fit: enough to put it right in one more try.
+          const reach = Math.max(16, within + 8);
+          const nearest = choices.map((d) => ({ d, at: nearestFit(api, d, x, y, reach, tx.width, tx.height) })).find((n) => n.at);
+          const hint = nearest ? t("{doodad} fits at {x},{y}, the nearest place one does.", { doodad: nearest.d.name, x: nearest.at!.x, y: nearest.at!.y })
+            : choices.length === 1 && !e.within ? t("None fits within {n} tiles. `force` places it whatever is under it; map_terrain shows what ground is where.", { n: reach })
+            : t("None fits within {n} tiles; map_terrain shows what ground is where.", { n: reach });
           throw new CliError(
-            choices.length === 1 ? t("{doodad} does not fit {where}: it goes on {ground}", { doodad: what, where, ground: groundFor(api, choices[0]) }) : t("{doodad} fits {where}", { doodad: what, where }),
-            e.within ? t("map_terrain shows what ground is where.") : t("`within` looks around for a place it fits; `force` places it whatever is under it."),
+            choices.length !== 1 ? t("{doodad} fits {where}", { doodad: what, where })
+              : e.within ? t("{doodad} does not fit {where}: it goes on {ground}. At {x},{y} itself, {why}.", { doodad: what, where, ground: groundFor(api, choices[0]), x, y, why: whyNotHere(api, tx, choices[0], x, y) })
+              : t("{doodad} does not fit {where}: it goes on {ground}, and {why}.", { doodad: what, where, ground: groundFor(api, choices[0]), why: whyNotHere(api, tx, choices[0], x, y) }),
+            hint,
           );
         }
         const { index, ...where } = placed;
-        results.push(doodadPlaced(index, { op: e.op, index: null as number | null, ...where }));
+        results.push(doodadPlaced(index, { op: e.op, index: null as number | null, ...where, ...(reshaped && { reshaped }) }));
         break;
       }
       case "scatter_doodads": {
@@ -720,8 +749,8 @@ export function editLine(r: EditResult): string {
       if (r.why) parts.push(({ pinned: t("pinned tiles"), none: t("no visible seams"), doodad: t("on placed doodads"), noMatch: t("no matching tile"), handLaid: t("only on likely hand-laid tiles") })[r.why]);
       return parts.join(dot);
     }
-    case "paint_terrain": return `${r.terrain}${dot}${t("{n, plural, one {# tile} other {# tiles}} changed", { n: r.tiles })}${r.kept ? dot + t("{n} protected tiles spared", { n: r.kept }) : ""}${r.blank ? dot + pc.yellow(t("{n, plural, one {# tile} other {# tiles}} left blank: the tileset has no tile for that join", { n: r.blank })) : ""}`;
-    case "place_doodad": return `${r.name}${dot}${r.tileX},${r.tileY}${dot}${r.width} × ${r.height}${dot}${r.index === null ? t("removed again") : t("doodad {index}", { index: r.index })}`;
+    case "paint_terrain": return `${r.terrain}${dot}${t("{n, plural, one {# tile} other {# tiles}} changed", { n: r.tiles })}${r.extent ? dot + t("{across} × {down} tiles at its widest, within {x0}–{x1}, {y0}–{y1}", { ...r.extent, x1: r.extent.x1 - 1, y1: r.extent.y1 - 1 }) : ""}${r.kept ? dot + t("{n} protected tiles spared", { n: r.kept }) : ""}${r.blank ? dot + pc.yellow(t("{n, plural, one {# tile} other {# tiles}} left blank: the tileset has no tile for that join", { n: r.blank })) : ""}`;
+    case "place_doodad": return `${r.name}${dot}${r.tileX},${r.tileY}${dot}${r.width} × ${r.height}${dot}${r.index === null ? t("removed again") : t("doodad {index}", { index: r.index })}${r.reshaped ? dot + pc.yellow(t("a straight channel shaped for it at {x0},{y0}–{x1},{y1}", { ...r.reshaped })) : ""}`;
     case "scatter_doodads":
       if (r.decoration) return t("{placed} of {target} decorations placed in {clusters} clusters, {protectedWalks} walks protected", { ...r.decoration });
       return r.placed.length ? t("{n, plural, one {# doodad} other {# doodads}} placed", { n: r.placed.length }) + (r.asked !== null && r.placed.length < r.asked ? pc.yellow(` ${t("(of {n} asked for: no more fit)", { n: r.asked })}`) : "") : pc.yellow(t("no doodad fits there"));

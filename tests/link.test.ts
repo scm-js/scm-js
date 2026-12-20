@@ -406,7 +406,7 @@ describe("the command's end of a link", () => {
       const r = (await client.callTool({ name: "map_edit", arguments: { path: file, edits: [{ op: "paint_terrain", terrain: "High Dirt", tiles: { x0: 20, y0: 16, x1: 44, y1: 40 }, shape: "ellipse" }] } })) as { content: { text?: string }[]; structuredContent?: { game: { from: string; label: string; tileset: boolean; folder: string } }; isError?: boolean };
       expect(r.isError, r.content[0]?.text).toBeFalsy();
       expect(r.structuredContent!.game).toMatchObject({ from: "editor", label: "the editor's game data (StarCraft: Brood War)", tileset: true, folder: "" });
-      expect(r.content[0].text).toMatch(/paint_terrain {2}High Dirt · [\d,]+ tiles changed\n.*written to the editor, as one undo step/s);
+      expect(r.content[0].text).toMatch(/paint_terrain {2}High Dirt · [\d,]+ tiles changed · [^\n]+ at its widest[^\n]*\n.*written to the editor, as one undo step/s);
       expect(editor.game.asked).toEqual(expect.arrayContaining(["tileset/jungle.cv5", "tileset/jungle.vr4", "tileset/jungle.dddata.bin"]));
       // The change went to the editor as one step, and the file on disk is as it was.
       expect([editor.rev, editor.labels]).toEqual([1, ["scmjs map edit"]]);

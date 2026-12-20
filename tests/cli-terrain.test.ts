@@ -400,6 +400,16 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
     expect((await open(path)).doc.scenario.doodads).toHaveLength(0);
   }, 30_000);
 
+  it("leaves no blank tiles where water is painted into jungle", async () => {
+    const path = await fresh();
+    // One pass over a lake inside jungle leaves blank tiles at its shore, where no tile group
+    // joins the lattice it settles on. The stroke falls back to a diamond at a time there.
+    const jungle = { op: "paint_terrain", terrain: "Jungle", tiles: { x0: 12, y0: 12, x1: 40, y1: 40 }, shape: "ellipse" };
+    const r = await edit(path, [jungle, { op: "paint_terrain", terrain: "Water", tiles: { x0: 20, y0: 20, x1: 40, y1: 40 }, shape: "ellipse" }]);
+    expect((await open(path)).doc.scenario.tiles.filter((t) => t === 0)).toHaveLength(0);
+    expect(r.edits[1]).toMatchObject({ op: "paint_terrain", terrain: "Water", blank: 0 });
+  });
+
   it("puts a building on the building grid and refuses ground it cannot stand on", async () => {
     const path = await fresh();
     const lake = { op: "paint_terrain", terrain: "Water", tiles: { x0: 36, y0: 36, x1: 60, y1: 56 } };

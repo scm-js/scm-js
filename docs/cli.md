@@ -1419,7 +1419,10 @@ $ scmjs map edit ridge.scx --edits terrain.json
 is painted with the editor's isometric brush, so the edge forms on its own: a cliff where
 the height changes, a shore beside water. A plateau is high ground painted on low ground.
 The brush works on diamonds four tiles wide and two high, so an area is rounded to the
-nearest diamonds and takes the brush's outline.
+nearest diamonds and takes the brush's outline. Some joins have no tile in a tileset, such
+as water against jungle in Jungle World. Where painting the area at once would leave such
+a join, it is painted a diamond at a time, as the editor's brush paints. Any tile still
+left blank (black, in the editor and the game) is counted in yellow after the edit.
 
 | Field of `paint_terrain` | What it does |
 | --- | --- |

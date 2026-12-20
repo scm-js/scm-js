@@ -66,6 +66,7 @@ export function terrainScore(delta: Delta, validation: Validation, missingDecora
   const { before, after, failures } = validation;
   return {
     failures: failures.length,
+    blankTiles: Math.max(0, delta.blank.after - delta.blank.before),
     blockedRoutes: after.routes.filter((r) => !r).length,
     blockedStarts: after.blockedStarts.length,
     disconnectedPairs: after.pairs.filter((p) => p.ground === null).length,
@@ -81,13 +82,13 @@ export function terrainScore(delta: Delta, validation: Validation, missingDecora
 
 type Score = ReturnType<typeof terrainScore>;
 const priorities: (keyof Score)[] = [
-  "failures", "blockedRoutes", "blockedStarts", "disconnectedPairs", "lostExpansions",
+  "failures", "blankTiles", "blockedRoutes", "blockedStarts", "disconnectedPairs", "lostExpansions",
   "newWarnings", "rankSpread", "missingDecorations", "seams", "routeLength", "changedTiles",
 ];
 /** Name the first decisive difference and any advantage of the lower-ranked choice. */
 export function explainRank(better: Score, other: Score) {
   const labels: Record<keyof Score, string> = {
-    failures: "failed checks", blockedRoutes: "blocked routes", blockedStarts: "blocked starts",
+    failures: "failed checks", blankTiles: "new blank tiles", blockedRoutes: "blocked routes", blockedStarts: "blocked starts",
     disconnectedPairs: "disconnected start pairs", lostExpansions: "lost expansion sites", newWarnings: "new warnings",
     rankSpread: "opponent distance spread", missingDecorations: "decoration shortfall", seams: "seams", routeLength: "tiles walked", changedTiles: "tiles changed",
   };

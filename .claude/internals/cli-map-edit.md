@@ -131,7 +131,9 @@ inverted and off-map refused), `unitsWhere`.
 
 ## Terrain and doodads (`terrain.ts`)
 
-- **`paint_terrain`** sends a whole stroke to `tx.paintIsomDiamonds`, including a seeded random source for tile variations.
+- **`paint_terrain`** sends a whole stroke to `tx.paintIsomDiamonds` (`paintIsomStroke`, terrain.md), including a seeded
+  random source for tile variations; the result's `blank` counts tiles the stroke left as tile 0 (yellow in `editLine`).
+  `map_terrain_plan` counts blank tiles map-wide in `terrainDelta.blank` and `map_terrain_apply` refuses a plan that adds any.
   `strokeDiamonds`: `api.terrain.diamondsIn(cells)`; `ellipse` keeps the diamonds whose centre tile (2x, y) is inside
   the ellipse in the area; `cover` ranks the diamonds by value noise (a lattice `grain` tiles apart, eased, hashed from
   `seed`) and keeps the top share, which gives patches rather than speckle; `symmetry` sets the editor's mode for the

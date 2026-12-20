@@ -40,8 +40,8 @@ function describeProblem(tables: UnitsDat | null, unitId: number, verdict: { pro
   // A plugin's placement rule says why in its own words; the built-in checks get the standard text.
   const reason = verdict.reason ?? placementReason(tables, unitId, verdict.problem, verdict.blocker, scn.units);
   return verdict.problem === "terrain"
-    ? t("Can't place {unit} here: {reason} (Placement ▸ Check terrain)", { unit: unitLabel(unitId), reason: reason ?? "" })
-    : t("Can't place {unit} here: {reason} (Placement ▸ Check collision)", { unit: unitLabel(unitId), reason: reason ?? "" });
+    ? t("Can't place {unit} here: {reason} (Units palette ▸ Check terrain)", { unit: unitLabel(unitId), reason: reason ?? "" })
+    : t("Can't place {unit} here: {reason} (Units palette ▸ No overlap)", { unit: unitLabel(unitId), reason: reason ?? "" });
 }
 
 /**

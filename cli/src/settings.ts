@@ -137,7 +137,7 @@ function byName(list: readonly Named[], given: string | number, what: string): n
   const near = list.filter((x) => fold(x.label).includes(asked));
   if (near.length === 1) return near[0].value;
   if (near.length > 1) throw new CliError(t("\"{name}\" could be any of {list}", { name: given, list: near.slice(0, 8).map((x) => `"${x.label}"`).join(", ") + (near.length > 8 ? ", …" : "") }));
-  throw new CliError(t("No {what} is called \"{name}\"", { what, name: given }), list.length <= 16 ? t("One of {list}.", { list: list.map((x) => x.label).join(", ") }) : null);
+  throw new CliError(t("No {what} is called \"{name}\"", { what, name: given }), list.length <= 24 ? t("One of {list}.", { list: list.map((x) => x.label).join(", ") }) : null);
 }
 
 /** A colour's name, as the Player Colors dialog lists it. */

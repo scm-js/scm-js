@@ -116,6 +116,13 @@ describe("map set --settings: the shape", () => {
 });
 
 describe("map set --settings: setting", () => {
+  it("lists the 22 colour names when a colour has no such name", async () => {
+    const { path } = await copy();
+    const err = await set(path, { players: [{ player: 2, color: "Dark Green" }] }).then(() => null, (e: unknown) => e as { message: string; hint: string | null });
+    expect(err?.message).toBe('players[0]: No colour is called "Dark Green"');
+    expect(err?.hint).toMatch(/^One of Red, Blue, .*, Magenta, Grey, Black\. Nothing was changed\.$/);
+  });
+
   it("sets players, forces, names, availability, levels, state and switches, and says each change", async () => {
     const { path } = await copy();
     const r = await set(path, {

@@ -446,3 +446,18 @@ npm, image — and 0.12.1 is the release with the page). The command's archives 
 job with the pair named, before the checksums and `gh release create`. It runs only where the release job runs (a
 tag, a dispatch, the nightly — not a plain push to main), so a pull request cannot see a clash; the header of
 `scripts/build-cli-binary.mjs` says why the command's archives are `scmjs-cli-…`.
+
+### Dependency overrides (`package.json` `overrides`)
+
+electron-builder 26 and electron-updater 6 pin ranges that have no patched release: `tar ^7`, `minimatch ^10`
+(and `^9` in `@electron/universal`) and `semver ~7.7`. The fixes are tar 8.0.2, minimatch 11.0.8 and semver 7.8.6,
+so `overrides` lifts all three (`semver@7` and `minimatch@>=7` leave the old majors other packages ask for
+alone). Only semver ships: `electron-updater` is bundled into `desktop/dist/main.cjs`; tar and minimatch run at
+packaging time (`tar.extract` on a downloaded tool archive, `tar.create` for `tar.*` targets, `Minimatch` for the
+`files:` patterns of `electron-builder.yml`). electron-builder 27 and electron-updater 7 ask for these versions
+themselves; **drop the overrides when moving to them.** Checked when added (2026-12-22, Linux): AppImage and deb
+build, the `app.asar` file list is the same with and without the overrides (with stand-in `dist/tileset` … folders
+present, none packed), and the calls the updater makes (`gt`, `lt`, `eq`, `lte`, `rcompare`, `parse`, `valid`,
+`prerelease`) answer the same in 7.7.4 and 7.8.6 on the release and nightly version strings. Windows and macOS
+packaging run only on a nightly or a release, not on a pull request. Not lifted: `plist` 3.1.0 (pinned exactly
+by `app-builder-lib`; the fix is 5.0.1, two majors on, in the macOS-only path).

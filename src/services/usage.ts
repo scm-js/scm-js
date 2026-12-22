@@ -327,11 +327,14 @@ const CHROME_FRAME = /^\s+at (?:async )?(?:new )?(?:(.+?) \()?(\S+):(\d+):(\d+)\
 const OTHER_FRAME = /^(.*?)@(\S+):(\d+):(\d+)$/;
 const CODE_NAME = /^[A-Za-z_$][\w$.]{0,47}$/;
 const OWN_PLUGIN_FILE = /^https:\/\/raw\.githubusercontent\.com\/scm-js\/([\w.-]+)\/([^/]+)\/(.+)$/;
+/** A file one of the project's plugins has from the CDN: TrigScript's code editor (Monaco) and its workers. */
+const OWN_CDN_FILE = /^https:\/\/cdn\.jsdelivr\.net\/gh\/scm-js\/([\w.-]+)@([^/]+)\/([^?#]+)$/;
 
 /**
  * The file a frame ran in, as the counts name it: a path of the editor's own (`editor/assets/
  * index-….js`, which the release's source maps turn back into the source), a file of a plugin
- * the project publishes (`plugin-trigscript@v4.1.0/src/build.ts`), or `plugin` / `other` for
+ * the project publishes (`plugin-trigscript@v4.1.0/src/build.ts`, or `…@monaco-0.56.0-2/dist/
+ * ts.worker.js` from the CDN), or `plugin` / `other` for
  * anything else — a plugin installed from someone's own address, a browser extension.
  */
 function frameFile(url: string): string | null {
@@ -339,6 +342,8 @@ function frameFile(url: string): string | null {
   const own = source ? OWN_PLUGIN_FILE.exec(source) : null;
   if (own) return `${own[1].toLowerCase()}@${own[2].slice(0, 12)}/${own[3]}`;
   if (source || url.startsWith("blob:")) return null;
+  const cdn = OWN_CDN_FILE.exec(url);
+  if (cdn) return `${cdn[1].toLowerCase()}@${cdn[2].slice(0, 20)}/${cdn[3]}`;
   try {
     const u = new URL(url);
     if (typeof location !== "undefined" && u.origin === location.origin) return u.pathname.slice(1);
@@ -424,7 +429,7 @@ export function countError(props: CountProps, stack?: string, components?: strin
  * bare `TypeError`, which would leave it looking like a fault in whatever code asked for it.
  */
 export function errorKind(err: unknown): string {
-  if (!(err instanceof Error)) return typeof err;
+  if (!(err instanceof Error)) return eventKind(err) ?? typeof err;
   if (isChunkLoadError(err)) return "ChunkLoadError";
   const name = /^[A-Za-z_$][\w$]{0,39}$/.test(err.name) ? err.name : "other";
   // mopaq's error, or one that wraps it (a map that would not open is a MapLoadError with the
@@ -433,6 +438,18 @@ export function errorKind(err: unknown): string {
   if (own) return `${name}: ${own}`;
   const inner = mpqKind(err.cause);
   return inner ? `${name}: MpqError ${inner}` : name;
+}
+
+/**
+ * A browser event thrown, or rejected with, in place of an error. Monaco throws a worker's
+ * `error` event again as it is: an `ErrorEvent` when the worker's code threw, a plain `Event`
+ * when its script did not load. An `ErrorEvent` is not asked for its target: an uncancelled one
+ * goes on to the window as the same object (Chromium), and its target is then the window.
+ */
+function eventKind(err: unknown): string | null {
+  if (typeof Event === "undefined" || !(err instanceof Event)) return null;
+  if (typeof ErrorEvent !== "undefined" && err instanceof ErrorEvent) return "WorkerError";
+  return typeof Worker !== "undefined" && err.target instanceof Worker && err.type === "error" ? "WorkerLoadError" : "Event";
 }
 
 /**
@@ -454,12 +471,14 @@ function mpqKind(err: unknown): string | null {
  * editor's code. One is the ResizeObserver notice, when an observer's callback changes the
  * layout it measured; `logWindowError` logs that as a warning and does not count it. The
  * other is "Script error.", a throw in a script from another origin (an extension, say)
- * whose details the browser keeps back, counted under this word.
+ * whose details the browser keeps back, counted under this word. Anything else is
+ * `message-only`, mostly a throw in a worker that its `onerror` did not cancel: the browser
+ * repeats it at the window without the error. Text that was thrown is `string` (`errorKind`).
  */
 export function messageKind(message: string | undefined): string {
   if (/^ResizeObserver loop/i.test(message ?? "")) return "ResizeObserver";
   if (/^Script error\.?$/i.test(message ?? "")) return "cross-origin";
-  return "string";
+  return "message-only";
 }
 
 /** `pluginCountName` with the registries' lists. */

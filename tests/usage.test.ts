@@ -308,8 +308,8 @@ describe("error counts", () => {
     expect(messageKind("ResizeObserver loop completed with undelivered notifications.")).toBe("ResizeObserver");
     expect(messageKind("ResizeObserver loop limit exceeded")).toBe("ResizeObserver");
     expect(messageKind("Script error.")).toBe("cross-origin");
-    expect(messageKind("Uncaught My Secret Map.scx")).toBe("string");
-    expect(messageKind(undefined)).toBe("string");
+    expect(messageKind("Uncaught My Secret Map.scx")).toBe("message-only");
+    expect(messageKind(undefined)).toBe("message-only");
   });
 
   it("says which plugin an error came from, and whether it was loading, activating or a command", async () => {
@@ -343,7 +343,7 @@ describe("error counts", () => {
   });
 
   describe("an error event at the window", () => {
-    const event = (message: string, error: unknown = null) => ({ message, error, filename: "", lineno: 0 });
+    const event = (message: string, error: unknown = null) => ({ message, error, filename: "", lineno: 0, colno: 0 });
     beforeEach(() => {
       resetLogForTests();
       vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -362,6 +362,46 @@ describe("error counts", () => {
       logWindowError(event("boom", new TypeError("boom")));
       expect(logEntries().map((e) => e.level)).toEqual(["error", "error"]);
       expect(waitingCounts().filter((l) => l.name === "error").map((l) => l.props?.type).sort()).toEqual(["TypeError", "cross-origin"]);
+    });
+
+    describe("from a worker", () => {
+      const TS_WORKER = "https://cdn.jsdelivr.net/gh/scm-js/plugin-trigscript@monaco-0.56.0-2/dist/ts.worker.js";
+      class FakeWorker extends EventTarget {}
+      class FakeErrorEvent extends Event {
+        message = "Uncaught Error: My Secret Map.scx";
+        filename = TS_WORKER;
+        lineno = 7;
+        colno = 42;
+      }
+      const errors = () => waitingCounts().filter((l) => l.name === "error").map((l) => l.props);
+      beforeEach(() => { vi.stubGlobal("Worker", FakeWorker); vi.stubGlobal("ErrorEvent", FakeErrorEvent); });
+
+      it("counts the worker's own event, thrown again, as the worker's error and in the worker's file", () => {
+        const thrown = new FakeErrorEvent("error");
+        new FakeWorker().dispatchEvent(thrown);
+        new EventTarget().dispatchEvent(thrown); // Chromium sends the same object on to the window
+        logWindowError({ message: "Uncaught [object ErrorEvent]", error: thrown, filename: "https://scmjs.dev/editor/assets/monaco.js", lineno: 1, colno: 2 });
+        expect(errors()).toEqual([{ area: "app", step: "uncaught", type: "WorkerError", frame0: "plugin-trigscript@monaco-0.56.0-2/dist/ts.worker.js:7:42" }]);
+        expect(logEntries()[0].message).toContain("My Secret Map.scx");
+      });
+
+      it("tells a worker that did not load, and an event of anything else, apart", () => {
+        const failed = new Event("error");
+        new FakeWorker().dispatchEvent(failed);
+        expect(errorKind(failed)).toBe("WorkerLoadError");
+        expect(errorKind(new Event("error"))).toBe("Event");
+        expect(errorKind({})).toBe("object");
+      });
+
+      it("counts the window's copy of a worker's error with its place, and thrown text as text", () => {
+        logWindowError({ message: "Uncaught Error: My Secret Map.scx", error: null, filename: TS_WORKER, lineno: 7, colno: 42 });
+        logWindowError({ message: "Uncaught oops", error: "oops", filename: "chrome-extension://abc/Secret.js", lineno: 3, colno: 1 });
+        expect(errors()).toEqual([
+          { area: "app", step: "uncaught", type: "message-only", frame0: "plugin-trigscript@monaco-0.56.0-2/dist/ts.worker.js:7:42" },
+          { area: "app", step: "uncaught", type: "string", frame0: "other" },
+        ]);
+        expect(JSON.stringify(errors())).not.toContain("Secret");
+      });
     });
 
     it("treats a thrown error whose text mentions ResizeObserver as a real error", () => {

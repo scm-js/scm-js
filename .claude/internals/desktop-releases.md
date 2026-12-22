@@ -243,12 +243,19 @@ check, import, `resolveActivate`) / `activate` (the plugin's own `activate`) / `
 `command` (owner found through the runtimes by `pluginId`) / `button` (map button) / `applies`
 (a build step's `applies()`); `useErrorCapture` sends `step` `uncaught` / `rejection`, and for an
 `ErrorEvent` whose `error` is null `type` = `messageKind(message)`: `cross-origin`
-("Script error."), else `string` (the ResizeObserver notice is a log warning and not counted
+("Script error."), else `message-only` (mostly a throw in a worker whose `onerror` did not
+`preventDefault`, repeated at the window; `string` in 0.21.0 and earlier, where thrown text is
+`string` too). A browser event thrown as it is, which Monaco does with a worker's `error`, is
+`WorkerError` (its code threw: any `ErrorEvent`, since Chromium sends the same object on to the
+window and its target is no longer the worker) or `WorkerLoadError` (no script), else `Event`
+(all `object` in 0.21.0 and earlier); one crash of Monaco's TypeScript worker is a
+`WorkerError` and a `message-only`. Without a stack, `frame0` is the place the event names,
+the worker's own for an event thrown again (the ResizeObserver notice is a log warning and not counted
 from the release after 0.18.0, so a `ResizeObserver` row is from 0.18.0 or earlier) — and
 `frame0`…`frame5` from `stackProps` (and, for a render error, the catching boundary's
 `surface`; `type` is `ChunkLoadError` for one of the editor's chunks that did not download,
 `app/chunks.ts`, rather than the browser's bare `TypeError`): an identifier-only function name and the file:line:col for the
-editor's own origin or a `raw.githubusercontent.com/scm-js/…` plugin file, the `blob:` mapped back
+editor's own origin or a `raw.githubusercontent.com/scm-js/…` or `cdn.jsdelivr.net/gh/scm-js/…` (Monaco) plugin file, the `blob:` mapped back
 through `noteModuleSource` in `browserLoaderDeps`; any other code is `plugin`/`other`; never the
 message. A render error (`logRenderError`) counts its own stack and React's component stack
 apart (`log`'s `countFrom`): up to three frames go to the components, `in Xy file:line:col`,

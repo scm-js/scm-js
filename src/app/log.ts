@@ -192,26 +192,44 @@ export const logWarn = (source: string, message: string, data?: LogData) => log(
  * carry the part that identifies the bug. `counted` goes with the error's count (see `log`).
  */
 export function logError(source: string, message: string, err?: unknown, data?: LogData, counted?: CountProps): void {
-  log("error", source, withDetail(message, err), data, err instanceof Error ? err.stack : undefined, err === undefined ? counted : { type: errorKind(err), ...counted });
+  logErrorAt(source, message, err, data, counted, placeOf(err));
 }
+
+/** `logError`, with a one-frame stack for the count when what was thrown has none of its own. */
+function logErrorAt(source: string, message: string, err: unknown, data: LogData | undefined, counted: CountProps | undefined, place: string | undefined): void {
+  const stack = err instanceof Error ? err.stack : undefined;
+  log("error", source, withDetail(message, err), data, stack, err === undefined ? counted : { type: errorKind(err), ...counted }, { stack: stack ?? place });
+}
+
+/** Where an `error` event says its error was thrown, as a stack of one frame; nothing for any other value or an event without a place. */
+function placeOf(e: unknown): string | undefined {
+  return isErrorEvent(e) ? frameAt(e) : undefined;
+}
+
+const frameAt = (e: Pick<ErrorEvent, "filename" | "lineno" | "colno">) => (e.filename && e.lineno ? `Error\n    at ${e.filename}:${e.lineno}:${e.colno}` : undefined);
+
+const isErrorEvent = (e: unknown): e is ErrorEvent => typeof ErrorEvent !== "undefined" && e instanceof ErrorEvent;
 
 /**
  * An `error` event at the window. The browser's ResizeObserver notice is one of these with
  * nothing thrown: it only says some resize updates wait for the next frame, so it is a
- * warning in the log and not an error in the log or the counts.
+ * warning in the log and not an error in the log or the counts. An error without a stack is
+ * counted with the event's own place, or, when a worker's event was thrown again (Monaco does
+ * this), with the place in the worker.
  */
-export function logWindowError(e: Pick<ErrorEvent, "message" | "error" | "filename" | "lineno">): void {
+export function logWindowError(e: Pick<ErrorEvent, "message" | "error" | "filename" | "lineno" | "colno">): void {
   // A failed <img>/<script> load fires an Event, not an ErrorEvent, at the element;
   // it has no `message` and is not what this is for.
   if (!e.message && !e.error) return;
   const kind = e.error == null ? messageKind(e.message) : undefined;
   if (kind === "ResizeObserver") { log("warn", "app", e.message); return; }
   const where = e.filename ? `${e.filename.split("/").pop()}:${e.lineno}` : undefined;
-  logError("app", "Uncaught error", e.error ?? e.message, { at: where }, { step: "uncaught", ...(kind ? { type: kind } : {}) });
+  const place = placeOf(e.error) ?? frameAt(e);
+  logErrorAt("app", "Uncaught error", e.error ?? e.message, { at: where }, { step: "uncaught", ...(kind ? { type: kind } : {}) }, place);
 }
 
 function withDetail(message: string, err: unknown): string {
-  const detail = err === undefined ? "" : err instanceof Error ? err.message : String(err);
+  const detail = err === undefined ? "" : err instanceof Error || isErrorEvent(err) ? err.message : String(err);
   return detail && !message.includes(detail) ? `${message}: ${detail}` : message;
 }
 

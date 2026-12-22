@@ -160,6 +160,8 @@ export function buildGuide(source, text) {
     title: s.title,
     url: `/${source.id}/${s.slug}/`,
     body: s.body,
+    from: s.from,
+    to: s.to,
     headings: headingsIn(s.body).filter((h) => h.depth === 3),
   }));
   // The nav's name for a section is `SOURCES`' own, not the document's `#` heading:

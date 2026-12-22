@@ -5,7 +5,7 @@ import { scenarioAtom } from "../atoms/documentAtoms";
 import { msg, t, translate } from "../i18n";
 
 /** What the tab (and, on the desktop, the window) says when nothing is open. */
-export const APP_TITLE = msg("scmJS — StarCraft Scenario Editor");
+export const APP_TITLE = msg("scmJS — StarCraft: Brood War map editor");
 
 /**
  * The title of the document part: the file the map came from when it has one — that is

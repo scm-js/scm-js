@@ -28,7 +28,7 @@ import { highlight } from "../scripts/lib/docs/render.mjs";
 // @ts-expect-error - as above.
 import { codeBlocksOf, playgroundUrl, runnableSnippets } from "../scripts/lib/docs/tryit.mjs";
 // @ts-expect-error - as above.
-import { cardLine, plainTextOf, sitemapXml, summaryOf } from "../scripts/build-docs.mjs";
+import { cardLine, llmsText, plainTextOf, sitemapXml, summaryOf } from "../scripts/build-docs.mjs";
 // @ts-expect-error - as above.
 import { docFiles, wrap, WIDTH } from "../scripts/wrap-docs.mjs";
 
@@ -245,9 +245,28 @@ describe("rendering", () => {
   });
 
   it("lists every page in the sitemap", () => {
-    const xml = sitemapXml("https://docs.example", ["/", "/guide/"]);
+    const xml = sitemapXml("https://docs.example", [{ path: "/", changed: "" }, { path: "/guide/", changed: "2026-12-01" }]);
     expect(xml).toContain("<loc>https://docs.example/</loc>");
-    expect(xml).toContain("<loc>https://docs.example/guide/</loc>");
+    expect(xml).toContain("<loc>https://docs.example/guide/</loc><lastmod>2026-12-01</lastmod>");
+    expect(xml.match(/<lastmod>/g)).toHaveLength(1);
+  });
+
+  it("knows which lines of the guide a page came from, for the date it was changed", () => {
+    const text = "# T\n\nlede\n\n## One\n\na\n\n## Two\n\nb";
+    const lines = text.split("\n");
+    const of = splitPages(text).sections.map((s: { from: number; to: number }) => lines.slice(s.from - 1, s.to).join("\n").trim());
+    expect(of).toEqual(["## One\n\na", "## Two\n\nb"]);
+  });
+
+  it("lists the pages in llms.txt under their guide, with what each is about", () => {
+    const text = llmsText("https://docs.example", [
+      { title: "Home", path: "/", description: "x", section: "Home" },
+      { title: "User guide", path: "/guide/", description: "How to use it.", section: "User guide" },
+      { title: "Terrain", path: "/guide/terrain/", description: "", section: "User guide" },
+    ]);
+    expect(text).toMatch(/^# scmJS documentation\n\n> /);
+    expect(text).toContain("## User guide\n\n- [User guide](https://docs.example/guide/): How to use it.\n- [Terrain](https://docs.example/guide/terrain/)\n");
+    expect(text).not.toContain("[Home]");
   });
 });
 

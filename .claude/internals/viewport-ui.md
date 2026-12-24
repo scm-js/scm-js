@@ -486,7 +486,7 @@ read in the first effect pass is still null.
   modified tab. `tests/viewOnly.test.ts`.
 - `src/hooks/useWindowTitle.ts` keeps `document.title` on the open map — the file name when there is
   one, else the scenario name, with a leading `*` while it is modified, and the plain
-  `scmJS — StarCraft Scenario Editor` of `index.html` when nothing is open. Electron mirrors the page
+  `scmJS — StarCraft: Brood War map editor` of `index.html` when nothing is open. Electron mirrors the page
   title into the window title, so the desktop build's title bar and taskbar entry follow it too.
 - `src/hooks/useDesktopFiles.ts` is the desktop's "Open with": `desktop/main.ts` holds the single
   instance lock, takes a map path from `argv` / `second-instance` / macOS `open-file`, and sends the

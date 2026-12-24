@@ -18,7 +18,10 @@ is a member missing from these pages rather than one that behaves differently.)
 
 For search engines: with `--domain` every page gets a canonical link, `og:url` and the card
 picture (`assets/og.jpg`, the same 1200×630 cut of `editor-plain.webp` scmjs.dev uses), and
-the build writes `sitemap.xml` (every emitted page) and `robots.txt`; a local or `--base`
+the build writes `sitemap.xml` (every emitted page), `robots.txt` and `llms.txt` (every page with
+its description, for AI assistants; scmjs.dev has a short hand-written one that links here). A page's `lastmod` is the newest `git blame`
+date among the lines of its own `##` section (`src/plugins/api.ts` for the reference), and is left out in a shallow
+clone, which would date every line to the clone; a local or `--base`
 build has no domain to be absolute against and leaves all of it out. A guide page's
 `<meta name=description>` is `summaryOf` — sentences from the top until there is about a
 search result's worth, or the page's `###` headings when it opens on a table — while its

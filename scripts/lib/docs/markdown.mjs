@@ -68,7 +68,7 @@ export function splitPages(source) {
   const sections = [];
   let current = null;
   let fence = null;
-  for (const line of lines) {
+  for (const [at, line] of lines.entries()) {
     const f = /^\s*(```+|~~~+)/.exec(line);
     if (f) fence = fence ? null : f[1][0];
     if (!fence) {
@@ -77,7 +77,7 @@ export function splitPages(source) {
       const h2 = /^## +(.*)$/.exec(line);
       if (h2) {
         const text = plainText(h2[1]);
-        current = { title: text, slug: slug(text), lines: [] };
+        current = { title: text, slug: slug(text), lines: [], from: at + 1 };
         sections.push(current);
         continue;
       }
@@ -87,7 +87,7 @@ export function splitPages(source) {
   return {
     title,
     intro: intro.join("\n").trim(),
-    sections: sections.map((s) => ({ title: s.title, slug: s.slug, body: s.lines.join("\n").trim() })),
+    sections: sections.map((s) => ({ title: s.title, slug: s.slug, body: s.lines.join("\n").trim(), from: s.from, to: s.from + s.lines.length })),
   };
 }
 

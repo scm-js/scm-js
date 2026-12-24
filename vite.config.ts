@@ -37,8 +37,9 @@ export default defineConfig(() => ({
       // than imported, since this config is its own TypeScript project. Change both.
       // The interface size's early script reads the preferences under the key this build
       // keeps them at: the hosted nightly keeps its own (src/app/storage.ts#namespaced).
+      // The hosted nightly is `noindex`, so it must not name the stable editor as its canonical.
       transformIndexHtml: (html: string) =>
-        html
+        (process.env.SCMJS_SITE === 'nightly' ? html.replace(/\s*<link rel="canonical"[^>]*>/, '') : html)
           .replace(/%APP_VERSION_SHORT%/g, shortVersion(version))
           .replace(/%SCMJS_PREFS_KEY%/g, process.env.SCMJS_SITE === 'nightly' ? 'scmjs-nightly.prefs' : 'scmjs.prefs'),
     },

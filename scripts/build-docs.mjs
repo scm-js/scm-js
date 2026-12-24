@@ -24,6 +24,7 @@
  *   node scripts/build-docs.mjs --base /docs       # served somewhere other than the root
  *   node scripts/build-docs.mjs --version "0.6.0 + main@abc1234"    # what the footer says
  */
+import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { assignTypes, buildReference, slugOf } from "./lib/docs/api.mjs";
@@ -181,7 +182,10 @@ function main(argv) {
   };
 
   const index = [];
-  const emit = ({ section, headings = [], ...opts }) => {
+  // Every page for the sitemap and llms.txt: kept apart from the search index, which readers download.
+  const listed = [];
+  const apiChanged = newest(lineDates("src/plugins/api.ts"));
+  const emit = ({ section, headings = [], changed = "", ...opts }) => {
     const html = page({
       ...opts,
       nav: navHtml(tree, opts.url, ""),
@@ -193,6 +197,7 @@ function main(argv) {
       origin,
     });
     write(out, opts.url, html);
+    listed.push({ title: opts.title, path: opts.url, description: opts.description, section, changed });
     index.push({
       t: opts.title,
       u: opts.url.slice(base.length) || "/",
@@ -214,18 +219,21 @@ function main(argv) {
     description: "Guides and the plugin API reference for scmJS, a StarCraft: Brood War map editor that runs in a browser tab.",
     url: `${base}/`,
     section: "Home",
+    changed: newest(lineDates("README.md")),
     body: homeHtml(guides, api, base, splitPages(read("README.md")).sections.find((s) => s.slug === "features")?.body ?? "",
       (md) => renderMarkdown(md, { shift: 0, rewriteLink: (h) => resolveLink("README.md", h), tryIt, code: codeOpts })),
   });
 
   /* ── the guides ── */
   for (const guide of guides) {
+    const dates = lineDates(guide.file);
     const intro = guide.intro ? renderMarkdown(guide.intro, { shift: 0, rewriteLink: (h) => resolveLink(guide.file, h), tryIt, code: codeOpts }) : "";
     emit({
       title: guide.title,
       description: guide.blurb,
       url: `${base}${guide.url}`,
       section: guide.title,
+      changed: newest(dates),
       headings: guide.pages.map((p) => p.title),
       body: `<h1>${escapeHtml(guide.title)}</h1>
 <p class="lede">${escapeHtml(guide.blurb)}</p>
@@ -241,6 +249,7 @@ ${guide.pages.map((p) => `<li><a class="card" href="${base}${p.url}"><b>${escape
         heading: guide.pageTitle ? `${p.title} — ${guide.pageTitle}` : undefined,
         url: `${base}${p.url}`,
         section: guide.title,
+        changed: newest(dates.slice(p.from - 1, p.to)),
         headings: p.headings.map((h) => h.text),
         toc: tocHtml(p.headings),
         body: `<h1>${escapeHtml(p.title)}</h1>\n${renderMarkdown(p.body, { shift: -1, rewriteLink: (h) => resolveLink(guide.file, h), tryIt, code: codeOpts })}`,
@@ -268,6 +277,7 @@ ${guide.pages.map((p) => `<li><a class="card" href="${base}${p.url}"><b>${escape
     description: `Every call a scmJS plugin can make — plugin API version ${api.apiVersion}, generated from the editor's own declarations.`,
     url: `${base}/api/`,
     section: "API reference",
+    changed: apiChanged,
     headings: api.reference.groups.map((g) => `api.${g.property}`),
     body: apiIndexHtml(api, base, codeOpts),
   });
@@ -284,6 +294,7 @@ ${guide.pages.map((p) => `<li><a class="card" href="${base}${p.url}"><b>${escape
         ...types.map((t) => ({ slug: anchor(t.name), text: t.name })),
       ]),
       section: "API reference",
+      changed: apiChanged,
       headings: [...group.members.map((m) => m.name), ...types.map((t) => t.name)],
       body: groupHtml(group, types, examples, codeOpts),
     });
@@ -299,6 +310,7 @@ ${guide.pages.map((p) => `<li><a class="card" href="${base}${p.url}"><b>${escape
 <ul class="chips">${api.shared.map((t) => `<li><a href="#${anchor(t.name)}">${escapeHtml(t.name)}</a></li>`).join("")}</ul>
 ${api.shared.map((t) => typeHtml(t, codeOpts)).join("\n")}`,
     section: "API reference",
+    changed: apiChanged,
     headings: api.shared.map((t) => t.name),
   });
 
@@ -310,7 +322,8 @@ ${api.shared.map((t) => typeHtml(t, codeOpts)).join("\n")}`,
   if (domain) {
     writeFileSync(join(out, "CNAME"), `${domain}\n`);
     // For search engines. Every page is listed; nothing here is kept from them.
-    writeFileSync(join(out, "sitemap.xml"), sitemapXml(origin, index.map((e) => `${base}${e.u}`)));
+    writeFileSync(join(out, "sitemap.xml"), sitemapXml(origin, listed));
+    writeFileSync(join(out, "llms.txt"), llmsText(origin, listed));
     writeFileSync(join(out, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${origin}${base}/sitemap.xml\n`);
   }
 
@@ -318,9 +331,45 @@ ${api.shared.map((t) => typeHtml(t, codeOpts)).join("\n")}`,
   console.log(`docs: ${out} — ${pages} pages, ${api.reference.groups.length} API groups, ${api.reference.types.length} types (plugin API ${api.apiVersion}, editor ${version}).`);
 }
 
-export function sitemapXml(origin, paths) {
-  const urls = paths.map((p) => `  <url><loc>${escapeHtml(origin + p)}</loc></url>`).join("\n");
+/**
+ * The day each line of a file was last changed (`YYYY-MM-DD`), or nothing where git cannot
+ * say: no repository, or a shallow clone, which would date every line to the clone.
+ */
+function lineDates(file) {
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    if (git("rev-parse", "--is-shallow-repository").trim() !== "false") return [];
+    return [...git("blame", "--line-porcelain", "--", file).matchAll(/^committer-time (\d+)$/gm)]
+      .map((m) => new Date(Number(m[1]) * 1000).toISOString().slice(0, 10));
+  } catch {
+    return [];
+  }
+}
+
+const newest = (dates) => dates.reduce((a, b) => (b > a ? b : a), "");
+
+/** `pages` are `{ path, changed }`; a page whose date is not known is listed without one. */
+export function sitemapXml(origin, pages) {
+  const urls = pages.map((p) => `  <url><loc>${escapeHtml(origin + p.path)}</loc>${p.changed ? `<lastmod>${p.changed}</lastmod>` : ""}</url>`).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+}
+
+/** `llms.txt` (llmstxt.org): every page with its description, for AI assistants and coding agents. */
+export function llmsText(origin, pages) {
+  const sections = new Map();
+  for (const p of pages) {
+    if (p.section === "Home") continue;
+    const description = plainTextOf(p.description ?? "").replace(/`/g, "");
+    const line = `- [${p.title}](${origin}${p.path})${description ? `: ${description}` : ""}`;
+    sections.set(p.section, [...(sections.get(p.section) ?? []), line]);
+  }
+  return `# scmJS documentation
+
+> scmJS is a free, open source map editor for StarCraft and StarCraft: Brood War, including StarCraft: Remastered. It runs in the browser at ${EDITOR_URL}/ and as a desktop app for Windows, macOS and Linux, and opens and saves .scm, .scx and .chk maps.
+
+These pages cover the editor, TrigScript (triggers written as TypeScript), the scmjs command line, its MCP server for AI tools, the map file format and the plugin API.
+
+${[...sections].map(([title, lines]) => `## ${title}\n\n${lines.join("\n")}\n`).join("\n")}`;
 }
 
 function countPages(guides, api) {

@@ -13,11 +13,15 @@
  * has the host given the person's own copy of StarCraft first (`run.ts#giveHostGame`, `terrain.ts`); a list
  * without one is applied as before, with no copy looked for, and a position is taken as given.
  */
+import { basename } from "node:path";
 import { z } from "zod";
-import { decorate, type DecorationReport } from "./decoration";
+import { decorate, occupied, type DecorationReport } from "./decoration";
 import type { Route } from "./terraincheck";
 import { healMiss } from "../../src/editor/heal";
 import { isomReport } from "../../src/editor/isom";
+import { blendFit, blendWindow, clearPlace, cutBlends, rimSeams, type HandBlend } from "../../src/editor/handBlends";
+import { tilesetIndex } from "../../src/formats/chk/scenario";
+import type { Tileset } from "../../src/formats/tileset/decode";
 import type { OpenedMap } from "../../src/editor/mapFile";
 import type { DoodadRecord, SpriteRecord, UnitRecord } from "../../src/formats/chk/sections/objects";
 import { unitName } from "../../src/data/units";
@@ -84,10 +88,11 @@ const OPS = {
   place_doodad: { doodad: doodadRef, tileX: tile.optional(), tileY: tile.optional(), points: z.array(tilePoint).length(2).optional(), within: z.number().int().min(0).max(32).optional(), force: z.boolean().optional(), seed },
   scatter_doodads: { doodad: doodadRef, ...area, decoration, count: z.number().int().min(1).max(2000).optional(), density: share.optional(), seed },
   remove_doodads: { indices, where: z.strictObject({ doodad: doodadRef.optional(), ...area }).optional() },
+  stamp_blend: { blend: z.string().min(1).optional(), from: z.string().min(1).optional(), tiles: tiles.optional(), whole: z.boolean().optional(), tileX: tile, tileY: tile, pin: z.boolean().optional() },
 } as const;
 
 /** The kinds of edit that read the game's files: the tileset for terrain and doodads. */
-export const TERRAIN_OPS = ["heal_terrain", "pin_terrain", "paint_terrain", "place_doodad", "scatter_doodads", "remove_doodads"] as const;
+export const TERRAIN_OPS = ["heal_terrain", "pin_terrain", "paint_terrain", "place_doodad", "scatter_doodads", "remove_doodads", "stamp_blend"] as const;
 const GAME_OPS = new Set<string>(TERRAIN_OPS);
 
 /** Whether a list has an edit that needs the person's copy of the game: terrain, doodads, a unit snapped or checked. */
@@ -113,10 +118,17 @@ export const EDIT = z.discriminatedUnion("op", [
     if (e.points && e.tileX === undefined && e.tileY === undefined) return;
     for (const key of ["tileX", "tileY"] as const) if (e[key] === undefined) ctx.addIssue({ code: "custom", path: [key], message: t("Give tileX and tileY or two ramp endpoints.") });
   }), editOf("scatter_doodads"), editOf("remove_doodads"),
+  editOf("stamp_blend").superRefine((e, ctx) => {
+    // `tiles` is the part of the `from` map to take: an area of another map, where every other edit's is of this one.
+    const named = e.blend !== undefined, taken = e.from !== undefined && e.tiles !== undefined;
+    if (named ? e.from !== undefined || e.tiles !== undefined || e.whole !== undefined : !taken) ctx.addIssue({ code: "custom", path: ["blend"], message: t("Give a blend's id, or `from` with the `tiles` of that map to take, one of the two.") });
+  }),
 ], { error: () => NOT_AN_OP });
 
 export type MapEdit = z.infer<typeof EDIT>;
-export type TerrainSamples = NonNullable<Parameters<EditTransaction["healPatches"]>[1]>;
+/** A map blends are taken from and contextual healing learns from: the name it was given by, and its scenario. */
+export interface BlendSource { name: string; scenario: OpenedMap["scenario"] }
+export type TerrainSamples = readonly BlendSource[];
 
 /**
  * An edit as an AI tool is shown it (`map_edit`'s argument): one object holding every field any kind takes, each
@@ -154,6 +166,8 @@ export const EDIT_ARGUMENT = z.strictObject({
   doodad: doodadRef.optional().describe("Id, name, category or ramp. Scatter also accepts vegetation, trees, bushes and rocks."),
   within: z.number().int().min(0).max(32).optional().describe("place_doodad: tiles to look around for a place it fits"), force: z.boolean().optional(),
   decoration, count: z.number().int().min(1).max(2000).optional(), density: share.optional().describe("Coverage fraction, over eligible sites for decoration."),
+  // stamp_blend's own; the kind's schema (OPS) holds them to a non-empty text.
+  blend: z.string().optional(), from: z.string().optional(), whole: z.boolean().optional(), pin: z.boolean().optional(),
 }, { error: (issue) => (issue.code === "unrecognized_keys" ? `${fields(issue.keys)} ${issue.keys.length === 1 ? "is not a field" : "are not fields"} of an edit` : undefined) });
 
 /** How an edit is named: its place in the list, from 0, as JSON counts. */
@@ -203,7 +217,23 @@ export type EditResult =
   | { op: "paint_terrain"; terrain: string; id: number; diamonds: number; refused: number; tiles: number; kept: number; blank: number; extent: Extent | null }
   | ({ op: "place_doodad"; index: number | null; reshaped?: TileRect } & PlacedDoodad)
   | { op: "scatter_doodads"; asked: number | null; decoration?: DecorationReport; placed: (PlacedDoodad & { index: number | null })[] }
-  | { op: "remove_doodads"; matched: number; changed: number };
+  | { op: "remove_doodads"; matched: number; changed: number }
+  | {
+    op: "stamp_blend"; blend: string; from: string; tileX: number; tileY: number; cols: number; rows: number;
+    /** Tiles the blend lays, those of them that changed, and those nothing walks on. */
+    cells: number; tiles: number; blocked: number;
+    /** Its joins with the ground around, those that show before and after that ground was healed (`healed` tiles of it). */
+    joins: number; rimSeams: { before: number; after: number }; healed: number; pinned: number;
+    /** The plain terrain the blend sits on best, and the terrain here. */
+    ground: { blend: string | null; here: string | null };
+    /** It shows many joins on its own best ground too: a piece cut out of something larger. */
+    fragment: boolean;
+    /**
+     * Set when it landed on a cliff, a shore or another blend (`covers` tiles of it), or stands against one with
+     * joins that show (`against` tiles); `clear` is the nearest place all plain ground of the kind it sits on.
+     */
+    collision: { covers: number; against: number; clear: { tileX: number; tileY: number } | null } | null;
+  };
 
 /** Where a painted terrain ended up: its bounds and its widest run across and down, in tiles. */
 type Extent = { x0: number; y0: number; x1: number; y1: number; across: number; down: number };
@@ -221,6 +251,8 @@ export interface MapEditOutcome {
 }
 
 export interface EditOptions {
+  /** Maps of the same tileset that `stamp_blend` takes blends from. */
+  blendFrom?: TerrainSamples;
   /** Where the map goes; null writes over the input. */
   out?: string | null;
   /** Apply the edits in memory, say what they change and write nothing. */
@@ -365,8 +397,36 @@ function handLaidGround(api: PluginApi, scn: OpenedMap["scenario"]): Set<number>
   return all.length * 2 > scn.tiles.length ? null : new Set(all);
 }
 
+/** The maps a `stamp_blend` may take from: those given, of the map's own tileset. */
+function blendSources(references: TerrainSamples, scn: OpenedMap["scenario"]): TerrainSamples {
+  if (!references.length) refuse(t("stamp_blend takes its blend from another map: name the maps with blendFrom (--blend-from)"));
+  const same = references.filter((r) => tilesetIndex(r.scenario) === tilesetIndex(scn));
+  if (!same.length) refuse(t("none of the blendFrom maps has this map's tileset"));
+  return same;
+}
+
+const cuts = new WeakMap<object, HandBlend[]>();
+/** The blend an edit names: by its id among the sources' blends, or a part of one source. */
+function blendOf(sources: TerrainSamples, ts: Tileset, e: { blend?: string; from?: string; tiles?: { x0: number; y0: number; x1: number; y1: number }; whole?: boolean }): { blend: HandBlend; from: string } {
+  if (e.blend !== undefined) {
+    for (const source of sources) {
+      let blends = cuts.get(source.scenario);
+      if (!blends) cuts.set(source.scenario, blends = cutBlends(source.scenario, ts).blends);
+      const blend = blends.find((b) => b.id === e.blend);
+      if (blend) return { blend, from: source.name };
+    }
+    return refuse(t("no blend {id} in the blendFrom maps: map_terrain_blends (scmjs map blends) lists them", { id: e.blend }));
+  }
+  const wanted = e.from!.toLowerCase();
+  const source = sources.find((s) => s.name.toLowerCase() === wanted) ?? sources.find((s) => basename(s.name).toLowerCase() === basename(wanted));
+  if (!source) return refuse(t("{name} is not one of the blendFrom maps of this tileset: {list}", { name: e.from!, list: sources.map((s) => basename(s.name)).join(", ") }));
+  const blend = blendWindow(source.scenario, ts, e.tiles!, e.whole);
+  if (!blend) return refuse(e.whole ? t("those tiles of {name} are empty", { name: basename(source.name) }) : t("none of those tiles of {name} is hand-laid: `whole` takes every one", { name: basename(source.name) }));
+  return { blend, from: source.name };
+}
+
 /** Apply the list inside one transaction; a `Refused` (or the editor's own error) leaves at the edit that threw it. */
-function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit[], at: (i: number) => void, game: HostGame | null = null, references: TerrainSamples = [], routes: Route[] = []): EditResult[] {
+function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit[], at: (i: number) => void, game: HostGame | null = null, references: TerrainSamples = [], routes: Route[] = [], stamped: Set<number> = new Set()): EditResult[] {
   const scn = tx.scenario as OpenedMap["scenario"];
   const units = new Tracker<UnitRecord>(() => scn.units, "unit");
   const sprites = new Tracker<SpriteRecord>(() => scn.sprites, "sprite");
@@ -551,7 +611,7 @@ function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit
         }
         const before = api.terrain.seams(cells);
         const { tiles: changed, patches, extraSeamsRemoved, context } = before && strategy !== "single"
-          ? tx.healPatches(open, strategy === "context" ? references : undefined)
+          ? tx.healPatches(open, strategy === "context" ? references.map((r) => r.scenario) : undefined)
           : { tiles: before ? tx.heal(open) : 0, patches: 0, extraSeamsRemoved: 0 };
         const after = changed ? api.terrain.seams(cells) : before;
         const handLaidSkipped = context ? context.handLaidSkipped : e.handLaid ? 0 : spare ? spared : null;
@@ -655,6 +715,40 @@ function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit
         results.push({ op: e.op, matched: which.length, changed: tx.removeDoodads(which, seeded(1)) });
         break;
       }
+      case "stamp_blend": {
+        const ts = api.tileset.raw()!.tileset;
+        const { blend, from } = blendOf(blendSources(references, scn), ts, e);
+        const fit = blendFit(scn, ts, blend, e.tileX, e.tileY);
+        const clear = () => {
+          const ground = blend.ground ?? fit.ground;
+          if (ground === null) return null;
+          const { reserved } = occupied(api, scn, 0);
+          for (const cell of stamped) reserved[cell] = 1;
+          const place = clearPlace(scn, ts, blend, e.tileX, e.tileY, ground, reserved);
+          return place && { tileX: place.x, tileY: place.y };
+        };
+        // Asked before the blend is down: the map as it was is what has to be clear.
+        const place = fit.covers || fit.against ? clear() : null;
+        if (fit.outside) refuse(t("{n, plural, one {# tile} other {# tiles}} of the blend would fall off the map: it is {cols} × {rows} from its top-left tile", { n: fit.outside, cols: blend.cols, rows: blend.rows }));
+        if (fit.doodads) refuse(t("{n, plural, one {# tile} other {# tiles}} under the blend belong to placed doodads: remove_doodads over tiles {x0},{y0},{x1},{y1} first", { n: fit.doodads, x0: e.tileX, y0: e.tileY, x1: e.tileX + blend.cols, y1: e.tileY + blend.rows }));
+        const tiles = tx.placeBlock(blend, e.tileX, e.tileY);
+        for (const cell of fit.cells) stamped.add(cell);
+        // The ground beside it is traded for look-alikes that meet it better; the blend itself stays as its maker laid it.
+        const before = rimSeams(scn, ts, fit.cells);
+        const pins = new Set(api.terrain.pinned());
+        const open = fit.rim.filter((cell) => !pins.has(cell) && !stamped.has(cell) && scn.tiles[cell] === scn.editorTiles[cell]);
+        const healed = before && open.length ? tx.healPatches(open).tiles : 0;
+        const after = healed ? rimSeams(scn, ts, fit.cells) : before;
+        const collision = fit.covers || (fit.against && after > blend.shows) ? { covers: fit.covers, against: fit.against, clear: place } : null;
+        const named = (id: number | null) => (id === null ? null : api.terrain.types().find((type) => type.id === id)?.name ?? null);
+        results.push({
+          op: e.op, blend: blend.id, from, tileX: e.tileX, tileY: e.tileY, cols: blend.cols, rows: blend.rows, cells: fit.cells.length, tiles, blocked: blend.blocked,
+          joins: fit.joins, rimSeams: { before, after }, healed, pinned: e.pin ? tx.pin(fit.cells) : 0,
+          ground: { blend: named(blend.ground), here: named(fit.ground) },
+          fragment: blend.ground === null ? !collision && after * 4 > fit.joins : blend.shows * 4 > blend.joins, collision,
+        });
+        break;
+      }
     }
   });
   units.settle();
@@ -676,7 +770,7 @@ export async function editMap(input: Input, doc: OpenedMap, edits: readonly MapE
 
 /** Prepare a write, dry run or proposal. The host may replace archive members such as the pin mask. */
 export async function prepareEdits(input: Input, doc: OpenedMap, edits: readonly MapEdit[], options: EditOptions & { terrainPlan?: { before: OpenedMap; heal: boolean | "context"; references?: TerrainSamples; routes?: Route[] } }) {
-  if (edits.some((e) => e.op === "pin_terrain") && outputFormat(doc, input.path, options.out ?? null) === "chk") {
+  if (edits.some((e) => e.op === "pin_terrain" || (e.op === "stamp_blend" && e.pin)) && outputFormat(doc, input.path, options.out ?? null) === "chk") {
     throw new CliError(t("A .chk cannot store terrain pins. Use a .scm or .scx archive."));
   }
   const before = options.terrainPlan?.before ?? await loadMapInput(input);
@@ -687,9 +781,12 @@ export async function prepareEdits(input: Input, doc: OpenedMap, edits: readonly
   try {
     let results: EditResult[] = [], current = 0;
     let healing: ReturnType<EditTransaction["healPatches"]> | undefined;
+    const references = options.terrainPlan?.references ?? options.blendFrom;
+    // A blend is its maker's: the plan's heal mends the ground around one, never the blend.
+    const stamped = new Set<number>();
     try {
       host.api.document.edit("map edit", (tx) => {
-        results = applyEdits(host.api, tx, edits, (i) => { current = i; }, game, options.terrainPlan?.references, options.terrainPlan?.routes);
+        results = applyEdits(host.api, tx, edits, (i) => { current = i; }, game, references, options.terrainPlan?.routes, stamped);
         // An explicit heal already says where to blend. Otherwise stay on changed ground,
         // including transitions, even when the edits are far apart.
         if (options.terrainPlan?.heal && !edits.some((e) => e.op === "heal_terrain")) {
@@ -698,7 +795,8 @@ export async function prepareEdits(input: Input, doc: OpenedMap, edits: readonly
           for (let at = 0; at < now.length; at++) if (now[at] !== old[at]) changed.push(at);
           const spare = changed.length ? handLaidGround(host.api, tx.scenario as OpenedMap["scenario"]) : null;
           if (spare?.size) changed = changed.filter((at) => !spare.has(at));
-          if (changed.length) healing = tx.healPatches(changed, options.terrainPlan.heal === "context" ? options.terrainPlan.references ?? [] : undefined);
+          if (stamped.size) changed = changed.filter((at) => !stamped.has(at));
+          if (changed.length) healing = tx.healPatches(changed, options.terrainPlan.heal === "context" ? (references ?? []).map((r) => r.scenario) : undefined);
         }
       });
     } catch (e) {
@@ -755,6 +853,24 @@ export function editLine(r: EditResult): string {
       if (r.decoration) return t("{placed} of {target} decorations placed in {clusters} clusters, {protectedWalks} walks protected", { ...r.decoration });
       return r.placed.length ? t("{n, plural, one {# doodad} other {# doodads}} placed", { n: r.placed.length }) + (r.asked !== null && r.placed.length < r.asked ? pc.yellow(` ${t("(of {n} asked for: no more fit)", { n: r.asked })}`) : "") : pc.yellow(t("no doodad fits there"));
     case "remove_doodads": return r.matched ? t("{n, plural, one {# doodad} other {# doodads}} removed", { n: r.changed }) : pc.yellow(t("no doodad matches"));
+    case "stamp_blend": {
+      const parts = [
+        t("blend {id} from {map}", { id: r.blend, map: basename(r.from) }), `${r.tileX},${r.tileY}`, `${r.cols} × ${r.rows}`,
+        t("{n, plural, one {# tile} other {# tiles}} laid", { n: r.cells }), t("{n} of them unwalkable", { n: r.blocked }),
+        r.rimSeams.after ? pc.yellow(t("{n} of its {joins} joins with the ground show", { n: r.rimSeams.after, joins: r.joins })) : t("no seam with the ground around"),
+      ];
+      if (r.healed) parts.push(t("{n, plural, one {# tile} other {# tiles}} of that ground healed", { n: r.healed }));
+      if (r.pinned) parts.push(t("{n} tiles pinned", { n: r.pinned }));
+      if (r.ground.blend && r.ground.here && r.ground.blend !== r.ground.here) parts.push(pc.yellow(t("it sits best on {from}, and this is {here}", { from: r.ground.blend, here: r.ground.here })));
+      if (r.collision) {
+        const { covers, against, clear } = r.collision;
+        parts.push(pc.yellow(covers ? t("it covers {n, plural, one {# tile} other {# tiles}} that are not plain ground (a cliff, a shore, another blend)", { n: covers })
+          : t("it stands against {n, plural, one {# tile} other {# tiles}} that are not plain ground (a cliff, a shore, another blend)", { n: against })));
+        parts.push(clear ? t("nearest clear place {x},{y}", { x: clear.tileX, y: clear.tileY }) : t("no clear place for it on this map: paint more {ground} first", { ground: r.ground.blend ?? r.ground.here ?? t("plain ground") }));
+      }
+      if (r.fragment) parts.push(pc.yellow(t("a piece of something larger: take its surroundings too, with from, tiles and whole")));
+      return parts.join(dot);
+    }
     case "set_fog": return `${r.mode === "fog" ? t("{n, plural, one {# tile} other {# tiles}} fogged", { n: r.tiles }) : t("{n, plural, one {# tile} other {# tiles}} cleared", { n: r.tiles })}${dot}${r.players.map((p) => playerLabel(p)).join(", ")}`;
   }
 }

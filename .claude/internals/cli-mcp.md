@@ -13,7 +13,7 @@ do not restate a count. By family:
 
 - **`map_*`**: info, check, dump, find, diff, triggers_export, triggers_import, strings_export, strings_import,
   strings_prune, script_export, script_import, script_api, set, settings, resize, new, build, run, units, locations, edit, terrain, terrain_inspect,
-  terrain_plan, terrain_preview, terrain_apply, doodads, generate, optimize,
+  terrain_blends, terrain_plan, terrain_preview, terrain_apply, doodads, generate, optimize,
   preview, analyze, trace, cost, test, coverage, balance.
 - **`editor_*`**: open, state, show, picture, save, close (no terminal commands of their own).
 - **`replay_*`**: info, map, sync. **`mod_*`**: info, check, diff, unpack, pack, new, header, play.
@@ -85,6 +85,17 @@ anything. `context.decided` reruns the patch heal without context (`byContext`) 
 examples, with this map's joins alone (`byReferences`), counting tiles laid differently: the only
 measure of whether `blendFrom` changed the result. A mean context cost before and after was tried
 and dropped: the tile replaced is often the better fit by context, being the one on the seam.
+
+**Blends** (`blends.ts`, terrain.md "Blends"). `map_terrain_blends` lists the hand-made terrain of `paths` (maps or
+folders, `blendMapFiles`, at most 200 maps) with a numbered sheet (`blendSheet`: 1024 wide, 16, 8 or 4 px a tile so
+its height stays within 1536, a 3×5 digit font, holes in a shade no tile has). One tileset a call: the target `path`'s,
+else the first map's; the rest are `skipped`. Rows are ranked by how the blend sits on plain ground (`sits`: one join in
+ten showing or fewer, one in four, more), largest first within each; ranked by size alone the first page was palette
+rows and whole doodads. `stamp_blend` finds its blend in the plan's `blendFrom`, which is why the reference maps are a
+top-level argument and not a field of the edit: `PATH_ARGS` confines top-level arguments to the server's folder, and a
+path inside an edit would not be checked. `blendFrom` therefore serves both contextual healing and stamps (the plan
+refuses it only when the list has neither), takes folders, and passes over a folder's maps of other tilesets while a
+map named itself must match. A plan's heal of changed ground leaves stamped cells out (`prepareEdits`' `stamped`).
 
 ## Design
 

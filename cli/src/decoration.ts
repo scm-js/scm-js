@@ -17,9 +17,10 @@ export interface DecorationReport {
   target: number; placed: number; shortfall: number; eligibleSites: number; clusters: number; protectedWalks: number;
 }
 
-function reservations(api: PluginApi, scn: OpenedMap["scenario"], routes: Route[], spacing: number, buffer: number) {
+/** A byte per tile, 1 where nothing new should go: pins, doodads, units and the ground round them, starts. */
+export function occupied(api: PluginApi, scn: OpenedMap["scenario"], spacing: number) {
   const { width: w, height: h, tiles, editorTiles } = scn;
-  const { tileset, doodads } = api.tileset.raw()!;
+  const { doodads } = api.tileset.raw()!;
   const units = api.data.units();
   const reserved = new Uint8Array(w * h);
   function mark(x: number, y: number, pad: number, width = 1, height = 1) {
@@ -44,6 +45,15 @@ function reservations(api: PluginApi, scn: OpenedMap["scenario"], routes: Route[
   }
   const places = startPlaces({ scenario: scn });
   for (const p of places) mark(Math.floor(p.x / TILE), Math.floor(p.y / TILE), 5);
+  return { reserved, mark, places };
+}
+
+/** What `occupied` holds, with the walks between bases and the routes asked for. */
+function reservations(api: PluginApi, scn: OpenedMap["scenario"], routes: Route[], spacing: number, buffer: number) {
+  const { width: w } = scn;
+  const { tileset } = api.tileset.raw()!;
+  const units = api.data.units();
+  const { reserved, mark, places } = occupied(api, scn, spacing);
 
   let protectedWalks = 0;
   if (routes.length || places.length >= 2) {

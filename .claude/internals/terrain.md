@@ -319,6 +319,60 @@ look-alike. The button uses the same notes, and like the brush it says the tiles
 back every tile it would have changed (not `healMiss`'s "no look-alike", which sends people to the wrong
 brush), and adds the pinned-tiles note when they held back some.
 
+**Blends: hand-made terrain taken from one map and laid in another (`src/editor/handBlends.ts`).** What mappers call a
+blend (a rock outcrop, a sunken pit, a custom cliff) is cliff pieces off the lattice and doodad tiles laid as ground. The
+user asked for the MCP tools to make or help make them (2026-12-20). *Why they are transplanted and not generated*,
+measured on 48 community blend maps (Staredit Network's terrain database; never committed), headline numbers from four
+worked Jungle maps, ~46,000 hand-laid cells, classic pixels:
+- Mappers' own joins are over `SEAM_SHOWS` 10–11% of the time (lattice joins 1–2%); 29% of their cells have a join over
+  it and for 17% no tile of the tileset is under it on all four sides. A seam ceiling would refuse what mappers lay.
+- Given the mapper's four neighbours, the mapper's tile is first by summed `seamStep` among 3,837 in 53% of cells and in
+  the top ten in 76%: the measure agrees with the mapper *in the mapper's context*.
+- **A fill that picks tiles by `seamStep` fails by eye.** 5×5 and 8×8 holes cut in those blends and refilled (most
+  constrained cell first, two more sweeps) come back with joins as clean as the mapper's (8–12% over 8 either way) and
+  are rows of one pillar tile, mirrored cliff scraps and half-doodads: a tile whose rim is plain dirt fits anywhere dirt
+  is. **Seam counts cannot judge a blend; render it and look.**
+- Tile adjacency learned from the maps is too sparse to constrain a fill: requiring all four joins to have been laid in
+  another map leaves no candidate for 63% of Jungle cells (27 maps, with copies among them); other tilesets had 2–6 maps.
+- 42% of Jungle's hand-laid cells are doodad-group tiles, 46% edge pieces, 12% flat; 35% unwalkable, 27% partly.
+  `healContext` skips doodad-group tiles and joins over 8, so `blendFrom` healing learns from under half of a blend.
+
+*What is hand-laid* (`handLaidMask`): a doodad-group tile laid as ground (`tiles === editorTiles`), or a tile
+`latticeMisses` reports against **a lattice rebuilt from the tiles** (`rebuildIsomFromTiles`), not the map's own ISOM:
+32 of the 48 maps had a stale one. Empty ground (group 0, the null megatile) and a placed doodad's tiles are not.
+`cutBlends` takes each 4-connected run of 6–400 cells (`BLEND_MIN_CELLS`, `BLEND_MAX_CELLS`); larger runs are `fields`
+(a worked map's rock field is one run of 10,000 cells), taken in part by `blendWindow`. Kept out: runs with fewer than
+six cells that are not flat ground (ground laid flat by hand) and runs more than `BLEND_LONGEST` (8) times as long as
+wide (a palette map's row of tile variations); both score a perfect fit below and are nothing to lay again. `closedIn`
+adds the ordinary ground a run closes in (flood from the bounding box's edge): a ring of hand-laid cliff round a plateau
+or a pit is useless without its middle, and with it those are the best blends of the Jungle set. `piecesApart` divides a
+run whose pieces stand over `BLEND_GAP` (2) tiles apart across plain tiles of the terrain it sits on: a ship in
+hand-filled sea came with a scrap of coast. *Tried and dropped:* taking all such plain tiles off every blend; the tiles
+beside a piece are the variations its maker matched to it, and a slope with 0 of 56 joins showing went to 17 of 64 (190
+of 659 blends changed; as it is now, 7 did and none that sat cleanly was lost). The id is FNV-1a over
+shape and tile ids, so one arrangement has one id in every map.
+
+*Where a blend sits* (`plainFit`): laid on each plain terrain of the tileset (every even flat pair, variations from a
+fixed seed), the one where the fewest rim joins show; `ground`, `joins`, `shows`. Where it stood in its own map says
+nothing: a palette map shows a piece of a larger blend on bare dirt, and the 195 Jungle blends whose rim was ≥ 95% one
+flat terrain showed *more* seams laid on that terrain (62% of rim joins) than the rest (40–49%). Over 721 Jungle blends
+of 20 cells or more, 47% of rim joins show on the source's commonest ground and 12% of blends are under one in ten.
+Measured and dropped: taking the edge pieces around a blend along with it (out to 1–3 tiles) moved that 12% to 14–15%;
+and the column and row a blend starts on (±1, ±2 tiles, the lattice's four-by-two period) changed nothing on plain
+ground, so one trial a terrain is enough and a stamp needs no alignment.
+
+*Laying one*: `tx.placeBlock` (holes skipped, ISOM untouched); `blendFit` says what it would write, what falls off the
+map, which cells are a placed doodad's, and how many tiles that are not plain ground it `covers` or stands `against`;
+`clearPlace` finds the nearest place where it and its rim are all plain ground of its kind; `rimSeams` counts the joins
+with the ground that show. The command-line side
+is in `cli-map-edit.md` (`stamp_blend`) and `cli-mcp.md` (`map_terrain_blends`). Seen on a fresh Jungle map: blends
+listed as sitting cleanly (0–3 of 50–70 joins) lay without a visible cut on painted Dirt and High Dirt; one listed at 28
+of 60, and a rectangle of hand-laid tiles alone taken from a cliff scene, are fragments with straight edges.
+*Left open:* the editor has no UI for this (the Pieces view is the precedent); sprites and placed doodads standing on a
+blend are not taken along; nothing checks a blend against HD art (the measure reads the classic pixels); a mirrored
+copy for a symmetric map cannot be a flip (megatiles do not mirror); synthesis, if wanted, should copy multi-tile
+patches from maps, not pick tiles.
+
 **Pinned tiles (`src/editor/pins.ts`, terrain mode `"pin"`).** A pinned tile is skipped by
 the brushes that lay terrain by rule — `paintIsom` / `paintIsomDiamonds` (`IsomPass.setTile` returns
 early; the pass's `kept` lists the cells), Rect and Heal strokes (`stampAt` → `unpinned`), both fills,

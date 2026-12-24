@@ -317,3 +317,87 @@ it("checks source path, server root, output, expiry, operation fields and single
   vi.spyOn(Date, "now").mockReturnValue(Date.now() + 16 * 60_000);
   expect(text(await call("map_terrain_apply", { planId: expired }))).toMatch(/expired/);
 });
+
+/** A palette map: empty ground with one piece of doodad tiles laid as terrain, three by two, at 4,4. */
+async function palette(name = "palette.scx", tile = 0x40) {
+  const ground = new Uint16Array(256);
+  for (const at of [4 * 16 + 4, 4 * 16 + 5, 4 * 16 + 6, 5 * 16 + 4, 5 * 16 + 5, 5 * 16 + 6]) ground[at] = tile;
+  const file = join(starcraft, name);
+  writeFileSync(file, Buffer.from(await writeMapBytes(createScenario({ width: 16, height: 16, era: 4, name: "Palette", tiles: ground }), { format: "scx" })));
+  return file;
+}
+
+it("lists the blends of a map or a folder with a numbered picture", async () => {
+  const from = await palette();
+  const one = await call("map_terrain_blends", { starcraft, paths: [from] });
+  expect(one.isError, text(one)).toBeFalsy();
+  expect(one.structuredContent).toMatchObject({
+    total: 1, maps: [{ name: from, blends: 1, fields: [] }],
+    rows: [{ n: 1, map: from, x: 4, y: 4, cols: 3, rows: 2, cells: 6, made: "doodads", blocked: 6, ground: null, copies: 0 }],
+  });
+  expect(text(one)).toContain((one.structuredContent!.rows as { id: string }[])[0].id);
+  const png = Buffer.from(images(one)[0], "base64");
+  expect(png.readUInt32BE(16)).toBe(1024);
+  // A folder is its maps: the map under test is one of them, and all of it is hand-laid in this tileset.
+  const folder = await call("map_terrain_blends", { starcraft, paths: [starcraft] });
+  expect(folder.structuredContent).toMatchObject({ total: 1, maps: [{ blends: 1 }, { blends: 0, fields: [{ cells: 1024 }] }] });
+  expect(text(folder)).toContain("too large for one blend");
+  expect((await call("map_terrain_blends", { starcraft, paths: [from], minCells: 7 })).structuredContent).toMatchObject({ total: 0, rows: [] });
+});
+
+it("lays a blend from another map as it was made, pins it on request and applies exactly that", async () => {
+  const from = await palette();
+  const listed = await call("map_terrain_blends", { starcraft, paths: [from] });
+  const blend = (listed.structuredContent!.rows as { id: string }[])[0].id;
+  const stamp = { op: "stamp_blend", blend, tileX: 2, tileY: 3, pin: true };
+  const planned = await call("map_terrain_plan", { starcraft, edits: [stamp], blendFrom: [from] });
+  expect(planned.isError, text(planned)).toBeFalsy();
+  // Near-red doodad tiles on red ground: none of the ten joins shows, so nothing beside it is healed.
+  expect(planned.structuredContent!.edits).toMatchObject([{ op: "stamp_blend", blend, from, cols: 3, rows: 2, cells: 6, tiles: 6, blocked: 6, joins: 10, rimSeams: { before: 0, after: 0 }, healed: 0, pinned: 6 }]);
+  expect(readFileSync(path)).toEqual(original);
+  expect((await call("map_terrain_apply", { planId: planned.structuredContent!.planId })).isError).toBeFalsy();
+  const saved = await openMapBytes(readFileSync(path), "test.scx");
+  const laid = [3 * 32 + 2, 3 * 32 + 3, 3 * 32 + 4, 4 * 32 + 2, 4 * 32 + 3, 4 * 32 + 4];
+  expect(laid.map((at) => saved.scenario.tiles[at])).toEqual([0x40, 0x40, 0x40, 0x40, 0x40, 0x40]);
+  expect(laid.every((at) => pinsOf(saved.extras, saved.scenario)![at] === 1)).toBe(true);
+  expect(saved.scenario.tiles[3 * 32 + 5]).toBe(0x20);
+});
+
+it("takes part of a map by its file name, and names what cannot be laid", async () => {
+  const from = await palette();
+  const window = { op: "stamp_blend", from: "palette.scx", tiles: { x0: 4, y0: 4, x1: 6, y1: 6 }, tileX: 20, tileY: 20 };
+  const dry = async (edits: unknown[], blendFrom: string[] | undefined = [from]) => await call("map_edit", { starcraft, edits, dryRun: true, blendFrom });
+  const taken = await dry([window]);
+  expect(taken.isError, text(taken)).toBeFalsy();
+  // On green ground every join of the near-red piece shows, and no look-alike mends it.
+  expect(taken.structuredContent!.edits).toMatchObject([{ op: "stamp_blend", cols: 2, rows: 2, cells: 4, joins: 8, rimSeams: { before: 8 } }]);
+  const blend = (taken.structuredContent!.edits as { blend: string }[])[0].blend;
+  expect(text(await dry([{ op: "stamp_blend", blend, tileX: 2, tileY: 2 }], undefined))).toContain("blendFrom");
+  expect(text(await dry([{ op: "stamp_blend", blend: "00000000", tileX: 2, tileY: 2 }]))).toContain("no blend 00000000");
+  expect(text(await dry([{ ...window, tileX: 31 }]))).toContain("fall off the map");
+  expect(text(await dry([{ ...window, from: "other.scx" }]))).toContain("palette.scx");
+  expect(text(await dry([{ ...window, tiles: { x0: 10, y0: 10, x1: 12, y1: 12 } }]))).toContain("is hand-laid");
+  expect(text(await dry([{ ...window, blend }]))).toContain("one of the two");
+  // A placed doodad keeps its tiles: the blend is refused over it, with what clears the way.
+  const over = await dry([{ op: "place_doodad", doodad: 0, tileX: 20, tileY: 20, force: true }, window]);
+  expect(over.isError).toBe(true);
+  expect(text(over)).toContain("remove_doodads");
+  expect(readFileSync(path)).toEqual(original);
+});
+
+it("says when a blend cuts into another, with the nearest clear place, and that place is clear", async () => {
+  const blendFrom = [await palette(), await palette("other.scx", 0x41)];
+  const tiles = { x0: 4, y0: 4, x1: 7, y1: 6 };
+  const lay = async (tileX: number, tileY: number) => {
+    const edits = [{ op: "stamp_blend", from: "palette.scx", tiles, tileX: 2, tileY: 3 }, { op: "stamp_blend", from: "other.scx", tiles, tileX, tileY }];
+    const r = await call("map_edit", { starcraft, edits, dryRun: true, blendFrom });
+    expect(r.isError, text(r)).toBeFalsy();
+    return { said: text(r), edit: (r.structuredContent!.edits as { collision: { covers: number; clear: { tileX: number; tileY: number } } | null }[])[1] };
+  };
+  const over = await lay(3, 3);
+  expect(over.edit.collision).toMatchObject({ covers: 4 });
+  expect(over.said).toContain("it covers 4 tiles that are not plain ground");
+  const { tileX, tileY } = over.edit.collision!.clear;
+  expect(over.said).toContain(`nearest clear place ${tileX},${tileY}`);
+  expect((await lay(tileX, tileY)).edit.collision).toBeNull();
+});

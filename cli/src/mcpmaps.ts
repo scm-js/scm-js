@@ -15,6 +15,7 @@ import { mapReport, printMapInfo, checkMap } from "./map";
 import { readBaseline } from "./baseline";
 import { printRun, runOnMap } from "./run";
 import { EDIT_ARGUMENT, editMap, parseEdits, printEdits } from "./mapedit";
+import { blendMapFiles, blendSourcesOf, openBlendSources } from "./blends";
 import { listLocations, listUnits, printLocations, printUnits, UNIT_ROWS, areaOf } from "./objects";
 import { DOODAD_ROWS, GRID_COLUMNS, listDoodads, listTerrain, printDoodads, printTerrain } from "./terrain";
 import { anySettings, listSettings, printSettings, SETTING_GROUPS, SETTINGS, type MapSettings, setMap } from "./settings";
@@ -416,6 +417,7 @@ export function addMapTools(reg: Reg): void {
       "- place_doodad: doodad at top-left tileX,tileY. within searches nearby. force requires an exact doodad. With doodad ramp or bridge, two points seek one that opens or shortens their walk within 8 tiles of the midpoint or given tile. No force then. A bridge needs a channel 4-6 wide on an isometric diagonal; where none fits, a straight stretch of the river is shaped for it. A failure says why and the nearest fit.",
       "- scatter_doodads: doodad, area, count or density (default 0.1), seed. For clusters use vegetation, trees, bushes, rocks or add decoration to an id or category. Set decoration.near to Water for shorelines. May place fewer than requested.",
       "- remove_doodads: indices from map_doodads or where {doodad, area}. Restores ground.",
+      "- stamp_blend: lay a blend (map_terrain_blends) from a blendFrom map, top-left tileX,tileY. blend (id), or from (file name) with that map's tiles; whole adds ground between. pin protects it.",
       "- place_unit: unit, player, position, properties. Use snap for buildings, resources and starts. check enforces editor placement rules.",
       "- move_units: select units, then give a position for one or dx,dy in pixels for all.",
       "- update_units: select units and supply new player or properties.",
@@ -429,13 +431,14 @@ export function addMapTools(reg: Reg): void {
       "Position uses x,y pixels or tileX,tileY at tile centre. Area means rect, tiles or location (name or map_locations number), whole map by default. Select units by indices from map_units or where {unit, player, area}. All filters must match. Areas test centres. Empty matches are valid. Indices refer to the original map throughout. Properties include hitPoints, shields, energy (%), resources (minerals or gas), hangar (interceptors or scarabs), cloaked, burrowed, lifted, hallucinated and invincible.",
       "Returns results with new indices or location numbers and map_diff. Terrain and doodads except plain pins, snap and check need StarCraft. Painting leaves objects in place and spares placed doodads' tiles. Inspect with map_preview or editor_picture and run map_check. Use dryRun to preview.",
     ].join("\n"),
-    inputSchema: { path, edits: z.array(EDIT_ARGUMENT).min(1).describe("the edits, applied in order"), out, dryRun: z.boolean().optional().describe("say what would change and write nothing"), all: z.boolean().optional().describe("list every edit and every change in the text; long lists are cut otherwise"), starcraft: starcraftArg },
+    inputSchema: { path, edits: z.array(EDIT_ARGUMENT).min(1).describe("the edits, applied in order"), out, dryRun: z.boolean().optional().describe("say what would change and write nothing"), all: z.boolean().optional().describe("list every edit and every change in the text; long lists are cut otherwise"), starcraft: starcraftArg,
+      blendFrom: z.array(z.string()).optional().describe("maps or folders of blends") },
     annotations: { destructiveHint: true },
-  }, tool(async ({ path: file, edits, out: to, dryRun, all, starcraft }) => {
+  }, tool(async ({ path: file, edits, out: to, dryRun, all, starcraft, blendFrom }) => {
     // Each edit held to the fields of its kind, before anything is opened.
     const list = parseEdits(edits);
     const { input, doc } = await openMap(file);
-    const r = await editMap(input, doc, list, { out: to ?? null, dryRun: !!dryRun, starcraft });
+    const r = await editMap(input, doc, list, { out: to ?? null, dryRun: !!dryRun, starcraft, blendFrom: blendFrom && blendSourcesOf(await openBlendSources(blendMapFiles(blendFrom))) });
     return ok(printEdits(input.name, r, { dryRun: !!dryRun, all: !!all }), { file: input.name, ...r, dryRun: !!dryRun });
   }));
 }

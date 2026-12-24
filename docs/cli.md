@@ -191,6 +191,7 @@ scmjs map blame map.scx                         # who last changed each trigger
 scmjs map generate "(2)Duel.scx" --seed 7       # a melee map to play
 scmjs map terrain map.scx                       # the terrains, and the map as a grid of letters
 scmjs map edit map.scx --edits edits.json       # paint terrain, place doodads and units from a list
+scmjs map blends palettes/ --out blends.png     # the hand-made terrain in other maps, to lay in yours
 scmjs map analyze map.scx --out layout.png      # starts, naturals, walks and chokes, in a second
 scmjs map balance map.scx --bots mybot.scmbot   # is every start fair? games from each
 scmjs map optimize map.scx --dry-run            # what would make the map smaller
@@ -1275,6 +1276,52 @@ lists the ramps of every category. `--palette` lists every doodad the tileset ha
 area options list only the placed doodads whose centre is inside the area, and `--all`
 removes the 40-row limit.
 
+### Listing blends
+
+A blend is terrain a mapper laid by hand, which no brush makes: a rock outcrop, a sunken
+pit, a ruin, a cliff that runs where the isometric brush would never put one. It is built
+from cliff pieces placed off the brush's grid and from doodad tiles put down as ground.
+`scmjs map blends` finds the blends in maps, so that one can be laid in another map with
+[`stamp_blend`](#laying-a-blend-from-another-map). It takes maps, or folders of maps.
+Mappers share palette maps made for this, which hold nothing but blends.
+
+```
+$ scmjs map blends palettes/ --like ridge.scx --made terrain --min-cells 30 --out blends.png
+Jungle World · 73 blends in 27 maps
+  1 · 55472d71 · 18 × 13 · 160 tiles · terrain tiles · 71 unwalkable · on Dirt 3 of 72 joins show · palettes/outcrops.scm 40,9
+  2 · 60ac42b5 · 18 × 12 · 143 tiles · terrain tiles · 7 unwalkable · on High Dirt 0 of 62 joins show · palettes/pits.scx 236,134
+  …
+  … and 49 more (--offset 24 lists the next)
+✔ 24 blends drawn → blends.png
+```
+
+Each row has the blend's number on the picture, its id, its size in tiles, what it is made
+of, how many of its tiles block a walk, and the map and tile it was found at.
+`on Dirt 3 of 72 joins show` is the result of a trial: the command lays the blend on each
+plain terrain of the tileset and reports the one where the fewest of its joins with the
+ground show. Blends that sit cleanly on plain ground come first, the largest of them
+first. A blend with many joins showing is a piece of something larger, and ends in
+straight cuts when laid on its own.
+
+| Option | What it does |
+| --- | --- |
+| `--like <map>` | Only blends of this map's tileset. Without it, the first map's |
+| `--max-cols <n>`, `--max-rows <n>` | Only blends this many tiles across, or down, or fewer |
+| `--min-cells <n>` | Only blends that lay this many tiles or more |
+| `--walk open` or `blocked` | Only blends nothing of which blocks a walk, or of which half or more does |
+| `--made doodads`, `terrain` or `mixed` | What the blend is made of. One made of doodad tiles alone is often a single doodad laid as ground |
+| `--offset <n>` | Skip this many. A page is 24 |
+| `--out <picture.png>` | Draw the page's blends, each under its number. A dark square is not part of the blend |
+
+The same blend laid in several places is listed once. A run of hand-laid ground of more
+than 400 tiles is a landscape, not one blend. It is listed after the blends with its
+tiles, and `stamp_blend` takes part of it. Ground laid flat by hand and a palette map's
+rows of single tiles are left out. A blend that closes in ordinary ground, such as a ring
+of hand-laid cliff around a plateau, takes that ground with it.
+
+The tiles are told apart with [your copy of StarCraft](#commands-that-need-starcraft). A
+blend is its maker's work. When you reuse one, credit the mapper as mappers do.
+
 ### Editing units, locations, sprites and fog
 
 `scmjs map edit` applies a list of edits to a map: its units, locations, sprites and fog
@@ -1328,7 +1375,7 @@ unit counts as one removed and one added.
 | `place_sprite` | `sprite` (a sprites.dat id) or `unit` (a unit drawn as a sprite), then `player`, a position, `flipped`, `disabled` |
 | `remove_sprites` | `indices`, or `where` with any of `sprite`, `unit`, `player` and an area |
 | `set_fog` | `players` (a list of 1 to 8), `mode` (`fog` or `clear`), and an area; the whole map without one |
-| `paint_terrain`, `heal_terrain`, `pin_terrain`, `place_doodad`, `scatter_doodads`, `remove_doodads` | [Terrain and doodads](#painting-terrain-and-placing-doodads) |
+| `paint_terrain`, `heal_terrain`, `pin_terrain`, `place_doodad`, `scatter_doodads`, `remove_doodads`, `stamp_blend` | [Terrain and doodads](#painting-terrain-and-placing-doodads) |
 
 - **A unit type** is a name ("Terran Marine", "Zergling") or a units.dat id. **A player**
   is 1 to 12; 12 is neutral.
@@ -1414,6 +1461,7 @@ $ scmjs map edit ridge.scx --edits terrain.json
 | `place_doodad` | `doodad` and its top-left `tileX` and `tileY` or two ramp `points`. Optional `within`, `force`, `seed` |
 | `scatter_doodads` | `doodad`, and an area (the whole map without one); `count` or `density`, `seed`, optional `decoration` |
 | `remove_doodads` | `indices`, as `map doodads` lists them, or `where` with `doodad` and an area |
+| `stamp_blend` | Its top-left `tileX` and `tileY`, and `blend` (an id), or `from` with `tiles` of that map. Optional `whole`, `pin` |
 
 **Terrain** is a name or id that [`map terrain`](#listing-terrain-and-doodads) lists. It
 is painted with the editor's isometric brush, so the edge forms on its own: a cliff where
@@ -1564,6 +1612,53 @@ terrain data the brush paints with. Such a map cannot be painted by terrain type
 editor's Terrain palette rebuilds that data; `map terrain` tells you when that is the
 case. Starting with the same map and tileset, repeating the same list paints the same
 individual tiles.
+
+#### Laying a blend from another map
+
+`stamp_blend` lays a [blend](#listing-blends) from another map of the same tileset, as its
+maker laid it. Name the maps it may come from with `--blend-from`, which takes maps or
+folders of maps. Paint the ground the blend sits on first.
+
+```json
+[
+  { "op": "paint_terrain", "terrain": "High Dirt", "tiles": { "x0": 26, "y0": 2, "x1": 62, "y1": 62 } },
+  { "op": "stamp_blend", "blend": "60ac42b5", "tileX": 34, "tileY": 8, "pin": true }
+]
+```
+
+```
+$ scmjs map edit ridge.scx --edits pit.json --blend-from palettes/
+  0  paint_terrain  High Dirt · 2,794 tiles changed · 38 × 62 tiles at its widest, within 25–62, 1–62
+  1  stamp_blend    blend 60ac42b5 from pits.scx · 34,8 · 18 × 12 · 143 tiles laid · 7 of them unwalkable · no seam with the ground around · 143 tiles pinned
+✔ ridge.scx: 2 edits · 3 sections changed · written to ridge.scx · 10 KB
+```
+
+- `blend` is an id from `map blends`. `tileX` and `tileY` are where its top-left tile
+  goes. Its holes leave the map as it is.
+- In place of `blend`, `from` and `tiles` take part of a map: `from` is the file name of
+  one of the `--blend-from` maps and `tiles` a rectangle of that map (`x0`, `y0`, `x1`,
+  `y1`), not of the map being edited. The hand-laid tiles inside are taken. With `whole`,
+  every tile is, the ordinary ground between the pieces too. This is how to take part of a
+  landscape, or a blend together with its surroundings.
+- The blend's own tiles are never changed. The ground beside it is
+  [healed](guide.md#heal): a tile there is traded for a look-alike that meets the blend
+  better and plays the same.
+- `pin` [pins](guide.md#pin) what was laid, so later painting and healing leave it alone.
+  Pins need a `.scm` or `.scx`.
+- The line says how many of the blend's joins with the ground show. It also says when the
+  ground here is not the terrain the blend sits best on, and when the blend shows many
+  joins on any ground, which makes it a piece of something larger.
+- When the blend covers part of a cliff, a shore or another blend, or stands against one
+  with a seam, the line says so and gives the nearest clear place: plain ground of the
+  terrain it sits on, away from pins, doodads, units and start locations. The edit still
+  goes through, because laying one piece over another is sometimes what you want. Undo it
+  or use `--dry-run` first when it is not.
+- An edit is refused when part of the blend would fall off the map, or when it would cover
+  a placed doodad. `remove_doodads` clears the way.
+
+A blend changes how the map plays as well as how it looks. Its cliff pieces block walks,
+and its tiles may not be buildable. Run [`map check`](#checking-a-map) and, on a melee
+map, [`map analyze`](#a-maps-layout) after laying one.
 
 ### Triggers and strings as text
 
@@ -4681,6 +4776,7 @@ gives its options.
 | [`scmjs map resize <map>`](#resizing) | Scenario ▸ Resize: another size, anchored, with what it drops listed; `--dry-run` |
 | [`scmjs map units <map>`, `scmjs map locations <map>`](#listing-units-and-locations) | The units with their index, type, player and position, filtered by type, player or area; the locations with their number, name and bounds |
 | [`scmjs map terrain <map>`, `scmjs map doodads <map>`](#listing-terrain-and-doodads) | The tileset's terrains with the tiles each covers and the map as a grid of letters; the doodads on the map and the ones the tileset has to place |
+| [`scmjs map blends <maps...>`](#listing-blends) | The hand-made terrain of maps or folders of maps, each blend with its id, size and the plain ground it sits on, and a numbered picture with `--out` |
 | [`scmjs map edit <map> --edits <file>`](#editing-units-locations-sprites-and-fog) | A JSON list of edits to units, locations, sprites, fog, [terrain and doodads](#painting-terrain-and-placing-doodads), applied together or not at all; `--dry-run` |
 | [`scmjs map triggers export\|import\|edit`](#triggers-and-strings-as-text) | The triggers as a text or `.trg` file and back (`-` for standard input, `--allow-empty`, `--dry-run`); `edit` opens them in your editor |
 | [`scmjs map strings export\|import\|edit\|prune`](#triggers-and-strings-as-text) | The strings as a text file and back; `prune` removes the unused ones |

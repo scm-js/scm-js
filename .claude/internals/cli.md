@@ -20,7 +20,7 @@ headings. Today:
   Hidden (in completion and the guide, named dimly on the overview when it fits): `about`, `completion`, `init`,
   `login`, `logout`, `lsp`, `help`.
 - **`map`**: looking inside (`info check dump find preview sounds analyze`), making (`new generate fetch`), changing
-  (`set settings resize units locations terrain doodads edit triggers strings optimize unpack pack build run`), git
+  (`set settings resize units locations terrain doodads blends edit triggers strings optimize unpack pack build run`), git
   (`diff log blame merge`), in the game (`trace cost test coverage rush balance heatmap`), sharing (`open play share`).
 - **`replay`**: `info map share sync open watch export`. **`library`**: `maps replays shared get rm unlink rename note`.
   **`mod`**: `info check diff new unpack pack build play test header`. **`plugin`**: `new check dev`. **`bot`**: `new
@@ -57,7 +57,7 @@ headings. Today:
 | --- | --- |
 | `main.ts`'s program, help, completion, exit codes, `ui.ts`, `files.ts`, pipes, `i18n.ts`/`commanderText.ts`/`ko.json`, `lifecycle.ts`, `doctor.ts`, `about.ts`, `values.ts` | `cli-shell.md` |
 | `map info|check|dump|find|new|set|resize|strings prune`, triggers/strings text and `edit`, `sounds`, `unpack|pack`, `optimize`, `build`, `fetch` (`map.ts`, `report.ts`, `baseline.ts`, `dump.ts`, `find.ts`, `create.ts`, `edit.ts`, `exchange.ts`, `texteditor.ts`, `sounds.ts`, `archive.ts`, `optimize.ts`, `build.ts`, `scmscx.ts`, `fetch.ts`) | `cli-maps.md` |
-| `map run|edit|units|locations|terrain|doodads|settings`, `map set --settings`, the plugin host under Node (`run.ts`, `mapedit.ts`, `objects.ts`, `terrain.ts`, `settings.ts`) | `cli-map-edit.md` |
+| `map run|edit|units|locations|terrain|doodads|blends|settings`, `map set --settings`, the plugin host under Node (`run.ts`, `mapedit.ts`, `objects.ts`, `terrain.ts`, `blends.ts`, `settings.ts`) | `cli-map-edit.md` |
 | `map preview|generate|analyze`, `map diff --picture`, the copy's files (`preview.ts`, `paint.ts`, `png.ts`, `gamefiles.ts`, `diffpicture.ts`, `generate.ts`, `generatecmd.ts`, `bases.ts`, `analyze.ts`, `walk.ts`) | `cli-map-pictures.md` |
 | `map diff|log|blame|merge`, `scmjs init`, `map unpack --text` (`diff.ts`, `history.ts`, `maplog.ts`, `blame.ts`, `merge.ts`, `init.ts`, `source.ts`) | `cli-git.md` |
 | The engine and its runners, `map trace|cost|rush|test|coverage|heatmap|balance` (`engine.ts`, `trace.ts`, `weigh.ts`, `rush.ts`, `maptest.ts`, `clips.ts`, `coverage.ts`, `heat.ts`, `heatmap.ts`, `balance.ts`, `runnerwords.ts`) | `cli-game.md` |

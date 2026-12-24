@@ -69,7 +69,7 @@ Their MCP tools (`map_run`, `map_edit`, `map_units`, `map_locations`, `map_terra
 - **The list is JSON**: a list, or `{ "edits": [...] }`, so the tool's argument and the command's file are one shape;
   `--edits -` reads stdin, refused when the map is `-` too. Kinds by `op`: `place_unit`, `move_units`,
   `update_units`, `remove_units`, `add_location`, `edit_location`, `remove_locations`, `place_sprite`,
-  `remove_sprites`, `set_fog`, `heal_terrain`, `pin_terrain`, `paint_terrain`, `place_doodad`, `scatter_doodads`, `remove_doodads` (`EDIT` in
+  `remove_sprites`, `set_fog`, `heal_terrain`, `pin_terrain`, `paint_terrain`, `place_doodad`, `scatter_doodads`, `remove_doodads`, `stamp_blend` (`EDIT` in
   mapedit.ts is the list). One entry per placed thing rather than lists inside a tool: the list *is* the batch.
 - **All or nothing.** The whole list is one `api.document.edit("map edit", tx => …)`. An edit that cannot be done
   throws inside the builder; `runTransaction` rolls the earlier edits back and rethrows, and `editMap` turns it into
@@ -180,6 +180,21 @@ inverted and off-map refused), `unitsWhere`.
   left every single and multi heal's seams and changed tiles the same; only Zoo Keeper has any (250 tiles).
 - **`prepareEdits`** returns the original, the host document (including changes to extras), the result and the
   tileset. Both `editMap` and MCP terrain plans use it. See `cli-mcp.md` for the plan cache.
+- **`stamp_blend`** lays a blend of another map (terrain.md "Blends") with `tx.placeBlock`. The blend is named by
+  `blend` (an id among `cutBlends` of the `blendFrom` maps of this map's tileset, cut once a scenario in a `WeakMap`) or
+  by `from` + `tiles` (+ `whole`), `from` matched on the name given or its base name. `tiles` is an area of the *other*
+  map here (every other edit's is of this one): a `window` field of its own cost `map_edit` a second rectangle schema and
+  put its definition over the 12,000 characters `tests/cli-mcp.test.ts` allows. Refused: no `blendFrom`, no map
+  of the tileset, part of it off the map, a placed doodad under it (`blendFit`). After laying, the rim cells that are
+  not pinned, not a doodad's and not another stamp's go through `tx.healPatches`; the blend's own cells never do, here
+  or in a plan's heal. The result carries `joins`, `rimSeams` before and after, `healed`, `pinned` and both grounds;
+  the line warns when the ground differs from the blend's best, when the blend is a `fragment` (over a quarter of its joins
+  show on its own best ground), and on a `collision`: it covers tiles that are not plain ground, or stands against some
+  with more joins showing than on plain ground. Seams alone missed this: an outcrop that cut a plateau's corner off showed
+  13 of 72 joins and was reported as fine. `clear` is the nearest `clearPlace` outside `occupied` (`decoration.ts`: pins,
+  doodads, units, starts; walks are left to the plan's checks). It is
+  not refused on a ground mismatch or a collision: the plan is the preview, and a blend on the wrong ground is sometimes wanted.
+  `--blend-from` / `blendFrom` on `map edit` / `map_edit`; `pin` needs an archive like `pin_terrain`.
 - **No `replace_terrain`.** `tx.replaceTerrain` is the Rect brush's (flat tiles swapped, edges left as they were),
   which a model would use across heights and get wrong; an isometric replace needs each diamond's terrain, and a
   diamond's centre is a tile corner.

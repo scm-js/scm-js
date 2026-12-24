@@ -11,7 +11,8 @@ import type { Tileset } from "../../src/formats/tileset/decode";
 import { outputFormat, type Written } from "./exchange";
 import { loadMapInput, openMap, readInput, writeError } from "./files";
 import { linkedWrite, linkFor, LinkError } from "./link";
-import { EDIT_ARGUMENT, EDIT_ROWS, editLine, parseEdits, TERRAIN_OPS, tilePoint } from "./mapedit";
+import { blendLine, blendMapFiles, BLEND_ROWS, listBlends, MADE_OF, openBlendSources, WALK } from "./blends";
+import { EDIT_ARGUMENT, EDIT_ROWS, editLine, parseEdits, TERRAIN_OPS, tilePoint, type BlendSource } from "./mapedit";
 import { ok, path, starcraftArg, tool, written, type Reg } from "./mcpkit";
 import { doodadArt, type DoodadArt } from "./doodadart";
 import { openHost } from "./run";
@@ -19,6 +20,7 @@ import { needTileset } from "./terrain";
 import { blockedText, geometry, type Route } from "./terraincheck";
 import { explainRank, exploreSchema, terrainAlternatives, type Candidate } from "./terrainsearch";
 import { comparisonPicture, LEGEND, OVERLAYS, PLAN_OVERLAYS, terrainView, viewRect } from "./terrainview";
+import { encodePng } from "./png";
 import { CliError } from "./ui";
 import { isWebAddress } from "./weblink";
 
@@ -34,6 +36,7 @@ const terrainEdit = EDIT_ARGUMENT.pick({
   points: true, width: true, curve: true, roughness: true,
   grain: true, seed: true, symmetry: true, doodad: true, tileX: true, tileY: true, within: true, force: true,
   count: true, density: true, decoration: true, indices: true,
+  blend: true, from: true, whole: true, pin: true,
 }).extend({
   op: z.enum(TERRAIN_OPS),
   // Only remove_doodads filters here: map_edit's unit, sprite and player filters would be dead weight.
@@ -204,12 +207,42 @@ export function addTerrainTools(reg: Reg): void {
     } finally { host.dispose(); }
   }));
 
+  reg("map_terrain_blends", {
+    title: "List hand-made terrain to reuse",
+    description: "Blends are terrain mappers lay by hand that no brush makes: rock outcrops, sunken pits, ruins, custom cliffs and ramps. Lists those in the maps or folders of maps given with a numbered picture, those that sit cleanly on plain ground first. Each row: id, size in tiles, what it is made of, unwalkable tiles, the plain ground it sits on best with how many of its joins show there, and its map. Paint that ground where it goes, then lay it with stamp_blend {blend: id, tileX, tileY} in map_terrain_plan or map_edit, with its map in blendFrom. Many joins showing means a piece of something larger. fields are hand-laid areas too large for one blend: look at one with map_terrain_inspect on that map, then take part with stamp_blend {from, tiles, whole}. Needs tileset data.",
+    inputSchema: {
+      paths: z.array(z.string().min(1)).min(1).max(16).describe("maps to look in, or folders of maps"),
+      path: path.optional().describe("the map being edited: only blends of its tileset are listed"),
+      maxCols: z.number().int().min(1).max(256).optional().describe("widest blend to list, in tiles"),
+      maxRows: z.number().int().min(1).max(256).optional().describe("tallest blend to list, in tiles"),
+      minCells: z.number().int().min(1).optional().describe("fewest tiles a blend lays"),
+      walk: z.enum(WALK).optional().describe("open: nothing of it blocks a walk. blocked: half or more does"),
+      made: z.enum(MADE_OF).optional().describe("doodads: doodad tiles laid as ground, often one whole doodad. terrain: cliff and ground pieces. mixed: both"),
+      offset: z.number().int().min(0).optional().describe(`blends to skip: a page is ${BLEND_ROWS}`),
+      starcraft: starcraftArg,
+    },
+    annotations: { readOnlyHint: true },
+  }, tool(async ({ paths, path: target, starcraft, ...filter }) => {
+    if (paths.some(isWebAddress)) throw new CliError("Use local maps to look for blends.");
+    const tileset = target ? tilesetIndex((await openMap(target)).doc.scenario) : undefined;
+    const r = await listBlends(await openBlendSources(blendMapFiles(paths)), { ...filter, tileset, starcraft, picture: true });
+    const { picture, ...data } = r;
+    const fields = r.maps.flatMap((m) => m.fields.map((f) => `${m.name} · tiles ${f.x},${f.y},${f.x + f.cols},${f.y + f.rows} · ${f.cells} hand-laid tiles`));
+    const result = ok([
+      `${r.tileset}: ${r.total} blends in ${r.maps.length} maps${r.skipped.length ? `, ${r.skipped.length} maps of other tilesets left out` : ""}. Showing ${r.rows.length ? `${r.offset + 1} to ${r.offset + r.rows.length}` : "none"}${picture ? `, drawn at ${picture.scale} px per tile; dark squares are not part of a blend` : ""}.`,
+      ...r.rows.map(blendLine),
+      ...(fields.length ? ["Hand-laid areas too large for one blend:", ...fields.slice(0, 12)] : []),
+    ], data);
+    if (picture) result.content.push(image(encodePng(picture.pixels, picture.width, picture.height)));
+    return result;
+  }));
+
   reg("map_terrain_plan", {
     title: "Propose terrain edits without writing",
-    description: "Propose map_edit's terrain and doodad edits, with its fields, without writing. Each edit has its own area, the whole map by default. For shoreline scenery use scatter_doodads with decoration {near: 'Water'}; decoration spares pins, starts, bases and walks. Changes that affect play report ground access, why a route is blocked, ground cut off and map_analyze warnings. Failed requirements or new blank tiles allow preview only. explore varies seeds, can bend paths and heals changed ground, returning up to three distinct ranked results side by side, each with a planId. Preview or apply on this server within 15 minutes (8 plans, 64 MiB). Needs tileset data.",
+    description: "Propose map_edit's terrain and doodad edits, with its fields, without writing. Each edit has its own area, the whole map by default. stamp_blend lays a hand-made piece from a blendFrom map (map_terrain_blends lists them). For shoreline scenery use scatter_doodads with decoration {near: 'Water'}; decoration spares pins, starts, bases and walks. Changes that affect play report ground access, why a route is blocked, ground cut off and map_analyze warnings. Failed requirements or new blank tiles allow preview only. explore varies seeds, can bend paths and heals changed ground, returning up to three distinct ranked results side by side, each with a planId. Preview or apply on this server within 15 minutes (8 plans, 64 MiB). Needs tileset data.",
     inputSchema: {
       path, edits: z.array(terrainEdit).min(1), starcraft: starcraftArg,
-      blendFrom: z.array(z.string().min(1)).min(1).max(3).optional().describe("Optional local maps of the same tileset to guide contextual blending. Use strategy context or explore.heal context."),
+      blendFrom: z.array(z.string().min(1)).min(1).max(8).optional().describe("Local maps of the same tileset, or folders of maps: stamp_blend takes its blends from them, and they guide contextual healing (strategy context or explore.heal context)."),
       basePlanId: planId.optional().describe("Continue from this specific preview. Supply only new edits. Keep its routes, connected starts requirement and pins."),
       explore: exploreSchema.extend({ overlay: planOverlay }).optional(),
       requireConnected: z.boolean().optional().describe("Require two or more player starts, all reachable by ground."),
@@ -232,22 +265,26 @@ export function addTerrainTools(reg: Reg): void {
       requireConnected ||= !!parent.validation?.requireConnected;
       routes = inheritRoutes(parent.validation?.routes ?? [], routes);
     }
-    const references = [];
+    const references: BlendSource[] = [];
     if (blendFrom) {
       const heal = list.filter((edit) => edit.op === "heal_terrain");
-      if (heal.length ? !heal.some((e) => e.strategy === "context") : explore?.heal !== "context") {
-        throw new CliError("Use contextual healing with blendFrom.");
+      if (!list.some((edit) => edit.op === "stamp_blend") && (heal.length ? !heal.some((e) => e.strategy === "context") : explore?.heal !== "context")) {
+        throw new CliError("Use blendFrom with stamp_blend or with contextual healing.");
       }
+      if (blendFrom.some(isWebAddress)) throw new CliError("Use local reference maps for blending.");
       const seen = new Set([resolve(file)]);
-      for (const example of blendFrom) {
-        if (isWebAddress(example)) throw new CliError("Use local reference maps for blending.");
+      // A map named itself must be of this tileset; a folder's maps of other tilesets are passed over.
+      const namedItself = new Set(blendFrom.map((p) => resolve(p)));
+      for (const example of blendMapFiles(blendFrom)) {
         const name = resolve(example);
         if (seen.has(name)) continue;
         seen.add(name);
         const { doc: sample } = await openMap(example);
-        if (tilesetIndex(sample.scenario) !== tilesetIndex(doc.scenario)) throw new CliError("Each blendFrom map must use the same tileset as the target.");
-        const { width, height, tiles } = sample.scenario;
-        references.push({ width, height, tiles });
+        if (tilesetIndex(sample.scenario) !== tilesetIndex(doc.scenario)) {
+          if (namedItself.has(name)) throw new CliError("Each blendFrom map must use the same tileset as the target.");
+          continue;
+        }
+        references.push({ name: example, scenario: sample.scenario });
       }
     }
     const base = parent ? { planId: basePlanId!, doc: await openMapBytes(parent.bytes, input.name),

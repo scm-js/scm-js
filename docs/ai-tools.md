@@ -320,6 +320,7 @@ uploaded until you say yes. Then it gives you the link.
 | "Give Player 1 six more Marines in the Base location and make the Ghost invincible." | `map_units`, `map_locations`, `map_edit` |
 | "Protect my hand-laid ramp and show me how you would blend the ground around it." | `map_terrain_inspect`, `map_terrain_plan`, `map_terrain_preview` |
 | "Put a plateau in the middle with a ramp on its south side, and a few lakes around it." | `map_terrain`, `map_edit`, `map_preview` |
+| "Find a rock outcrop in my palette maps and put it beside the ramp." | `map_terrain_blends`, `map_terrain_plan`, `map_terrain_preview` |
 | "Make Player 3 a Protoss computer in the second force, and give Zerglings 50 hit points." | `map_settings`, `map_set` |
 | "Show me the map." | `map_preview`, which answers with the picture |
 | "Do the triggers slow the game down?" | `map_cost` |
@@ -563,6 +564,65 @@ and 64 MiB of map data, dropping the one used least recently first. A plan being
 is never dropped to make room for its own options, and refining it renews its 15 minutes.
 Restarting the server clears them.
 
+### Reuse hand-made terrain
+
+A rock outcrop, a sunken pit, a ruin or a cliff that runs where the isometric brush would
+never put one is laid by hand, tile by tile, from cliff pieces and from doodad tiles put
+down as ground. Mappers call these *blends*. A model cannot compose one: choosing each
+tile by how well it meets its neighbours gives ground without a seam and without sense. It
+can take a blend from a map where someone made it and lay it in yours.
+
+Ask the model to **find a rock outcrop in my palette maps and put it beside the ramp**.
+Give it maps of the same tileset that hold blends. Your own maps will do, and mappers
+share palette maps made for this. `map_terrain_blends` takes maps or folders of maps and
+answers with a numbered picture and a row for each blend:
+
+- its id, its size in tiles, and whether it is made of terrain pieces, doodad tiles or
+  both
+- how many of its tiles block a walk
+- the plain terrain it sits on best, and how many of its joins with that ground show. The
+  tool finds this by laying the blend on each plain terrain of the tileset
+- the map and the tile it was found at
+
+Blends that sit cleanly on plain ground come first. One with many joins showing is a piece
+of something larger and ends in straight cuts on its own. `maxCols`, `maxRows`,
+`minCells`, `walk` (`open` or `blocked`) and `made` (`doodads`, `terrain` or `mixed`)
+narrow the list, `offset` gives the next 24, and `path` keeps it to the tileset of the map
+being edited.
+
+To lay one, the model adds `stamp_blend` to a plan, with the blend's map in `blendFrom`
+and the ground the blend sits on painted first.
+
+```json
+{ "path": "ridge.scx", "blendFrom": ["palettes/pits.scx"], "edits": [
+  { "op": "paint_terrain", "terrain": "High Dirt", "tiles": { "x0": 26, "y0": 2, "x1": 62, "y1": 62 } },
+  { "op": "stamp_blend", "blend": "60ac42b5", "tileX": 34, "tileY": 8, "pin": true }
+] }
+```
+
+- The blend goes down as its maker laid it, its top-left at `tileX`, `tileY`. Its own
+  tiles are never changed. The ground beside it is healed, and a plan that heals changed
+  ground leaves the blend out.
+- `pin` protects it from later painting and healing.
+- The result gives the joins with the ground that still show, and says when the ground
+  here is not the terrain the blend sits best on.
+- A blend that covers part of a cliff, a shore or another blend is laid, and the result
+  says so with the nearest clear place for it. The model can plan again with that place,
+  or paint more ground when the map has none.
+- An edit that would put part of the blend off the map, or over a placed doodad, is
+  refused with the reason.
+- A blend's cliff pieces block walks. The plan reports the change in walkability and
+  checks routes as for any other edit, so ask for the routes that must stay open.
+
+Hand-laid ground of more than 400 tiles is a landscape, not one blend. The tool lists such
+areas with their tiles. The model can look at one with `map_terrain_inspect` on that map,
+then take part of it with `from` (the map's file name) and `tiles` (a rectangle of that
+map) in place of `blend`. `whole` takes the ordinary ground between the pieces too, which
+is how to bring a blend together with its surroundings.
+
+`map_edit` takes `stamp_blend` and `blendFrom` as well, to write without a plan. A blend
+is its maker's work: credit the mapper whose blend you reuse.
+
 ### Design terrain and check ground routes
 
 Ask the model to **raise a plateau, add a ramp on the south side and check that both
@@ -718,9 +778,10 @@ tiles and smooth joins already present on the map. With `explore`, use `"heal":"
 to do this on changed ground. An explicit heal takes precedence.
 
 To borrow an example of a shoreline, the model can include `"blendFrom":["coast.scx"]` at
-the top level of `map_terrain_plan`. Give up to three local maps of the same tileset
-inside the server's working folder. Only the observed joins influence the choice of
-compatible tiles. The server leaves the examples untouched and keeps no training data.
+the top level of `map_terrain_plan`. Give up to eight local maps of the same tileset, or
+folders of maps, inside the server's working folder. Only the observed joins influence the
+choice of compatible tiles. The server leaves the examples untouched and keeps no training
+data.
 
 This strategy keeps gameplay flags, pins and placed doodads. Like every heal, it skips
 likely hand-laid tiles when the map's ISOM is up to date and describes most of its ground.
@@ -889,14 +950,14 @@ can leave these four tools unapproved so that it always asks.
 
 ## The tools
 
-There are 63 tools in four sets. The map tools are always on. The other three sets are
+There are 64 tools in four sets. The map tools are always on. The other three sets are
 switched on in the Claude Desktop extension's settings, or with `--tools` after `mcp`
 (`--tools mods,account`, or `--tools all`). When a set is off, the AI is told so and can
 tell you how to switch it on.
 
 | Set | Name for `--tools` | Tools | How many |
 | --- | --- | --- | --- |
-| Maps | always on | `map_…`, `editor_…`, `doctor` | 44 |
+| Maps | always on | `map_…`, `editor_…`, `doctor` | 45 |
 | Mods | `mods` | `mod_…` | 8 |
 | Replays | `replays` | `replay_info`, `replay_map` | 2 |
 | scmjs.dev account | `account` | `account_…`, `library_…`, `share`, `replay_sync` | 9 |
@@ -914,6 +975,7 @@ follow the command’s options. For example, `--dry-run` becomes `dryRun`, `--in
 | `map_units`, `map_locations` | [The units and the locations as rows](cli.md#listing-units-and-locations): a unit's index, type, player and position, filtered by type, player or area; a location's number, name and bounds | No |
 | `map_terrain`, `map_doodads` | [The terrain and the doodads](cli.md#listing-terrain-and-doodads): the tileset's terrains with the tiles each covers and the map as a grid of letters; the doodads placed, and the ones the tileset has | No |
 | `map_terrain_inspect` | [Inspect an area](#inspect-and-blend-terrain) with a picture, seam scores, tile properties and ISOM status | No |
+| `map_terrain_blends` | [The hand-made terrain](#reuse-hand-made-terrain) in maps or folders of maps, with a numbered picture, to lay in another map | No |
 | `map_terrain_plan`, `map_terrain_preview` | [Try terrain and doodad edits](#inspect-and-blend-terrain), [compare designs](#compare-terrain-designs) and preview the result | No |
 | `map_terrain_apply` | Apply a terrain plan to the unchanged source or write a new copy | Yes |
 | `map_edit` | [A list of edits](cli.md#editing-units-locations-sprites-and-fog) to units, locations, sprites, fog, [terrain and doodads](cli.md#painting-terrain-and-placing-doodads), applied together or not at all | Yes |
@@ -1042,19 +1104,20 @@ of them need your copy of StarCraft.
 
 ### The tools that need the game
 
-`map_preview`, `map_analyze`, `map_terrain`, `map_terrain_inspect`, `map_terrain_plan`,
-`map_doodads`, `map_generate`, `map_trace`, `map_cost`, `map_test`, `map_coverage` and
-`map_balance` need [your copy of the game](cli.md#commands-that-need-starcraft), and the
-ones that run it fetch the engine the first time. `map_edit` needs it only for terrain
-(except plain pinning), doodads, `snap` and `check`, and `map_set` only for a unit's,
-upgrade's or technology's numbers. On a map linked to the editor, these tools read the
-editor's game data instead and need no copy on this computer. `map_run` gives a script the
-game's data when a copy is there, and runs without it when it is not; the terrain and
-doodad parts of the plugin API then do nothing and say so. `doctor` tells the model
-whether the game and the engine are there and what you would need to install, so the model
-can tell you instead of failing. When the game is not in one of the usual places, set the
-**StarCraft folder** in the Claude Desktop extension's settings, or `SCMJS_STARCRAFT` in
-another app's MCP settings; the model can also pass the folder as `starcraft`.
+`map_preview`, `map_analyze`, `map_terrain`, `map_terrain_inspect`, `map_terrain_blends`,
+`map_terrain_plan`, `map_doodads`, `map_generate`, `map_trace`, `map_cost`, `map_test`,
+`map_coverage` and `map_balance` need [your copy of the
+game](cli.md#commands-that-need-starcraft), and the ones that run it fetch the engine the
+first time. `map_edit` needs it only for terrain (except plain pinning), doodads, `snap`
+and `check`, and `map_set` only for a unit's, upgrade's or technology's numbers. On a map
+linked to the editor, these tools read the editor's game data instead and need no copy on
+this computer. `map_run` gives a script the game's data when a copy is there, and runs
+without it when it is not; the terrain and doodad parts of the plugin API then do nothing
+and say so. `doctor` tells the model whether the game and the engine are there and what
+you would need to install, so the model can tell you instead of failing. When the game is
+not in one of the usual places, set the **StarCraft folder** in the Claude Desktop
+extension's settings, or `SCMJS_STARCRAFT` in another app's MCP settings; the model can
+also pass the folder as `starcraft`.
 
 `map_build` and the compile check of `map_script_import` need TypeScript 6. The Claude
 Desktop extension carries its own copy. With other apps, install it once in the maps

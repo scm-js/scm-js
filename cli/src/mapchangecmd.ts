@@ -17,6 +17,9 @@ import { COMPRESSIONS, optimizeJson, optimizeMap, printOptimize, type Compressio
 import { expectKind, readInput, readTextArg, STDIO, writeFileMade, openMap } from "./files";
 import { printRun, runOnMap } from "./run";
 import { editMap, parseEdits, printEdits } from "./mapedit";
+import { blendLine, blendMapFiles, BLEND_ROWS, blendSourcesOf, listBlends, MADE_OF, openBlendSources, WALK } from "./blends";
+import { encodePng } from "./png";
+import { tilesetIndex } from "../../src/formats/chk/scenario";
 import { listLocations, listUnits, printLocations, printUnits, UNIT_ROWS, type Area, type UnitFilter, areaOf } from "./objects";
 import { DOODAD_ROWS, GRID_COLUMNS, listDoodads, listTerrain, printDoodads, printTerrain } from "./terrain";
 import { listSettings, parseSettings, printSettingChanges, printSettings, type MapSettings, setMap } from "./settings";
@@ -169,6 +172,7 @@ The map is moved under the anchor; what falls outside is dropped (units, sprites
     .addOption(dryRunOption(t("say what would change, as map diff does, and write nothing")))
     .option("--all", t("list every edit and every change; by default a long list is cut"))
     .addOption(starcraftOption(t("your installation of StarCraft, for terrain and doodads (SCMJS_STARCRAFT); found in the usual places otherwise")))
+    .option("--blend-from <maps...>", t("maps, or folders of maps, that stamp_blend takes its blends from: those of this map's tileset"))
     .addHelpText("after", t(`
 Each edit is an object with an "op" and its fields:
   place_unit        unit, player, x, y (or tileX, tileY), and any of the properties below; snap (a building on
@@ -201,6 +205,9 @@ Each edit is an object with an "op" and its fields:
   scatter_doodads   doodad, and rect, tiles or location; count or density (0 to 1), seed
                     decoration {ground, near, distance, clusters, spacing, routeBuffer}
   remove_doodads    indices or where {doodad, rect, tiles, location}
+  stamp_blend       tileX, tileY (its top-left tile) and blend (an id, as scmjs map blends lists them), or from
+                    (a --blend-from map's file name) with tiles {x0, y0, x1, y1} of that map: its hand-laid
+                    tiles there, or with whole every tile. pin protects what was laid.
 A unit is a name ("Terran Marine", "Zergling") or a units.dat id, a player 1 to 12 (12 is neutral). indices are the
 ones scmjs map units lists, as the map was before the edits; where is {unit, player, rect, tiles, location}, all of
 which must hold. The edits are applied together: when one cannot be done, nothing is written and the error names it
@@ -208,8 +215,11 @@ by its place in the list, from 0. A unit's position is taken as given unless the
 
 Terrain is painted with the editor's isometric brush, so a cliff or a shore forms where two terrains meet, and a
 doodad goes where StarEdit would let it. Those edits, and snap and check, read your own copy of StarCraft: the
-tileset and the unit tables. A list without them needs no copy.`))
-    .action(async (file: string, o: { json?: boolean; edits: string; out?: string; dryRun?: boolean; all?: boolean; starcraft?: string }) => {
+tileset and the unit tables. A list without them needs no copy.
+
+A blend is terrain someone laid by hand in another map of the same tileset: stamp_blend lays it here as it was
+made, and heals the ground beside it. Name the maps it may come from with --blend-from.`))
+    .action(async (file: string, o: { json?: boolean; edits: string; out?: string; dryRun?: boolean; all?: boolean; starcraft?: string; blendFrom?: string[] }) => {
       refuseBothFromStdin(file, o.edits, "edits");
       const text = new TextDecoder().decode(await readTextArg(o.edits));
       let value: unknown;
@@ -217,7 +227,8 @@ tileset and the unit tables. A list without them needs no copy.`))
       const edits = parseEdits(value);
       const { input, doc } = await openMap(file);
       const piped = piping(input, o);
-      const r = await editMap(input, doc, edits, { out: o.out ?? null, dryRun: !!o.dryRun, starcraft: o.starcraft });
+      const blendFrom = o.blendFrom && blendSourcesOf(await openBlendSources(blendMapFiles(o.blendFrom)));
+      const r = await editMap(input, doc, edits, { out: o.out ?? null, dryRun: !!o.dryRun, starcraft: o.starcraft, blendFrom });
       if (o.json) print(JSON.stringify({ file: input.path, ...r, dryRun: !!o.dryRun }, null, 2));
       else say(piped, ...printEdits(input.name, r, { dryRun: !!o.dryRun, all: !!o.all }));
     });
@@ -309,6 +320,45 @@ isometric lattice gives it. The terrains are read from your own copy of StarCraf
       const r = await listTerrain(doc, input.path, { area, cell, starcraft: o.starcraft });
       if (o.json) print(JSON.stringify(r, null, 2));
       else print(...printTerrain(input.name, r, { grid: o.grid !== false }));
+    });
+
+  map.command("blends").description(t("the hand-made terrain of maps, to lay in another: rock outcrops, ruins, custom cliffs and ramps")).argument("<maps...>", t("maps to look in, or folders of maps")).addOption(json)
+    .option("--like <map>", t("only blends of this map's tileset; the first map's otherwise"))
+    .option("--max-cols <n>", t("only blends this many tiles across or fewer"))
+    .option("--max-rows <n>", t("only blends this many tiles down or fewer"))
+    .option("--min-cells <n>", t("only blends that lay this many tiles or more"))
+    .addOption(new Option("--walk <how>", t("open: nothing of it blocks a walk; blocked: half of it or more does")).choices([...WALK]))
+    .addOption(new Option("--made <of>", t("what it is made of: doodads (often one doodad laid as ground), terrain (cliff and ground pieces) or mixed")).choices([...MADE_OF]))
+    .option("--offset <n>", t("skip this many; a page is {n}", { n: BLEND_ROWS }))
+    .option("-o, --out <picture.png>", t("draw the page's blends, each under its number"))
+    .addOption(starcraftOption())
+    .addHelpText("after", t(`
+A blend is terrain a mapper laid by hand, which no brush makes: cliff pieces off the isometric lattice and doodad
+tiles put down as ground. One row per blend: its number on the picture, its id (scmjs map edit's stamp_blend takes
+it, with the map in --blend-from), its size in tiles, what it is made of, how much of it blocks a walk, the plain
+ground it sits on best with how many of its joins with that ground show, and the map and tile it was found at.
+Blends that sit cleanly on plain ground come first, the largest of them first; one with many joins showing is a
+piece of something larger. Hand-laid ground too large to be one blend is listed after, with its tiles: stamp_blend
+takes part of it. The tiles are told apart with your own copy of StarCraft.
+  scmjs map blends palettes/ --out blends.png
+  scmjs map blends palettes/ --like mine.scx --max-cols 12 --walk blocked`))
+    .action(async (files: string[], o: { json?: boolean; like?: string; maxCols?: string; maxRows?: string; minCells?: string; walk?: (typeof WALK)[number]; made?: (typeof MADE_OF)[number]; offset?: string; out?: string; starcraft?: string }) => {
+      const whole = (value: string | undefined, name: string, least: number) => (value === undefined ? undefined : parseWhole(value, name, least));
+      const tileset = o.like ? tilesetIndex((await openMap(o.like)).doc.scenario) : undefined;
+      const r = await listBlends(await openBlendSources(blendMapFiles(files)), {
+        tileset, starcraft: o.starcraft, picture: !!o.out, walk: o.walk, made: o.made,
+        maxCols: whole(o.maxCols, "max-cols", 1), maxRows: whole(o.maxRows, "max-rows", 1), minCells: whole(o.minCells, "min-cells", 1), offset: whole(o.offset, "offset", 0),
+      });
+      const { picture, ...data } = r;
+      if (picture && o.out) await writeFileMade(o.out, encodePng(picture.pixels, picture.width, picture.height));
+      if (o.json) { print(JSON.stringify(data, null, 2)); return; }
+      print(`${pc.bold(r.tileset)}${dot}${t("{n, plural, one {# blend} other {# blends}} in {maps, plural, one {# map} other {# maps}}", { n: r.total, maps: r.maps.length })}`);
+      for (const row of r.rows) print(`  ${blendLine(row)}`);
+      if (r.total > r.offset + r.rows.length) print(pc.dim(`  ${t("… and {n} more (--offset {next} lists the next)", { n: num(r.total - r.offset - r.rows.length), next: r.offset + r.rows.length })}`));
+      const fields = r.maps.flatMap((m) => m.fields.map((f) => `  ${m.name}${dot}${f.x},${f.y},${f.x + f.cols},${f.y + f.rows}${dot}${t("{n, plural, one {# tile} other {# tiles}}", { n: f.cells })}`));
+      if (fields.length) print(t("Hand-laid ground too large for one blend (stamp_blend takes part of it, with from and tiles):"), ...fields.slice(0, 12));
+      if (r.skipped.length) print(pc.dim(t("{n, plural, one {# map of another tileset} other {# maps of other tilesets}} left out", { n: r.skipped.length })));
+      if (picture && o.out) print(`${mark.ok} ${t("{n, plural, one {# blend} other {# blends}} drawn", { n: r.rows.length })} ${pc.dim("→")} ${pc.cyan(o.out)}`);
     });
 
   map.command("doodads").description(t("the map's doodads with their index, and the doodads the tileset has to place")).argument("<map>", t("the map; - reads it from standard input")).addOption(json)

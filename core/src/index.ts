@@ -153,6 +153,11 @@ export {
 } from "../../src/editor/modTerrain/pieceList";
 export { kindKey, shownSeams, countSeams, healMiss } from "../../src/editor/heal";
 export { pinsOf } from "../../src/editor/pins";
+// Hand-made terrain cut from one map to lay in another: what `scmjs map blends` lists and `stamp_blend` lays.
+export {
+  cutBlends, blendWindow, blendFit, clearPlace, rimSeams, plainFit, handLaidMask,
+  type HandBlend, type BlendField, type BlendCut, type BlendFit, type PlainFit,
+} from "../../src/editor/handBlends";
 export { tileInfo } from "../../src/formats/tileset/palette";
 export { addedGroupsFrom } from "../../src/data/remasteredTiles";
 // The flat ground a new map is filled with: the tileset's own tiles when it is loaded, the base-ground ids without it (as the editor does without game data).

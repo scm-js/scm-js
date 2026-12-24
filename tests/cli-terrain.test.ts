@@ -133,7 +133,7 @@ describe("terrain and doodad edits: the list", () => {
       [{ op: "paint_terrain", terrain: "Dirt", symmetry: "spiral" }, /^edits\[0\] \(paint_terrain\): `symmetry`: /],
       [{ op: "place_doodad", doodad: "ramp", x: 100, y: 100 }, /`x`, `y` are not fields of place_doodad/],
       [{ op: "place_doodad", doodad: "ramp" }, /^edits\[0\] \(place_doodad\): `tileX`: /],
-      [{ op: "fill_terrain", terrain: "Dirt" }, /`op` is one of place_unit, .* paint_terrain, place_doodad, scatter_doodads, remove_doodads$/],
+      [{ op: "fill_terrain", terrain: "Dirt" }, /`op` is one of place_unit, .* paint_terrain, place_doodad, scatter_doodads, remove_doodads, stamp_blend$/],
     ];
     for (const [entry, said] of cases) expect(() => parseEdits([entry]), JSON.stringify(entry)).toThrow(said);
   });

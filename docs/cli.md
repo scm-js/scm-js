@@ -1217,26 +1217,26 @@ read the tileset from [your copy of StarCraft](#commands-that-need-starcraft).
 $ scmjs map terrain ridge.scx --cell 2
 ridge.scx  64 × 64 · Jungle World
   letter  terrain             id  height  buildable  tiles  share
-  w       Water               5   low     no         1,130  28%
-  d       Dirt                2   low     yes        1,710  42%
+  w       Water               5   low     no         1,144  28%
+  d       Dirt                2   low     yes        1,630  40%
   m       Mud                 4   low     yes        0      0
   j       Jungle              8   low     yes        0      0
   …
-  D       High Dirt           3   mid     yes        444    11%
+  D       High Dirt           3   mid     yes        500    12%
   U       High Jungle         10  mid     yes        0      0
   …
-  # 788 tiles of an edge between two terrains (a cliff or a shore)
-  * 24 tiles of a doodad
+  # 802 tiles of an edge between two terrains (a cliff or a shore)
+  * 20 tiles of a doodad
 
   Tiles 0,0 to 64,64, a character every 2 tiles
      0         20        40        60
    0 ddd#ww##d#www##ddd#wwwwwwwwwwwww
    2 dddd##ddd#wwww##ddd#wwwwwwwwwwww
   …
-  16 ddddddddddddddDDDDddddd#wwwww###
-  18 ddddddddddddDDDDDDDDddd#wwwwwwww
-  20 ddddddddddd#DDDDDDDDD#d#wwwwwwww
-  22 ddddddddddDDDDDDDDDDDDdd#wwwwww#
+  16 ddddddddddddDDddddddddd#wwwww###
+  18 ddddddddddd#DDDDDDDDddd#wwwwwwww
+  20 ddddddddddd#DDDDDDDDDDdd#wwwwwww
+  22 ddddddddddDDDDDDDDDDDD#d#wwwwww#
   …
 ```
 
@@ -1258,7 +1258,7 @@ drawn a character every 2 tiles; `--cell 1` with an area draws every tile of it.
 $ scmjs map doodads ridge.scx --category ramp
 ridge.scx  1 of 23 doodads · Jungle World
   index  doodad            id  tile   size
-  0      Cliff #13 (ramp)  13  32,38  6 × 6
+  0      Cliff #13 (ramp)  13  34,39  6 × 6
 
 ℹ 102 doodads to place
   id   doodad                   size   goes on
@@ -1449,9 +1449,9 @@ rubble.
 
 ```
 $ scmjs map edit ridge.scx --edits terrain.json
-  0  paint_terrain    Water · 2,080 tiles changed
-  1  paint_terrain    High Dirt · 784 tiles changed
-  2  place_doodad     Cliff #13 · 32,38 · 6 × 6 · doodad 0
+  0  paint_terrain    Water · 2,080 tiles changed · 25 × 20 tiles at its widest, within 0–63, 0–63
+  1  paint_terrain    High Dirt · 866 tiles changed · 26 × 24 tiles at its widest, within 19–44, 16–41
+  2  place_doodad     Cliff #13 · 34,39 · 6 × 6 · doodad 0
   3  scatter_doodads  22 doodads placed
 ✔ ridge.scx: 4 edits · 5 sections changed · written to ridge.scx · 12 KB
 ```
@@ -1639,7 +1639,7 @@ folders of maps. Paint the ground the blend sits on first.
 
 ```
 $ scmjs map edit ridge.scx --edits pit.json --blend-from palettes/
-  0  paint_terrain  High Dirt · 2,794 tiles changed · 38 × 62 tiles at its widest, within 25–62, 1–62
+  0  paint_terrain  High Dirt · 2,790 tiles changed · 38 × 62 tiles at its widest, within 25–62, 1–62
   1  stamp_blend    blend 60ac42b5 from pits.scx · 34,8 · 18 × 12 · 143 tiles laid · 7 of them unwalkable · no seam with the ground around · 143 tiles pinned
 ✔ ridge.scx: 2 edits · 3 sections changed · written to ridge.scx · 10 KB
 ```

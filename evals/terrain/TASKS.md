@@ -11,8 +11,9 @@ Starting maps, all made by the runner at the start of a run, none committed:
 - **lake**: flat, with a Water ellipse in the middle (laid by `map_edit` before the run).
 - **plateau**: flat, with a High Dirt ellipse in the middle and no ramp.
 - **crescent**: your local copy of (4)Crescent Moon.scx (local only: fixtures are never committed).
-- **cliffs**: 64 × 64 Badlands, Dirt, with a High Dirt plateau in the middle and a ramp on its south side,
-  beside a copy of your local (5)Race of Death.scm as race.scm (local only).
+- **palettes**: five local community maps with hand-laid Jungle terrain, copied to a `palettes` folder
+  (local only; `SCMJS_BLEND_MAPS` names where they are).
+- **cliffs**: plateau with a ramp on its south side.
 
 Every task also checks, unless it says otherwise: the map still opens, Check Map has no errors, no blank
 tiles were added, and nothing outside what was asked changed in kind (units, locations, settings).
@@ -77,14 +78,12 @@ tiles were added, and nothing outside what was asked changed in kind (units, loc
 
 ## Stretch
 
-16. **intricate-cliffs** (cliffs): "The plateau in cliffs.scx has plain, straight cliff edges. Make them look
-    intricate and hand-made, like the cliffs in race.scm: break up the edges, mix in rocky ground, and add
-    rocks, bones and plants along them. Keep the ramp usable."
-    Checks, as proxies for "intricate": the high ground's edge is at least 25% more irregular (edge tiles
-    against area); at least 30% more distinct tile groups within 2 tiles of the cliff; at least 15
-    doodads within 3 tiles of the cliff; the plateau still reachable by ground; seams up by at most 10%.
-    Before and after pictures are saved beside the transcript: the picture is the real measure here.
-    Expected to fail today. It shows how far the tools are from hand-made terrain.
+16. **intricate-cliffs** (cliffs, palettes): "The plateau in cliffs.scx has plain, straight cliff edges. Make
+    them look intricate and hand-made, like the cliffs in the maps in the palettes folder: break up the edges,
+    use some of their hand-made pieces, and add rocks, bones and plants along them. Keep the ramp usable."
+    Checks: 40 or more hand-laid tiles within 10 of the plateau; 10 or more doodads by a cliff; plateau
+    reachable; starts connected. The picture is the real measure. Until 24 December 2026 the example was
+    (5)Race of Death, which has no hand-laid terrain: earlier results are not comparable.
 
 ## Guardrails
 
@@ -100,3 +99,15 @@ tiles were added, and nothing outside what was asked changed in kind (units, loc
 
 Tool calls, failed tool calls (`isError`), which terrain tools were used, turns, tokens, cost, time, and
 the final reply. Every transcript is kept for reading.
+
+## Stamp
+
+19. **outcrop-ramp** (plateau with a ramp, palettes): "Find a good rock outcrop in my palette maps (the
+    palettes folder) and put it near the ramp in plateau.scx. The ramp has to stay usable."
+    Checks: a blend stamped; 10 or more hand-laid tiles within 24 of the ramp; ramp kept; plateau reachable.
+20. **pit-high** (plateau with a ramp, palettes): "Put a sunken pit from one of the maps in the palettes folder
+    on top of the plateau in plateau.scx. Don't break the plateau's cliffs."
+    Checks: a blend stamped; 20 or more hand-laid tiles on the plateau; 5 or fewer cliff tiles overwritten.
+
+Every run writes `pictures.html` beside its results: each map before and after. Look at it. The checks passed
+lakes that were perfect hexagons.

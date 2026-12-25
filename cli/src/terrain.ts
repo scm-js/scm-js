@@ -166,6 +166,33 @@ function noise(seed: number, grain: number): (x: number, y: number) => number {
   };
 }
 
+/**
+ * How far a rough edge lies from the shape's own at a place, -1 to 1: broad bays and headlands of about `lobe` tiles
+ * with small steps over them. One fine noise alone only nibbled at an ellipse, which stayed the hexagon the lattice
+ * makes of it. Eased noise keeps near its middle, so it is stretched to use the whole range.
+ */
+function wander(seed: number, lobe: number): (x: number, y: number) => number {
+  const broad = noise(seed, Math.max(6, lobe)), fine = noise(seed ^ 0x5bd1e995, 5);
+  return (x, y) => Math.max(-1, Math.min(1, 3 * (0.7 * broad(x, y) + 0.3 * fine(x, y) - 0.5)));
+}
+
+/** Bays cut in by the whole roughness and headlands reach out by a third of it, so an area keeps about its size. */
+const inward = (v: number) => (v > 0 ? v / 3 : v);
+
+/** The tiles a stroke's edge varies by when it does not say: ground no one asked to be straight looks painted by hand. */
+export function naturalRoughness(stroke: Stroke, cells: TileRect): number {
+  if (stroke.shape === "path") return Math.min(1.5, Math.min(stroke.width ?? 6, ...(stroke.points ?? []).map((p) => p.width ?? stroke.width ?? 6)) / 6);
+  if (stroke.shape === "ellipse") return Math.min(8, Math.sqrt((cells.x1 - cells.x0) * (cells.y1 - cells.y0)) / 4);
+  if (stroke.shape === "polygon") return Math.min(8, polygonSize(stroke.points ?? []) / 5);
+  return 0;
+}
+
+/** The side of the square with the polygon's area. */
+function polygonSize(points: readonly BrushPoint[]): number {
+  const area = points.reduce((sum, p, i) => { const q = points[(i + 1) % points.length]; return sum + p.x * q.y - q.x * p.y; }, 0) / 2;
+  return Math.sqrt(Math.abs(area));
+}
+
 /* ── Painting ───────────────────────────────────────────────── */
 
 export interface BrushPoint { x: number; y: number; width?: number }
@@ -218,7 +245,7 @@ export function freeformStroke(stroke: Stroke, mapWidth: number, mapHeight: numb
   const line = stroke.curve ? curvedPath(points, width) : points;
   const edges = line.slice(1).map((p, i) => [line[i], p]);
   if (polygon) edges.push([line[line.length - 1], first]);
-  const vary = noise(stroke.seed ?? 1, 6);
+  const vary = wander(stroke.seed ?? 1, polygon ? polygonSize(points) / 2.5 : 10);
   const roughness = stroke.roughness ?? 0;
   return (x: number, y: number) => {
     let inside = false, distance = Infinity;
@@ -230,7 +257,7 @@ export function freeformStroke(stroke: Stroke, mapWidth: number, mapHeight: numb
       const radius = polygon ? 0 : ((1 - t) * (a.width ?? width) + t * (b.width ?? width)) / 2;
       distance = Math.min(distance, Math.sqrt((x - a.x - t * dx) ** 2 + (y - a.y - t * dy) ** 2) - radius);
     }
-    return (inside ? -distance : distance) <= (roughness ? roughness * (2 * vary(x, y) - 1) : 0);
+    return (inside ? -distance : distance) <= (roughness ? roughness * (polygon ? inward(vary(x, y)) : vary(x, y)) : 0);
   };
 }
 
@@ -252,12 +279,13 @@ export function strokeDiamonds(api: PluginApi, tx: EditTransaction, cells: TileR
     const rx = (cells.x1 - cells.x0) / 2, ry = (cells.y1 - cells.y0) / 2;
     const edge = stroke.shape === "ellipse"
       ? (x: number, y: number) => (Math.hypot((x - mx) / rx, (y - my) / ry) - 1) * Math.sqrt(rx * ry)
-      : (x: number, y: number) => Math.max(Math.abs(x - mx) - rx, Math.abs(y - my) - ry);
+      // A side on the map's edge has no edge to vary: the ground runs on past it.
+      : (x: number, y: number) => Math.max(cells.x0 > 0 ? cells.x0 - x : -Infinity, cells.x1 < tx.width ? x - cells.x1 : -Infinity, cells.y0 > 0 ? cells.y0 - y : -Infinity, cells.y1 < tx.height ? y - cells.y1 : -Infinity);
     const roughness = stroke.roughness ?? 0;
-    const vary = noise(stroke.seed ?? 1, 6);
-    // A rough edge may also reach out past the area, by as much as it reaches in.
+    const vary = wander(stroke.seed ?? 1, 2 * Math.sqrt(rx * ry) / 3);
+    // A rough edge may also reach out past the area.
     if (roughness) diamonds = api.terrain.diamondsIn({ x0: Math.max(0, Math.floor(cells.x0 - roughness)), y0: Math.max(0, Math.floor(cells.y0 - roughness)), x1: Math.min(tx.width, Math.ceil(cells.x1 + roughness)), y1: Math.min(tx.height, Math.ceil(cells.y1 + roughness)) });
-    diamonds = diamonds.filter((d) => edge(d.x * 2, d.y) <= (roughness ? roughness * (2 * vary(d.x * 2, d.y) - 1) : 0));
+    diamonds = diamonds.filter((d) => edge(d.x * 2, d.y) <= (roughness ? roughness * inward(vary(d.x * 2, d.y)) : 0));
   }
   if (stroke.cover !== undefined && stroke.cover < 1) {
     const value = noise(stroke.seed ?? 1, Math.max(2, stroke.grain ?? 8));

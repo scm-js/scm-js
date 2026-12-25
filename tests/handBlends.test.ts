@@ -39,6 +39,20 @@ function pairedTileset(): Tileset {
   return loadTileset({ ...files, cv5 });
 }
 
+/** Plain ground that is red throughout, and 0x42: near-red like the doodad tiles, but red that ends on green at its right. */
+function slicedTileset(): Tileset {
+  const files = seamTilesetFiles();
+  const cv5 = new Uint8Array(5 * 52);
+  cv5.set(files.cv5);
+  for (let slot = 0; slot < 16; slot++) new DataView(cv5.buffer).setUint16(2 * 52 + 20 + slot * 2, 1, true);
+  cv5.copyWithin(3 * 52, 2 * 52, 3 * 52);
+  const group = cv5.subarray(4 * 52);
+  group[0] = 1;
+  group[20] = 3; group[22] = 3; group[24] = 4;
+  return loadTileset({ ...files, cv5 });
+}
+const GREEN_END = 0x42;
+
 function map(width: number, height: number, lay: (set: (x: number, y: number, tile: number) => void) => void): Scenario {
   const tiles = new Uint16Array(width * height);
   lay((x, y, tile) => { tiles[y * width + x] = tile; });
@@ -49,6 +63,20 @@ const block = (set: (x: number, y: number, tile: number) => void, x0: number, y0
 };
 
 describe("blends: cutting them from a map", () => {
+  it("names a side it was already sliced along: joins in a row that show, not a single one", () => {
+    const sliced = slicedTileset();
+    const cutOf = (ends: number[]) => cutBlends(map(32, 32, (set) => {
+      block(set, 4, 4, 4, 4);
+      for (const y of ends) set(7, 4 + y, GREEN_END);
+    }), sliced).blends[0];
+    expect(cutOf([])).toMatchObject({ shows: 0, cut: [] });
+    expect(cutOf([1])).toMatchObject({ shows: 1, cut: [] });
+    expect(cutOf([0, 2])).toMatchObject({ shows: 2, cut: [] });
+    expect(cutOf([1, 2])).toMatchObject({ shows: 2, cut: ["right"] });
+    // Which joins those are, as the block's cells.
+    expect(plainFit(sliced, { cols: 2, rows: 2, ids: [DOODAD, GREEN_END, DOODAD, GREEN_END] })!.where).toEqual([{ cell: 1, side: "right" }, { cell: 3, side: "right" }]);
+  });
+
   it("takes each piece on empty ground with its shape, and leaves empty ground a hole", () => {
     const scn = map(32, 32, (set) => {
       block(set, 2, 2, 4, 3);
@@ -222,6 +250,6 @@ describe.skipIf(!have)("blends: against the Jungle tileset", () => {
   it("finds the plain ground a block sits on by laying it there", () => {
     const scn = plain(DIRT, 8, 8);
     const dirt = { cols: 4, rows: 2, ids: Array.from(scn.tiles.slice(0, 4)).concat(Array.from(scn.tiles.slice(8, 12))) };
-    expect(plainFit(load(), dirt)).toEqual({ ground: DIRT, joins: 12, shows: 0 });
+    expect(plainFit(load(), dirt)).toEqual({ ground: DIRT, joins: 12, shows: 0, where: [] });
   });
 });

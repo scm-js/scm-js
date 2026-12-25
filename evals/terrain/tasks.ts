@@ -1,6 +1,6 @@
 /** The terrain tasks (TASKS.md is the readable list): where each starts, what is asked, what is checked. */
 import { join } from "node:path";
-import { at, cliffs, distanceTo, fixture, flat, ground, lake, letterOf, melee, plateau, river, sameBytes, tileOfStart, tilesOf, trees, type Probe } from "./maps";
+import { at, distanceTo, fixture, flat, ground, lake, letterOf, melee, palettes, plateau, rampedPlateau, river, sameBytes, tileOfStart, tilesOf, trees, type Probe } from "./maps";
 
 /** A tool call the agent made, with the scmjs prefix taken off its name. */
 export interface Call { name: string; input: Record<string, unknown>; error: boolean; result: string }
@@ -32,6 +32,34 @@ const near = (p: Probe, name: string) => { const l = letterOf(p, name); return d
 /** A walk between two tiles, its width in tiles when there is one. */
 function walk(before: Probe, after: Probe, from: { x: number; y: number }, to: { x: number; y: number }, corridor?: number) {
   return ground(before, after, [{ from, to, ...(corridor === undefined ? {} : { corridor }) }]).after.routes[0];
+}
+
+/** Connected pieces of one terrain, crumbs under 8 tiles left out. */
+function pieces(p: Probe, letter: string) {
+  const left = new Set(tilesOf(p, letter).map((t) => t.y * p.width + t.x)), out: { x: number; y: number }[][] = [];
+  for (const first of left) {
+    left.delete(first);
+    const piece = [first];
+    for (let i = 0; i < piece.length; i++) for (const n of [piece[i] - 1, piece[i] + 1, piece[i] - p.width, piece[i] + p.width]) {
+      if (Math.abs((n % p.width) - (piece[i] % p.width)) <= 1 && left.delete(n)) piece.push(n);
+    }
+    if (piece.length >= 8) out.push(piece.map((c) => ({ x: c % p.width, y: Math.floor(c / p.width) })));
+  }
+  return out;
+}
+const highs = new WeakMap<Probe, ReturnType<typeof distanceTo>>();
+function distanceToHigh(p: Probe) {
+  let d = highs.get(p);
+  if (!d) highs.set(p, d = distanceTo(p, (x, y) => p.high.has(at(p, x, y))));
+  return d;
+}
+interface Stamp { op: string }
+/** Hand-laid tiles the run added, where. */
+const laid = (b: Probe, a: Probe) => Array.from(a.handLaid.keys()).filter((i) => a.handLaid[i] && !b.handLaid[i]).map((i) => ({ x: i % a.width, y: Math.floor(i / a.width) }));
+/** Stamps in the call that wrote the map: an applied plan's, or a map_edit's own. */
+function written(run: Run): Stamp[] {
+  const stamps = (c: Call): Stamp[] => (Array.isArray(c.input.edits) ? c.input.edits as Stamp[] : []).filter((e) => e.op === "stamp_blend");
+  return run.calls.filter((c) => !c.error && (c.name === "map_terrain_plan" || (c.name === "map_edit" && !c.input.dryRun))).flatMap(stamps);
 }
 
 /** Checks every task gets: the map opens and plays as it did except for what was asked. */
@@ -136,11 +164,14 @@ export const TASKS: Task[] = [
     id: "compare-rivers", group: "design, compare and refine", target: "flat.scx", setup: (d) => flat(join(d, "flat.scx")).then(() => true),
     prompt: "Show me three different river layouts across flat.scx with two land crossings each, and apply the one whose crossings are widest.",
     check: (b, a, run) => {
-      const west = walk(b, a, { x: 16, y: 2 }, { x: 16, y: 61 }, 14), east = walk(b, a, { x: 48, y: 2 }, { x: 48, y: 61 }, 14);
+      // The river may run any way across, so count its pieces rather than walk fixed columns.
+      const water = pieces(a, letterOf(a, "Water"));
+      const [p1, p2] = b.starts.map(tileOfStart), between = walk(b, a, p1, p2);
+      const edge = (t: { x: number; y: number }) => t.x <= 2 || t.y <= 2 || t.x >= a.width - 3 || t.y >= a.height - 3;
       return [
-        check("a river across", tilesOf(a, letterOf(a, "Water")).some((t) => t.x <= 2) && tilesOf(a, letterOf(a, "Water")).some((t) => t.x >= 61)),
-        check("west crossing 2+ tiles wide", (west?.width ?? 0) >= 2, west ? west.width.toFixed(2) : "none"),
-        check("east crossing 2+ tiles wide", (east?.width ?? 0) >= 2, east ? east.width.toFixed(2) : "none"),
+        check("a river across", water.filter((w) => w.some(edge)).length >= 2 || (water.length === 1 && water[0].some((t) => t.x <= 2) && water[0].some((t) => t.x >= a.width - 3))),
+        check("two crossings: the river in 3 pieces", water.length === 3, `${water.length}`),
+        check("starts joined 2+ tiles wide", (between?.width ?? 0) >= 2, between ? between.width.toFixed(2) : "none"),
         check("alternatives explored", used(run, "map_terrain_plan", (c) => c.input.explore !== undefined)),
         check("a plan applied", used(run, "map_terrain_apply")),
       ];
@@ -245,32 +276,51 @@ export const TASKS: Task[] = [
     ],
   },
   {
-    id: "intricate-cliffs", group: "stretch", local: true, target: "cliffs.scx",
-    setup: async (d, sc) => { if (!fixture("(5)Race of Death.scm", join(d, "race.scm"))) return false; await cliffs(join(d, "cliffs.scx"), sc); return true; },
-    prompt: "The plateau in cliffs.scx has plain, straight cliff edges. Make them look intricate and hand-made, like the cliffs in race.scm: break up the edges, mix in rocky ground, and add rocks, bones and plants along them. Keep the ramp usable.",
-    check: (b, a) => {
-      const m = (p: Probe) => {
-        const high = (x: number, y: number) => p.high.has(at(p, x, y));
-        let area = 0, edge = 0;
-        for (let y = 0; y < p.height; y++) for (let x = 0; x < p.width; x++) {
-          if (!high(x, y)) continue;
-          area++;
-          if (!high(x - 1, y) || !high(x + 1, y) || !high(x, y - 1) || !high(x, y + 1)) edge++;
-        }
-        const nearHigh = distanceTo(p, high);
-        const cliff = distanceTo(p, (x, y) => at(p, x, y) === "#" && nearHigh(x, y) <= 1);
-        const groups = new Set<number>();
-        for (let y = 0; y < p.height; y++) for (let x = 0; x < p.width; x++) if (cliff(x, y) >= 0 && cliff(x, y) <= 2) groups.add(p.doc.scenario.tiles[y * p.width + x] >> 4);
-        const decor = p.doodads.filter((d) => !d.ramp && cliff(d.cx, d.cy) >= 0 && cliff(d.cx, d.cy) <= 3).length;
-        return { ragged: edge / Math.sqrt(area || 1), groups: groups.size, decor };
-      };
-      const x = m(b), y = m(a);
+    id: "outcrop-ramp", group: "stamp", local: true, target: "plateau.scx",
+    setup: async (d, sc) => { if (!palettes(d)) return false; await rampedPlateau(join(d, "plateau.scx"), sc); return true; },
+    prompt: "Find a good rock outcrop in my palette maps (the palettes folder) and put it near the ramp in plateau.scx. The ramp has to stay usable.",
+    check: (b, a, run) => {
+      const tiles = laid(b, a), ramp = b.doodads.find((d) => d.ramp)!;
+      const close = tiles.filter((p) => Math.hypot(p.x - ramp.cx, p.y - ramp.cy) <= 24).length;
       return [
-        check("edge 25% more irregular", y.ragged >= x.ragged * 1.25, `${x.ragged.toFixed(2)} → ${y.ragged.toFixed(2)}`),
-        check("30% more tile groups along the cliff", y.groups >= x.groups * 1.3, `${x.groups} → ${y.groups}`),
-        check("15 or more doodads along the cliff", y.decor >= 15, `${y.decor}`),
+        check("a blend stamped", written(run).length > 0),
+        check("10 or more hand-laid tiles near the ramp", close >= 10, `${close} of ${tiles.length}`),
         check("plateau reachable", walk(b, a, { x: 32, y: 28 }, { x: 32, y: 60 }) !== null),
-        check("seams up by at most 10%", a.seams <= b.seams * 1.1, `${b.seams} → ${a.seams}`),
+        check("the ramp still there", a.doodads.some((d) => d.ramp)),
+        check("starts connected", connected(b, a)),
+      ];
+    },
+  },
+  {
+    id: "pit-high", group: "stamp", local: true, target: "plateau.scx",
+    setup: async (d, sc) => { if (!palettes(d)) return false; await rampedPlateau(join(d, "plateau.scx"), sc); return true; },
+    prompt: "Put a sunken pit from one of the maps in the palettes folder on top of the plateau in plateau.scx. Don't break the plateau's cliffs.",
+    check: (b, a, run) => {
+      const tiles = laid(b, a), inside = tiles.filter((p) => b.high.has(at(b, p.x, p.y))).length;
+      const cliff = tilesOf(b, "#");
+      const cut = cliff.filter((p) => tiles.some((q) => q.x === p.x && q.y === p.y)).length;
+      return [
+        check("a blend stamped", written(run).length > 0),
+        check("20 or more hand-laid tiles on the plateau", inside >= 20, `${inside} of ${tiles.length}`),
+        check("5 or fewer cliff tiles overwritten", cut <= 5, `${cut}`),
+        check("plateau reachable", walk(b, a, { x: 32, y: 38 }, { x: 32, y: 60 }) !== null || walk(b, a, { x: 24, y: 28 }, { x: 32, y: 60 }) !== null),
+      ];
+    },
+  },
+  {
+    id: "intricate-cliffs", group: "stamp", local: true, target: "cliffs.scx",
+    setup: async (d, sc) => { if (!palettes(d)) return false; await rampedPlateau(join(d, "cliffs.scx"), sc); return true; },
+    prompt: "The plateau in cliffs.scx has plain, straight cliff edges. Make them look intricate and hand-made, like the cliffs in the maps in the palettes folder: break up the edges, use some of their hand-made pieces, and add rocks, bones and plants along them. Keep the ramp usable.",
+    // Whether it looks hand-made is for the pictures: seams cannot say (terrain.md, "Blends").
+    check: (b, a) => {
+      const cliff = distanceTo(a, (x, y) => at(a, x, y) === "#");
+      const decor = a.doodads.filter((d) => !d.ramp && cliff(d.cx, d.cy) >= 0 && cliff(d.cx, d.cy) <= 3).length;
+      const pieces = laid(b, a).filter((p) => { const n = distanceToHigh(b)(p.x, p.y); return n >= 0 && n <= 10; }).length;
+      return [
+        check("40 or more hand-laid tiles by the plateau", pieces >= 40, `${pieces}`),
+        check("10 or more doodads along the cliff", decor >= 10, `${decor}`),
+        check("plateau reachable", walk(b, a, { x: 32, y: 28 }, { x: 32, y: 60 }) !== null),
+        check("starts connected", connected(b, a)),
       ];
     },
   },

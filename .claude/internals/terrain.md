@@ -361,9 +361,16 @@ Measured and dropped: taking the edge pieces around a blend along with it (out t
 and the column and row a blend starts on (±1, ±2 tiles, the lattice's four-by-two period) changed nothing on plain
 ground, so one trial a terrain is enough and a stamp needs no alignment.
 
+*Sliced sides* (`cut`): `CUT_RUN` (2) or more joins in a row on one side that show on the best ground (`plainFit().where`)
+and, where the blend stood, showed too or met empty ground or the map's edge. The share of joins misses these: in the
+eval (24 December 2026) a 4 × 5 rock with 2 of 18 joins showing was called whole and stamped three times, its right side a
+straight slice, since a palette's panel ended there. Over Falkoner's Jungle maps it marks 8 of 460 clean blends, 75 of
+149 with some seams and 746 of 997 fragments; on a sheet of 30 marked and 30 not, the marked ones end in straight cuts.
+A run that shows only on the plain ground is a poor fit and is not marked.
+
 *Laying one*: `tx.placeBlock` (holes skipped, ISOM untouched); `blendFit` says what it would write, what falls off the
 map, which cells are a placed doodad's, and how many tiles that are not plain ground it `covers` or stands `against`;
-`clearPlace` finds the nearest place where it and its rim are all plain ground of its kind; `rimSeams` counts the joins
+`clearPlace` finds the nearest place where it and its rim are all plain ground of its kind; `rimJoins` lists and `rimSeams` counts the joins
 with the ground that show. The command-line side
 is in `cli-map-edit.md` (`stamp_blend`) and `cli-mcp.md` (`map_terrain_blends`). Seen on a fresh Jungle map: blends
 listed as sitting cleanly (0–3 of 50–70 joins) lay without a visible cut on painted Dirt and High Dirt; one listed at 28

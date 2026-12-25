@@ -1,6 +1,8 @@
 /** The eval's starting maps, made fresh for every run, and what a check can ask of a map. */
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
+import { handLaidMask } from "../../src/editor/handBlends";
 import { validateScenario } from "../../src/editor/validate";
 import { countSeams, kindKey } from "../../src/editor/heal";
 import type { OpenedMap } from "../../src/editor/mapFile";
@@ -32,12 +34,12 @@ export async function flat(path: string, tileset: TilesetId = "jungle") {
 
 export async function lake(path: string, starcraft?: string, at = { x0: 22, y0: 22, x1: 42, y1: 42 }) {
   await flat(path);
-  await edit(path, [{ op: "paint_terrain", terrain: "Water", tiles: at, shape: "ellipse", seed: 3 }], starcraft);
+  await edit(path, [{ op: "paint_terrain", terrain: "Water", tiles: at, shape: "ellipse", roughness: 0, seed: 3 }], starcraft);
 }
 
 export async function plateau(path: string, starcraft?: string, tileset: TilesetId = "jungle") {
   await flat(path, tileset);
-  await edit(path, [{ op: "paint_terrain", terrain: "High Dirt", tiles: { x0: 20, y0: 16, x1: 44, y1: 40 }, shape: "ellipse", seed: 3 }], starcraft);
+  await edit(path, [{ op: "paint_terrain", terrain: "High Dirt", tiles: { x0: 20, y0: 16, x1: 44, y1: 40 }, shape: "ellipse", roughness: 0, seed: 3 }], starcraft);
 }
 
 export async function cliffs(path: string, starcraft?: string) {
@@ -48,7 +50,7 @@ export async function cliffs(path: string, starcraft?: string) {
 /** A winding river across, 6 tiles wide, splitting the two starts: not on a diagonal a bridge was drawn for. */
 export async function river(path: string, starcraft?: string) {
   await flat(path);
-  await edit(path, [{ op: "paint_terrain", terrain: "Water", shape: "path", width: 6, curve: true, seed: 3,
+  await edit(path, [{ op: "paint_terrain", terrain: "Water", shape: "path", width: 6, curve: true, roughness: 0, seed: 3,
     points: [{ x: 0, y: 28 }, { x: 20, y: 34 }, { x: 44, y: 30 }, { x: 64, y: 34 }] }], starcraft);
 }
 
@@ -69,6 +71,22 @@ export function fixture(name: string, path: string): boolean {
   return true;
 }
 
+/** Maps with hand-laid Jungle terrain, on this machine only (a folder in SCMJS_BLEND_MAPS): community maps, never committed. */
+const PALETTES = ["Random Jungle #4.scx", "Random Jungle #6.scx", "Random Jungle #10.scx", "Random Jungle #12.scm", "Jungle Custom Cliffs.scx"];
+export function palettes(dir: string): boolean {
+  const from = process.env.SCMJS_BLEND_MAPS ?? join(homedir(), "blend-maps", "sen", "falkoner", "Jungle");
+  if (!PALETTES.every((name) => existsSync(join(from, name)))) return false;
+  mkdirSync(join(dir, "palettes"), { recursive: true });
+  for (const name of PALETTES) copyFileSync(join(from, name), join(dir, "palettes", name));
+  return true;
+}
+
+/** The plateau with a ramp on its south side. */
+export async function rampedPlateau(path: string, starcraft?: string) {
+  await plateau(path, starcraft);
+  await edit(path, [{ op: "place_doodad", doodad: "ramp", points: [{ x: 32, y: 30 }, { x: 32, y: 48 }] }], starcraft);
+}
+
 /* ── Reading a map for the checks ── */
 
 export interface Doodad { id: number; kind: string | undefined; ramp: boolean; category: string | null; tileX: number; tileY: number; width: number; height: number; cx: number; cy: number }
@@ -83,6 +101,8 @@ export interface Probe {
   /** Terrain name → its letter, and the letters of high ground. */
   letter: Map<string, string>;
   high: Set<string>;
+  /** A byte per tile: 1 where the ground was laid by hand. */
+  handLaid: Uint8Array;
   seams: number;
   blank: number;
   errors: number;
@@ -115,7 +135,7 @@ export async function probe(path: string, starcraft?: string): Promise<Probe> {
       doc, bytes: input.bytes, width: scn.width, height: scn.height, rows: terrain.grid.rows,
       letter: new Map(terrain.terrains.map((r) => [r.name, r.letter])),
       high: new Set(terrain.terrains.filter((r) => r.height > 0).map((r) => r.letter)),
-      seams: countSeams(scn, ts), blank: scn.tiles.filter((t) => t === 0).length,
+      handLaid: handLaidMask(scn, ts), seams: countSeams(scn, ts), blank: scn.tiles.filter((t) => t === 0).length,
       errors: validateScenario(scn).filter((i) => i.level === "error").length,
       doodads, starts: startPlaces(doc), files: { tileset: ts, units: api.data.units(), speeds: null },
       kinds: Array.from(scn.tiles, (t) => kindKey(ts, t)), png,

@@ -22,7 +22,7 @@ import { loadMapInput, readInput } from "../cli/src/files";
 import { editMap, needsGame, parseEdits, printEdits } from "../cli/src/mapedit";
 import { createMcpServer } from "../cli/src/mcp";
 import { runOnMap } from "../cli/src/run";
-import { freeformStroke, listDoodads, listTerrain, printDoodads, printTerrain, seeded } from "../cli/src/terrain";
+import { freeformStroke, listDoodads, listTerrain, naturalRoughness, printDoodads, printTerrain, seeded } from "../cli/src/terrain";
 import { compareScores, crossings, explainRank, variant } from "../cli/src/terrainsearch";
 import { CliError, visible } from "../cli/src/ui";
 import { testMap } from "./support/maps";
@@ -90,6 +90,17 @@ describe("terrain and doodad edits: the list", () => {
     expect(() => freeformStroke({ shape: "polygon", points, width: 3 }, 32, 32)).toThrow(/Only a path/);
     expect(() => freeformStroke({ shape: "path", points }, 16, 16)).toThrow(/outside/);
     expect(() => freeformStroke({ shape: "path", points: [points[0], points[0]] }, 32, 32)).toThrow(/differ/);
+  });
+
+  it("roughens by size: more on a large shape, little on a narrow path, none on a rect", () => {
+    const cells = (n: number) => ({ x0: 0, y0: 0, x1: n, y1: n });
+    expect(naturalRoughness({}, cells(40))).toBe(0);
+    expect(naturalRoughness({ shape: "ellipse" }, cells(8))).toBe(2);
+    expect(naturalRoughness({ shape: "ellipse" }, cells(200))).toBe(8);
+    const square = [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 20 }, { x: 0, y: 20 }];
+    expect(naturalRoughness({ shape: "polygon", points: square }, cells(64))).toBe(4);
+    const line = [{ x: 0, y: 0 }, { x: 20, y: 0, width: 3 }];
+    expect(naturalRoughness({ shape: "path", points: line, width: 12 }, cells(64))).toBe(0.5);
   });
 
   it("tapers a path, curves through its waypoints and varies the edges reproducibly", () => {
@@ -314,7 +325,7 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
 
   it("places a ramp where one fits, lists it, and takes it away again", async () => {
     const path = await fresh();
-    const plateau = { op: "paint_terrain", terrain: "High Dirt", tiles: { x0: 20, y0: 16, x1: 44, y1: 40 }, shape: "ellipse" };
+    const plateau = { op: "paint_terrain", terrain: "High Dirt", tiles: { x0: 20, y0: 16, x1: 44, y1: 40 }, shape: "ellipse", roughness: 0 };
     // On flat Dirt no ramp fits, and the list is all or nothing: the plateau is not painted either.
     const before = readFileSync(path);
     const nowhere = await failure(edit(path, [plateau, { op: "place_doodad", doodad: "ramp", tileX: 2, tileY: 2 }]));
@@ -452,7 +463,7 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
   it("roughens the edge of an ellipse, says how far the water reaches, and names fields a rect cannot take", async () => {
     const [a, b] = [await fresh(), await fresh()];
     const lake = { op: "paint_terrain", terrain: "Water", shape: "ellipse", tiles: { x0: 24, y0: 24, x1: 40, y1: 40 } };
-    const smooth = (await edit(a, [lake])).edits[0] as { extent: { across: number; down: number; x0: number } };
+    const smooth = (await edit(a, [{ ...lake, roughness: 0 }])).edits[0] as { extent: { across: number; down: number; x0: number } };
     const rough = (await edit(b, [{ ...lake, roughness: 3, seed: 4 }])).edits[0] as { extent: { across: number; down: number } };
     // Measured as map_terrain's grid reads it: a 16-tile ellipse's diamonds and shore reach a little past the area.
     expect(smooth.extent.across).toBeGreaterThanOrEqual(16);
@@ -461,6 +472,34 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
     expect(rough.extent.across).toBeLessThanOrEqual(28);
     const stray = await failure(edit(a, [{ ...lake, width: 4 }]));
     expect(stray.message).toMatch(/`width` shape a path or polygon\. A rect or ellipse is its area, with `roughness` to vary its edge\./);
+  });
+
+  it("gives an ellipse a natural edge of about its size unless told otherwise, and leaves a rect exact", async () => {
+    const tiles = { x0: 16, y0: 16, x1: 48, y1: 48 };
+    const paint = async (stroke: object) => {
+      const path = await fresh();
+      const { extent } = (await edit(path, [{ op: "paint_terrain", terrain: "Water", tiles, ...stroke }])).edits[0] as { extent: { across: number; down: number } };
+      return { extent, laid: Array.from((await open(path)).doc.scenario.tiles) };
+    };
+    const exact = await paint({ shape: "ellipse", roughness: 0 });
+    const shores = [];
+    for (const seed of [1, 2, 3]) shores.push(await paint({ shape: "ellipse", seed }));
+    for (const { extent, laid } of shores) {
+      expect(laid).not.toEqual(exact.laid);
+      expect(Math.max(extent.across, extent.down)).toBeLessThanOrEqual(40);
+      expect(Math.min(extent.across, extent.down)).toBeGreaterThanOrEqual(20);
+    }
+    expect(shores[0].laid).not.toEqual(shores[1].laid);
+    expect((await paint({ shape: "rect" })).laid).toEqual((await paint({ shape: "rect", roughness: 0 })).laid);
+  }, 30_000);
+
+  it("keeps a rough rect full along the map's own edge", async () => {
+    const path = await fresh();
+    await edit(path, [{ op: "paint_terrain", terrain: "Water", tiles: { x0: 0, y0: 0, x1: 64, y1: 24 }, roughness: 4 }]);
+    const { tiles } = (await open(path)).doc.scenario;
+    const edge = Array.from({ length: 64 }, (_, x) => tiles[x] >> 4);
+    const away = Array.from({ length: 64 }, (_, x) => tiles[8 * 64 + x] >> 4);
+    expect(new Set(edge)).toEqual(new Set(away));
   });
 
   it("spares placed scenery under a plain rectangle stroke, not only under paths", async () => {
@@ -581,7 +620,7 @@ describe.skipIf(!copy)("terrain and doodads laid with a copy of the game", () =>
       const { client, call } = await connected();
       try {
         const path = await fresh();
-        const river = { op: "paint_terrain", terrain: "Water", shape: "path", width: 8, points: [{ x: 0, y: 32 }, { x: 64, y: 32 }] };
+        const river = { op: "paint_terrain", terrain: "Water", shape: "path", width: 8, roughness: 0, points: [{ x: 0, y: 32 }, { x: 64, y: 32 }] };
         const routes = [18, 46].map((x) => ({ from: { x, y: 16 }, to: { x, y: 48 }, minWidth: 2 }));
         const west = { ...river, terrain: "Dirt", width: 10, points: [routes[0].from, routes[0].to] };
         const args = { path, edits: [river, west], routes };

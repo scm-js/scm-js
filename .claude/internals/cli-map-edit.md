@@ -142,14 +142,22 @@ inverted and off-map refused), `unitsWhere`.
   changes and skipped pins. The same seed (default 1) reproduces the footprint and individual tile IDs.
 - **Paths and polygons** filter the same diamonds in `strokeDiamonds` before cover and symmetry. A path
   interpolates width along segments, optionally sampled from a Catmull-Rom curve. A polygon uses the
-  even-odd rule. Seeded edge variation uses the existing noise function. `tx.paintIsomDiamonds` can
+  even-odd rule. Seeded edge variation is `wander`, below. `tx.paintIsomDiamonds` can
   combine the pin mask with placed doodad tiles for a stroke, leaving the stored pin mask untouched.
   `map_edit` asks for that on every shape: painting a rect over a doodad wrote its tiles and stranded the
   record (the doodad without its picture). `remove_doodads` first is how to paint there.
 - **`roughness` on any shape** (from the terrain eval: 5 of 18 first calls put it on an ellipse and were refused).
   A rect or ellipse with it filters the diamonds of the area grown by the roughness by a signed edge distance
-  (the ellipse's scaled by its mean radius, the rect's to its nearest side) against the same seeded noise as paths;
-  without it an ellipse is exactly the old filter. `points`, `width` and `curve` on a rect or ellipse are refused by name.
+  (the ellipse's scaled by its mean radius, the rect's to its nearest side; a side on the map's edge has none) against
+  `wander`, broad noise (a third of the shape across) with fine noise over it. `points`, `width` and `curve` on a rect
+  or ellipse are refused by name.
+- **Natural by default** (`naturalRoughness`, applied in `map_edit`'s paint, not in `strokeDiamonds`): an ellipse gets
+  a quarter of its mean side in roughness (at most 8), a polygon a fifth, a path a sixth of its narrowest width (at
+  most 1.5). The eval passed 17 of 18 with lakes that were perfect hexagons: the agent left `roughness` out of half its
+  shapes, and at 4 tiles the old single fine noise still left a hexagon. `inward` lets bays cut in by all of it and
+  headlands reach out by a third; symmetric, a 24-tile lake came out 33 across. A rect stays exact because agents lay
+  rects side by side, and rough ones would leave gaps. What needs its size gives `roughness: 0`: the crossing repairs
+  (`terrainsearch.ts`), the bridge channel (which calls `strokeDiamonds` itself), the eval's starting maps.
 - **`extent`** on each `paint_terrain` result (`terrainExtent`): the painted terrain's bounds and widest runs across and
   down, by `api.terrain.terrainAt` as `map terrain` reads it, so a 16-tile ellipse of Water measures about 20 (its
   diamonds and shore). The eval's agent painted a 10-tile lake and called it 16: it had no measure.
@@ -189,7 +197,7 @@ inverted and off-map refused), `unitsWhere`.
   not pinned, not a doodad's and not another stamp's go through `tx.healPatches`; the blend's own cells never do, here
   or in a plan's heal. The result carries `joins`, `rimSeams` before and after, `healed`, `pinned` and both grounds;
   the line warns when the ground differs from the blend's best, when the blend is a `fragment` (over a quarter of its joins
-  show on its own best ground), and on a `collision`: it covers tiles that are not plain ground, or stands against some
+  show on its own best ground), when it was sliced along a side in its own map (`cut`, terrain.md), and on a `collision`: it covers tiles that are not plain ground, or stands against some
   with more joins showing than on plain ground. Seams alone missed this: an outcrop that cut a plateau's corner off showed
   13 of 72 joins and was reported as fine. `clear` is the nearest `clearPlace` outside `occupied` (`decoration.ts`: pins,
   doodads, units, starts; walks are left to the plan's checks). It is

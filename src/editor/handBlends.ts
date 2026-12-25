@@ -53,9 +53,19 @@ export interface HandBlend extends TileBlock {
   ground: number | null;
   joins: number;
   shows: number;
+  /**
+   * The sides it was already sliced along where it was cut from, and still shows it on its best ground:
+   * a rock that ran into a palette panel's edge. Told from a straight run of joins, since a short cut is
+   * a small share of them all.
+   */
+  cut: Side[];
   /** Tiles of its rim that are off the map or empty: a piece shown on its own in a palette map. */
   open: number;
 }
+
+export type Side = "left" | "top" | "right" | "bottom";
+/** Joins in a row, along one straight side, that make a cut rather than a rough spot. */
+export const CUT_RUN = 2;
 
 /** Hand-laid ground too large to be one blend: where it is, for a window to be taken from it. */
 export interface BlendField {
@@ -136,6 +146,8 @@ export interface PlainFit {
   /** Joins between the block and the ground beside it, and those of them that show. */
   joins: number;
   shows: number;
+  /** Those that show: the block's cell (row by row) and the side of it. */
+  where: { cell: number; side: Side }[];
 }
 
 /**
@@ -168,8 +180,11 @@ export function plainFit(ts: Tileset, block: TileBlock): PlainFit | null {
     const inside = new Set(cells);
     let joins = 0;
     for (const at of cells) for (const other of [at - 1, at + 1, at - width, at + width]) if (!inside.has(other)) joins++;
-    const shows = rimSeams({ width, height, tiles }, ts, cells);
-    if (!best || shows < best.shows) best = { ground, joins, shows };
+    const seen = rimJoins({ width, height, tiles }, ts, cells);
+    if (!best || seen.length < best.shows) {
+      const where = seen.map(({ at, side }) => ({ cell: (((at / width) | 0) - 1) * block.cols + (at % width) - 1, side }));
+      best = { ground, joins, shows: seen.length, where };
+    }
   }
   return best;
 }
@@ -213,9 +228,16 @@ function describe(scn: Laid, ts: Tileset, cells: readonly number[], enclosed = 0
   }
   for (const at of rim) if (!drawn(ts, tiles[at])) open++;
   const fit = plainFit(ts, { cols, rows, ids });
+  // Sliced where it stood as well as where it is laid: a join that shows only on the plain ground is a poor fit, not a cut.
+  const sliced = new Set(rimJoins(scn, ts, cells).map((j) => `${j.side}:${j.at}`));
+  const step = { left: -1, right: 1, top: -width, bottom: width };
+  const cut = cutSides((fit?.where ?? []).map(({ cell, side }) => ({ x: cell % cols, y: (cell / cols) | 0, side })).filter(({ x, y, side }) => {
+    const at = (y0 + y) * width + x0 + x, nx = x0 + x + (side === "left" ? -1 : side === "right" ? 1 : 0), ny = y0 + y + (side === "top" ? -1 : side === "bottom" ? 1 : 0);
+    return nx < 0 || ny < 0 || nx >= width || ny >= height || !drawn(ts, tiles[at + step[side]]) || sliced.has(`${side}:${at}`);
+  }));
   return {
     id: nameOf(cols, rows, ids), x: x0, y: y0, cols, rows, ids, cells: cells.length, doodadTiles, edgeTiles, enclosed, blocked, partlyBlocked, heights, seams,
-    ground: fit?.ground ?? null, joins: fit?.joins ?? 0, shows: fit?.shows ?? 0, open,
+    ground: fit?.ground ?? null, joins: fit?.joins ?? 0, shows: fit?.shows ?? 0, cut, open,
   };
 }
 
@@ -480,20 +502,36 @@ export function clearPlace(scn: Laid, ts: Tileset, blend: TileBlock, x: number, 
   return best;
 }
 
-/** Joins between the blend's cells and the ground beside them that show, each once. */
-export function rimSeams(scn: Pick<Scenario, "width" | "height" | "tiles">, ts: Tileset, cells: readonly number[]): number {
+/** Joins between the blend's cells and the ground beside them that show, each once: the blend's cell and its side. */
+export function rimJoins(scn: Pick<Scenario, "width" | "height" | "tiles">, ts: Tileset, cells: readonly number[]): { at: number; side: Side }[] {
   const { width, height, tiles } = scn;
   const inside = new Set(cells);
   const megatile = (at: number) => megatileForTile(ts, tiles[at]);
   // Empty ground beside the blend is no join: there is no picture to meet.
   const shows = (a: number, side: "right" | "bottom", b: number) => megatile(a) > 0 && megatile(b) > 0 && seamStep(ts, megatile(a), side, megatile(b)) > SEAM_SHOWS;
-  let seams = 0;
+  const out: { at: number; side: Side }[] = [];
   for (const at of cells) {
     const x = at % width, y = (at / width) | 0;
-    if (x > 0 && !inside.has(at - 1) && shows(at - 1, "right", at)) seams++;
-    if (x + 1 < width && !inside.has(at + 1) && shows(at, "right", at + 1)) seams++;
-    if (y > 0 && !inside.has(at - width) && shows(at - width, "bottom", at)) seams++;
-    if (y + 1 < height && !inside.has(at + width) && shows(at, "bottom", at + width)) seams++;
+    if (x > 0 && !inside.has(at - 1) && shows(at - 1, "right", at)) out.push({ at, side: "left" });
+    if (x + 1 < width && !inside.has(at + 1) && shows(at, "right", at + 1)) out.push({ at, side: "right" });
+    if (y > 0 && !inside.has(at - width) && shows(at - width, "bottom", at)) out.push({ at, side: "top" });
+    if (y + 1 < height && !inside.has(at + width) && shows(at, "bottom", at + width)) out.push({ at, side: "bottom" });
   }
-  return seams;
+  return out;
+}
+
+/** How many of a blend's joins with the ground beside it show. */
+export function rimSeams(scn: Pick<Scenario, "width" | "height" | "tiles">, ts: Tileset, cells: readonly number[]): number {
+  return rimJoins(scn, ts, cells).length;
+}
+
+/** The sides with `CUT_RUN` or more of these joins in a row. */
+function cutSides(joins: readonly { x: number; y: number; side: Side }[]): Side[] {
+  const has = new Set(joins.map((j) => `${j.side}:${j.x},${j.y}`));
+  const cut = new Set<Side>();
+  for (const { x, y, side } of joins) {
+    const [dx, dy] = side === "left" || side === "right" ? [0, 1] : [1, 0];
+    if (Array.from({ length: CUT_RUN }, (_, n) => has.has(`${side}:${x + dx * n},${y + dy * n}`)).every(Boolean)) cut.add(side);
+  }
+  return [...cut].sort();
 }

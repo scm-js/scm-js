@@ -365,8 +365,9 @@ compiled-in copy and the pinned default are one plugin, not three.
 `plugins/`, where `builtin.ts` compiles it into the bundle. Every build does this, so a
 first visit loads no compiler and makes no third-party requests. The script runs from
 `predev`, `prebuild` and the desktop build, fetches only what is not already there at the
-pinned version, and uses `GITHUB_TOKEN` when set to stay off the anonymous rate limit. A
-directory it wrote carries a `vendored.json`; one you put there by hand is left alone.
+pinned version, and uses `GITHUB_TOKEN` when set to stay off the anonymous rate limit.
+When GitHub is busy or the connection drops it tries a file up to five times. A directory
+it wrote carries a `vendored.json`; one you put there by hand is left alone.
 
 ```sh
 npm run vendor:plugins             # bring plugins/ up to date

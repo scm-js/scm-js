@@ -1148,7 +1148,7 @@ const STREAM_PACE = 1.5;
 const ASK = "Make this a four-player madness map: a camp in each corner, Marines that spawn and charge the middle, kills pay minerals, last base standing wins.";
 
 /** The Monaco the TrigScript plugin loads (its `DIST_TAG`): importing the same address reaches the same editor. */
-const MONACO = "https://cdn.jsdelivr.net/gh/scm-js/plugin-trigscript@monaco-0.56.0-3/dist/monaco.js";
+const MONACO = "https://cdn.jsdelivr.net/gh/scm-js/plugin-trigscript@monaco-0.56.0-4/dist/monaco.js";
 /** The API Playground imports the same bundle under its own name, so its editor is a separate instance. */
 const PLAYGROUND_MONACO = `${MONACO}?instance=playground`;
 

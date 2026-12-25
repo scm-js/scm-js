@@ -77,10 +77,14 @@ editor. `tests/plugin-network.test.ts` is the deliberate replacement (real fetch
 and `import()` through `data:` URLs in Node; `describe.skipIf` unless
 `SCMJS_NETWORK_TESTS=1`), run by build.yml's Web job and release.yml's pre-flight — neither
 of which gains a dependency, since the build already needs GitHub to vendor.
-`tests/vendor-plugins.test.ts` pins the parse, the file filter, the rule that no default
-may be unpinned, and the retries: `get` tries five times on a 408, 429, 5xx or a dropped
-connection, because over a thousand fetches one by one met `503 Backend.max_conn reached` from
-raw.githubusercontent.com twice in a day (2026-12-25). A 404 fails at once: the pin is wrong.
+`tests/vendor-plugins.test.ts` pins the parse, the file filter and the rule that no default
+may be unpinned. Every build-time download goes through `scripts/lib/download.mjs`
+(`tests/download.test.ts`): five tries on a 408, 429, 5xx or a dropped connection, because
+raw.githubusercontent.com answers `503 Backend.max_conn reached` now and then. On 2026-12-25 it
+stopped the vendoring twice, then the 0.22.0 release twice (the plugin runtimes, then Node's
+licence in `build-cli-binary.mjs`). A 404 fails at once: the pin is wrong. A new script that
+fetches should use it too; `keep-old-assets.mjs` does not, as a file it misses is left out and
+the nightly job checks out that script alone.
 A default's *runtime* — files it fetches at run time, not source — is the separate step
 `scripts/bundle-plugin-runtimes.mjs`, desktop and container only; see `desktop-releases.md`.
 

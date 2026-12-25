@@ -46,6 +46,7 @@
  */
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { download } from "./lib/download.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const DEFAULTS = resolve(root, "src/plugins/defaults.ts");
@@ -95,33 +96,6 @@ const headers = { "user-agent": "scm-js vendor-plugins" };
 const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
 if (token) headers.authorization = `Bearer ${token}`;
 
-/** The waits before each further try, in ms: five tries over about fifteen seconds. */
-const RETRY_WAITS = [1000, 2000, 4000, 8000];
-/** Answers that may be different a moment later. A 404 is not one: the tag or the file is not there. */
-const passing = (status) => status === 408 || status === 429 || status >= 500;
-
-/**
- * Fetch `url`, trying again when the server is busy or the connection drops. A build asks GitHub for over a thousand
- * files, one after another, so a single `503 Backend.max_conn reached` used to fail it. The body is read
- * inside the try, since a connection can drop there too.
- */
-export async function get(url, kind = "text", { fetch = globalThis.fetch, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log } = {}) {
-  for (let tried = 0; ; tried++) {
-    let problem;
-    try {
-      const res = await fetch(url, { headers });
-      if (res.ok) return kind === "json" ? await res.json() : Buffer.from(await res.arrayBuffer());
-      problem = new Error(`${res.status} ${res.statusText} fetching ${url}`);
-      if (!passing(res.status)) problem.final = true;
-    } catch (err) {
-      problem = new Error(`${err instanceof Error ? err.message : err} fetching ${url}`, { cause: err });
-    }
-    if (problem.final || tried >= RETRY_WAITS.length) throw problem;
-    log(`  ${problem.message}; trying again in ${RETRY_WAITS[tried] / 1000} s`);
-    await wait(RETRY_WAITS[tried]);
-  }
-}
-
 /** What a directory was last vendored from, or null when it holds no copy of ours. */
 async function vendoredSpec(dir) {
   try {
@@ -143,7 +117,7 @@ async function vendorOne({ spec }, outRoot, log, force) {
     log(`  ${dirNameFor(gh.repo).padEnd(18)} ${gh.ref.padEnd(8)} already here`);
     return { spec, dir: dirNameFor(gh.repo), files: 0, bytes: 0, skipped: true };
   }
-  const tree = await get(`https://api.github.com/repos/${gh.owner}/${gh.repo}/git/trees/${encodeURIComponent(gh.ref)}?recursive=1`, "json");
+  const tree = await download(`https://api.github.com/repos/${gh.owner}/${gh.repo}/git/trees/${encodeURIComponent(gh.ref)}?recursive=1`, { kind: "json", headers });
   if (tree.truncated) throw new Error(`${spec}: GitHub truncated the file list; the repository is too large to vendor this way.`);
   const under = gh.dir ? `${gh.dir.replace(/^\/+|\/+$/g, "")}/` : "";
   const files = tree.tree
@@ -156,7 +130,7 @@ async function vendorOne({ spec }, outRoot, log, force) {
   await rm(dir, { recursive: true, force: true });
   let bytes = 0;
   for (const f of files) {
-    const body = await get(`https://raw.githubusercontent.com/${gh.owner}/${gh.repo}/${gh.ref}/${f.path}`);
+    const body = await download(`https://raw.githubusercontent.com/${gh.owner}/${gh.repo}/${gh.ref}/${f.path}`, { headers });
     const target = resolve(dir, f.rel);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, body);
@@ -174,7 +148,7 @@ async function vendorOne({ spec }, outRoot, log, force) {
  * one — a plugin dropped from the defaults, or a version left behind by a pin that moved.
  * A directory without a `vendored.json` was put there by hand and is left alone.
  *
- * Throws when a file cannot be had (`get` tries again first), and the build stops with it: a bundle quietly missing the
+ * Throws when a file cannot be had (`download` tries again first), and the build stops with it: a bundle quietly missing the
  * plugins it is supposed to have is exactly the silence this whole change is against.
  */
 export async function vendorPlugins({ outRoot = resolve(root, "plugins"), log = console.log, force = false } = {}) {

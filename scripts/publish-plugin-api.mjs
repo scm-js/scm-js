@@ -54,6 +54,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { generate, nextVersion, PACKAGE_NAME, writePluginApi } from "./build-plugin-types.mjs";
+import { download } from "./lib/download.mjs";
 
 const REPO = "scm-js/plugin-api";
 const REGISTRY = "https://registry.npmjs.org";
@@ -80,11 +81,13 @@ export function remoteUrl(repo, token, ssh = false) {
 
 /** The newest published version, or null when the package is not on the registry yet. */
 export async function publishedVersion(registry = REGISTRY, name = PACKAGE_NAME) {
-  const res = await fetch(`${registry}/${name.replace("/", "%2f")}`, { headers: { accept: "application/json" } });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText} asking ${registry} for ${name}`);
-  const body = await res.json();
-  return body["dist-tags"]?.latest ?? null;
+  try {
+    const body = await download(`${registry}/${name.replace("/", "%2f")}`, { kind: "json", headers: { accept: "application/json" } });
+    return body["dist-tags"]?.latest ?? null;
+  } catch (err) {
+    if (err.status === 404) return null;
+    throw err;
+  }
 }
 
 async function main(argv) {

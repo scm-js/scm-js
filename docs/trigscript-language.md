@@ -1046,9 +1046,10 @@ pixels), `moveTarget` (the unit its movement was last aimed at, kept after the o
 until its next command, or `null`), `orderState` (how far it has got with its order, from
 0 as the order starts; what each number means is the order's own), `queuedOrders` (how
 many orders wait behind the one it is doing, such as those a shift-click adds),
-`acidSpores` (0 to 9), `opticalFlare` (whether it is blinded) and `inTransport`.
-Remastered does not let a map write these: writing a position ends the game with "EUD not
-supported", and a cloak write has no effect. The editor marks such a write as you type.
+`acidSpores` (0 to 9), `opticalFlare` (whether it is blinded), `morphingInto` (the type an
+Egg or another morphing unit will become) and `inTransport`. Remastered does not let a map
+write these: writing a position ends the game with "EUD not supported", and a cloak write
+has no effect. The editor marks such a write as you type.
 
 `orderTarget` is gone once the order ends. `moveTarget` stays until the unit's next
 command, so it still names the unit a worker was sent to after the worker has arrived and
@@ -1062,6 +1063,18 @@ on.order((u, order) => {
   }
 });
 ```
+
+`morphingInto` is set as soon as a unit starts to morph. It works for an Egg, a Lurker
+Egg, a Cocoon, and a building that becomes another, such as a Hatchery becoming a Lair:
+
+```ts
+on.morphed(units.ZergEgg, (egg) => {
+  if (egg.morphingInto == units.ZergMutalisk) print("A Mutalisk is on its way");
+});
+```
+
+For every other unit, `morphingInto` is `units.None`. That includes a Barracks while it
+trains a Marine. `units.None` is only for comparing: `createUnit` does not accept it.
 
 `a.distanceTo(b)` is how far apart two units are, in pixels, as the game measures a
 weapon's or a spell's range: from the edge of one to the edge of the other, 0 when they
@@ -1563,13 +1576,13 @@ for each, with an example and everything it holds.
 | [`trigscript/fog`](trigscript-library.md#fog) | Pictures and videos drawn in the fog of war |
 | [`trigscript/screen`](trigscript-library.md#screen) | A grid of pixels on the map and the minimap |
 | [`trigscript/music`](trigscript-library.md#music) | Instruments, patterns and songs |
-| [`trigscript/workers`](trigscript-library.md#workers) | New workers rallied to minerals or gas start gathering |
+| [`trigscript/workers`](trigscript-library.md#workers) | New workers rallied to minerals or gas start gathering, and idle workers get a light |
 | [`trigscript/spells`](trigscript-library.md#spells) | Medics that cast Restoration on their own |
 
-`fog`, `screen` and `cutscene` each take one of the map's first 63 locations that the map
-does not use, with `reserveLocation(why)`. A script of your own can call it too: the
-location is chosen when the script is built, and the reason shows with the map's
-requirements.
+`fog`, `screen`, `cutscene` and `markIdleWorkers()` each take one of the map's first 63
+locations that the map does not use, with `reserveLocation(why)`. A script of your own can
+call it too: the location is chosen when the script is built, and the reason shows with
+the map's requirements.
 
 ### Libraries from other plugins
 

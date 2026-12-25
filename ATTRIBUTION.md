@@ -23,7 +23,9 @@ project code and the assets the project has the right to license.
 - **Screenshots.** The pictures in `docs/images/` show the editor with Blizzard's own
   maps open (Big Game Hunters, Binary Burghs, Crescent Moon and Ground Zero, from the
   game's Maps folder), so they contain Blizzard's terrain and unit art. They document the
-  editor and are not offered as reusable assets.
+  editor and are not offered as reusable assets. The recording of an idle SCV
+  (`trigscript-idle-workers.webp`) was made by
+  [mstephenhunt](https://github.com/mstephenhunt), who wrote the feature it shows.
 - **Showcase maps.** The maps offered for download in `docs/images/` beside the
   TrigScript guide's Showcase are built from scripts in the TrigScript repository. Their
   sound is made by the scripts, except in the Für Elise map, whose piano is rendered from

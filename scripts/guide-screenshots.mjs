@@ -1329,7 +1329,7 @@ function driver(page, mock, other) {
      */
     async monaco(fn, args = {}) {
       await page.evaluate(async ({ src, args }) => {
-        const monaco = await import("https://cdn.jsdelivr.net/gh/scm-js/plugin-trigscript@monaco-0.56.0-3/dist/monaco.js");
+        const monaco = await import("https://cdn.jsdelivr.net/gh/scm-js/plugin-trigscript@monaco-0.56.0-4/dist/monaco.js");
         const ed = monaco.editor.getEditors()[0];
         Object.assign(globalThis, args);
         new Function("monaco", "ed", `(${src})(monaco, ed)`)(monaco, ed);
@@ -1338,7 +1338,7 @@ function driver(page, mock, other) {
     /** `monaco`, against the API Playground's own copy of Monaco (it imports the same bundle under `?instance=playground`). */
     async playground(fn, args = {}) {
       await page.evaluate(async ({ src, args }) => {
-        const monaco = await import("https://cdn.jsdelivr.net/gh/scm-js/plugin-trigscript@monaco-0.56.0-3/dist/monaco.js?instance=playground");
+        const monaco = await import("https://cdn.jsdelivr.net/gh/scm-js/plugin-trigscript@monaco-0.56.0-4/dist/monaco.js?instance=playground");
         const ed = monaco.editor.getEditors().find((e) => e.getModel()?.uri.toString() === "file:///snippet.ts");
         Object.assign(globalThis, args);
         new Function("monaco", "ed", `(${src})(monaco, ed)`)(monaco, ed);

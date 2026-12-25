@@ -35,16 +35,17 @@ language](trigscript-language.md) guide.
 | [`trigscript/fog`](#fog) | The fog of war as a picture: discs, rectangles, pictures, columns, videos |
 | [`trigscript/screen`](#screen) | A grid of pixels shown on the map and the minimap as units |
 | [`trigscript/music`](#music) | Instruments, patterns and songs, played note by note or mixed when the script is built |
-| [`trigscript/workers`](#workers) | New workers rallied to minerals or gas start gathering as they come out |
+| [`trigscript/workers`](#workers) | New workers rallied to minerals or gas start gathering, and idle workers get a light above them |
 | [`trigscript/spells`](#spells) | Medics that cast Restoration on their own |
 
 Other plugins can provide libraries of their own; see [Libraries from other
 plugins](#libraries-from-other-plugins).
 
 Some modules need something from the map, and they say so on their pages. `fog`, `screen`
-and `cutscene` each take one of the map's first 63 locations that the map does not use.
-The reason each location was taken shows with the map's requirements. `fog` uses eleven
-flying hero unit types as its brushes, and `screen` needs players set up for its colours.
+and `cutscene` each take one of the map's first 63 locations that the map does not use,
+and so does `markIdleWorkers()` from `workers`. The reason each location was taken shows
+with the map's requirements. `fog` uses eleven flying hero unit types as its brushes, and
+`screen` needs players set up for its colours.
 
 **With a mod.** While the editor draws from a mod's data set, the examples' unit names are
 the mod's: `units.Terran_Mason` rather than `units.TerranSCV` (see [With a
@@ -683,53 +684,72 @@ script plays reach the map, mixed into the sounds it makes.
 
 ## Workers
 
-`trigscript/workers` puts new workers to work. A worker rallied to a mineral field
-normally walks to it and stands there; with this module it starts mining as soon as it
-comes out.
+`trigscript/workers` has two functions. `autoMining()` makes new workers start gathering
+by themselves. `markIdleWorkers()` puts a light above every worker that has nothing to do.
+You can use either one alone, or both:
 
 ```ts
-import { autoMining } from "trigscript/workers";
+import { autoMining, markIdleWorkers } from "trigscript/workers";
 
-autoMining();   // at the top of the script: on for the whole game
+autoMining();
+markIdleWorkers();
 ```
 
-For every human player, a newly trained SCV or Probe, or a Drone hatched from a Larva,
-looks at the rally point of the building that made it:
+Put the calls at the top of a script, outside `program()`. Each stays on for the whole
+game. Calling one inside `program()` or a listener is an error, and calling it a second
+time does nothing.
 
-- On a mineral field, it mines that field.
-- On a finished Refinery, Extractor or Assimilator of its own player, it gathers gas from
-  it.
-- On a Refinery, Extractor or Assimilator of its own player that is still being built, it
-  walks there and waits, and gathers gas when the building is finished.
-- Anywhere else (the ground, a bare geyser, another player's gas building, a field mined
-  out), it walks to the rally point as it always has.
-
-On a mineral field or a finished gas building it acts once, as the worker comes out, so an
-order the player gives afterwards stands.
-
-**A gas building still being built.** A worker the player right-clicks onto their own gas
-building while it is going up waits the same way a rallied one does, so workers can be
-sent to the gas before it is ready. That holds for a worker right-clicked from right
-beside the building too, such as the Probe that has just placed an Assimilator. A waiting
-worker that is given another order, or stopped before it gets near the building, is left
-alone. An Assimilator is finished once it has warped in, not when its build time runs out.
-
-Computer players' workers and units made by Create Unit are left alone. When a field or a
-gas building is already busy, the game sorts it out, as it does when the player
-right-clicks it.
-
-**Where the call goes.** `autoMining()` makes a program, so the call goes at the top of a
-script, outside `program()`. Called inside `program()` or a listener, it is an error. Once
-is enough: a second call, in the same file or another, adds nothing.
-
-The order it gives is `u.gather(target)`, which a program of your own can give too ([What
-a unit can be told](trigscript-language.md#what-a-unit-can-be-told)). `gather` itself does
-not look at whose gas building it is or whether it is finished; `autoMining()` checks both
-before it gives the order.
+Both work for human players only, and only with the SCV, Probe and Drone. Workers that a
+mod adds are left alone.
 
 | Name | What it does |
 | --- | --- |
-| `autoMining()` | Turn auto-mining on for the whole game. At the top of a script only. |
+| `autoMining()` | New workers gather from the minerals or gas they are rallied to. |
+| `markIdleWorkers()` | A light shows above every idle worker. |
+
+### Auto-mining
+
+A worker rallied to a mineral field normally walks to it and stands there. With
+`autoMining()` it starts mining as soon as it comes out. What a new worker does depends on
+where its building is rallied:
+
+- To a mineral field: it mines that field.
+- To the player's own Refinery, Extractor or Assimilator: it gathers gas.
+- To one of these that is still being built: it walks there, waits, and starts gathering
+  when the building is finished.
+- Anywhere else, it walks to the rally point as usual. That includes a bare geyser,
+  another player's gas building, and a field that has been mined out.
+
+Players keep control of their workers. A worker that is given another order follows it.
+
+**Waiting for a gas building.** Players can also right-click workers onto their own gas
+building while it is being built, and those workers wait in the same way. This works for
+the Probe that has just placed an Assimilator, too. A worker that is given another order,
+or is stopped on the way, no longer waits. An Assimilator is finished once it has warped
+in.
+
+`autoMining()` does nothing with workers made by Create Unit. When a mineral field or gas
+building is already busy, a worker does what it would do after a right-click.
+
+Your own program can give the same order with `u.gather(target)` ([What a unit can be
+told](trigscript-language.md#what-a-unit-can-be-told)). `gather` does not check whose gas
+building it is or whether it is finished. `autoMining()` checks both.
+
+### Idle workers
+
+`markIdleWorkers()` puts a small orange light above every idle SCV, Probe and Drone. The
+light goes out when the worker gets something to do, and comes back when it is idle again.
+
+![An idle SCV has an orange light above it. When it is sent to a mineral field, the light goes out](images/trigscript-idle-workers.webp)
+
+A worker is idle when it stands still with no order: it has just been made, has finished
+what it was doing, or was told to stop. A worker on Hold Position is not idle, and neither
+is one inside a transport.
+
+- Everyone who can see the worker sees its light, including opponents.
+- The light does not reveal any of the map.
+- Do not use it in a map that draws with [`trigscript/fog`](#fog). The lights can leave
+  bright spots in the picture.
 
 ## Spells
 

@@ -267,6 +267,9 @@ read in the first effect pass is still null.
   sort every unit to find the topmost hit. And the canvas-size effect compares in whole
   device pixels: against `size.w * dpr` at 125% / 150% with an odd width it never matches,
   so every run of the effect — each commit, selection, palette pick — would reallocate the canvas.
+  `draw` returns at once when the view has no width *or* no height: both layers are canvases of
+  the view's size, and `drawImage` of an empty one throws an `InvalidStateError`, once a frame
+  while anything animates (0.21.0, a very short window).
 - `MapViewport.tsx` is a single canvas that draws terrain (atlas or fallback colours), overlays
   (grid, locations, start locations, brush ghost) and handles all mouse input for the active layer.
   The terrain blits go into a cached layer canvas (`GroundLayer`, `groundLayerRef`) that `draw`

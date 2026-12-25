@@ -101,6 +101,10 @@ both back to `auto` on `.scroller` with `addStyleTag`, and the styled scrollbar 
 everywhere. `--enable-features=OverlayScrollbar` emulates overlay scrollbars on Linux: the
 spec passes under it, and still fails (10) on rulers that run on.
 
+**`viewportSize.spec.ts` turns the fog on** because the terrain's layer, where the error it guards
+against was counted, is only drawn with game data. The fog's layer is the view's size too, and
+throws the same way.
+
 Timings on an M-series laptop: ~18 s; the two payload dialogs are skipped in both
 languages. `@playwright/test` is a devDependency; its `playwright` dependency is also what
 `scripts/guide-screenshots.mjs` imports (`sharp` is still `--no-save`).

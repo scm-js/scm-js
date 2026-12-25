@@ -249,7 +249,9 @@ check, import, `resolveActivate`) / `activate` (the plugin's own `activate`) / `
 `WorkerError` (its code threw: any `ErrorEvent`, since Chromium sends the same object on to the
 window and its target is no longer the worker) or `WorkerLoadError` (no script), else `Event`
 (all `object` in 0.21.0 and earlier); one crash of Monaco's TypeScript worker is a
-`WorkerError` and a `message-only`. Without a stack, `frame0` is the place the event names,
+`WorkerError` and a `message-only`. An `AggregateError` (Jotai's, from a store write whose
+listeners threw) is `AggregateError: TypeError`, with its first error's kind and stack
+(`firstError`); 0.21.0 and earlier sent the wrapper alone. Without a stack, `frame0` is the place the event names,
 the worker's own for an event thrown again (the ResizeObserver notice is a log warning and not counted
 from the release after 0.18.0, so a `ResizeObserver` row is from 0.18.0 or earlier) — and
 `frame0`…`frame5` from `stackProps` (and, for a render error, the catching boundary's

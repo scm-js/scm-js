@@ -29,7 +29,7 @@
  */
 
 import type { CountProps } from "../services/usage";
-import { countError, errorKind, messageKind } from "../services/usage";
+import { countError, errorKind, firstError, messageKind } from "../services/usage";
 
 export type LogLevel = "info" | "warn" | "error";
 
@@ -190,6 +190,7 @@ export const logWarn = (source: string, message: string, data?: LogData) => log(
  * An error, from an `Error` or from whatever was actually thrown. The message goes on the
  * entry and the stack beside it, so the panel can stay one line a row and the copy can
  * carry the part that identifies the bug. `counted` goes with the error's count (see `log`).
+ * An `AggregateError` gives the message and the stack of its first error, which say what threw.
  */
 export function logError(source: string, message: string, err?: unknown, data?: LogData, counted?: CountProps): void {
   logErrorAt(source, message, err, data, counted, placeOf(err));
@@ -197,8 +198,14 @@ export function logError(source: string, message: string, err?: unknown, data?: 
 
 /** `logError`, with a one-frame stack for the count when what was thrown has none of its own. */
 function logErrorAt(source: string, message: string, err: unknown, data: LogData | undefined, counted: CountProps | undefined, place: string | undefined): void {
-  const stack = err instanceof Error ? err.stack : undefined;
+  const stack = stackOf(err);
   log("error", source, withDetail(message, err), data, stack, err === undefined ? counted : { type: errorKind(err), ...counted }, { stack: stack ?? place });
+}
+
+/** An error's stack; an `AggregateError`'s first error's, or its own when that one has none. */
+function stackOf(err: unknown): string | undefined {
+  const first = firstError(err);
+  return (first instanceof Error ? first.stack : undefined) ?? (err instanceof Error ? err.stack : undefined);
 }
 
 /** Where an `error` event says its error was thrown, as a stack of one frame; nothing for any other value or an event without a place. */
@@ -229,7 +236,10 @@ export function logWindowError(e: Pick<ErrorEvent, "message" | "error" | "filena
 }
 
 function withDetail(message: string, err: unknown): string {
-  const detail = err === undefined ? "" : err instanceof Error || isErrorEvent(err) ? err.message : String(err);
+  const first = firstError(err);
+  const said = first === undefined ? "" : first instanceof Error || isErrorEvent(first) ? first.message : String(first);
+  const more = err instanceof AggregateError ? err.errors.length - 1 : 0;
+  const detail = more > 0 ? `${said} (and ${more} more)` : said;
   return detail && !message.includes(detail) ? `${message}: ${detail}` : message;
 }
 
@@ -244,7 +254,8 @@ const RENDER_LINES = 12;
  * a boundary that caught the error keeps it from ever reaching `window.onerror`.
  */
 export function logRenderError(message: string, err: unknown, componentStack?: string | null, data?: LogData): void {
-  const own = err instanceof Error && err.stack ? err.stack.split("\n").slice(0, RENDER_OWN_LINES) : [];
+  const stack = stackOf(err);
+  const own = stack ? stack.split("\n").slice(0, RENDER_OWN_LINES) : [];
   const inside = (componentStack ?? "").split("\n").map((l) => l.trim()).filter(Boolean)
     .slice(0, RENDER_LINES - own.length).map((l) => l.replace(/^at /, "in "));
   // The catching boundary's `surface` goes with the count as well: it is one of the editor's
@@ -253,7 +264,7 @@ export function logRenderError(message: string, err: unknown, componentStack?: s
   const counted: CountProps = { type: errorKind(err) };
   if (typeof data?.surface === "string") counted.surface = data.surface.slice(0, 100);
   log("error", "app", withDetail(message, err), data, [...own, ...inside].join("\n") || undefined, counted,
-    { stack: err instanceof Error ? err.stack : undefined, components: componentStack ?? undefined });
+    { stack, components: componentStack ?? undefined });
 }
 
 /** Everything held, oldest first. A fresh array; the ring is not exposed. */

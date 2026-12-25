@@ -1013,6 +1013,7 @@ const { sceneMap } = await import("./scripts/real.ts");
 const { A, C, Compare, Group, trigger } = await import("./src/sim/triggers/types.ts");
 const { gameCopyFiles } = await import("./src/exact/gameCopy.ts");
 const { readGameData, unitImage } = await import("./src/data/dat.ts");
+const { MissingFileError } = await import("./src/data/files.ts");
 const { Anim, readIScript } = await import("./src/data/iscript.ts");
 const { decode } = await import("./src/sim/iscript/opcodes.ts");
 const DEATHS = 0x58a364, IMAGES = 0x52f568, FIRST = 4980, LAST = 4999, FROM = 51, TO = 34;
@@ -1027,7 +1028,7 @@ writeFileSync(join(dir, "scene.chk"), sceneMap({ size: [64, 64], frames: 1, map:
 writeFileSync(join(dir, "rows.json"), JSON.stringify(rows));
 const files = (await gameCopyFiles(copy, new Uint8Array(readFileSync("data/lifted/interface.bin")))).files;
 const read = (p) => files.read(p.split("/").join("\\\\"));
-const data = readGameData({ read: (p) => { const b = read(p); if (!b) throw new Error("no " + p); return b; } });
+const data = readGameData({ read: (p) => { const b = read(p); if (!b) throw new MissingFileError(p); return b; } });
 const iscript = read("scripts\\\\iscript.bin");
 const script = readIScript(iscript).entries.get(data.images.iscript[unitImage(data, 0)]);
 let at = script.animations[Anim.GndAttkRpt], shot = false, changed = -1;

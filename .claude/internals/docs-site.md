@@ -127,6 +127,8 @@ fails on a picture the guide names that is not on disk. `scripts/guide-screensho
 regenerates them against the dev server and the fixture maps (Playwright and sharp,
 installed ad hoc, not dependencies — `docs/development.md#guide-screenshots`); re-run it
 when the chrome changes, and never commit a picture that shows anything but the editor.
+The exception is a picture of what a library draws in the game: `trigscript-idle-workers.webp` is seconds 7.6 to 14.2 of the
+recording in plugin-trigscript PR #106, an animated WebP (`ffmpeg -vf fps=10 -c:v libwebp_anim -quality 60 -loop 0`).
 `scripts/cli-screenshots.mjs` is its sibling for `docs/cli.md`'s `cli-*.webp`: it runs the built
 `scmjs` with `FORCE_COLOR=1`/`COLORTERM=truecolor` on `tests/maps/*`, maps `map generate` makes and the engine's
 replays, plays the output into a small terminal emulator (SGR, CR/LF, cursor up/down, `2K`, OSC/APC skipped; ▀▄█

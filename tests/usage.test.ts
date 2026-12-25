@@ -285,6 +285,16 @@ describe("error counts", () => {
     expect(errorKind("thrown text")).toBe("string");
   });
 
+  it("says what an AggregateError's first error was, through aggregates inside it", () => {
+    expect(errorKind(new AggregateError([new TypeError("x"), new RangeError("y")]))).toBe("AggregateError: TypeError");
+    expect(errorKind(new AggregateError([new AggregateError([new RangeError("y")])]))).toBe("AggregateError: RangeError");
+    expect(errorKind(new AggregateError(["thrown text"]))).toBe("AggregateError: string");
+    expect(errorKind(new AggregateError([]))).toBe("AggregateError");
+    const loop = new AggregateError([]);
+    loop.errors.push(loop);
+    expect(errorKind(loop)).toBe("AggregateError");
+  });
+
   it("adds mopaq's kind of error, from its fixed list, and never the detail naming the archive's files", async () => {
     const { MpqError } = await import("mopaq");
     expect(errorKind(new MpqError("HashTableFull", "no free slot in a hash table of 4 for staredit\\scenario.chk"))).toBe("MpqError: HashTableFull");
@@ -362,6 +372,25 @@ describe("error counts", () => {
       logWindowError(event("boom", new TypeError("boom")));
       expect(logEntries().map((e) => e.level)).toEqual(["error", "error"]);
       expect(waitingCounts().filter((l) => l.name === "error").map((l) => l.props?.type).sort()).toEqual(["TypeError", "cross-origin"]);
+    });
+
+    it("logs and counts an AggregateError as the first error it holds, with that error's stack", () => {
+      const inner = new TypeError("in My Secret Map.scx");
+      inner.stack = chrome;
+      const thrown = new AggregateError([inner, new Error("another")]);
+      thrown.stack = "AggregateError\n    at y (https://scmjs.dev/editor/assets/source-cvr-EkyH.js:2:1497)";
+      logWindowError(event("Uncaught AggregateError", thrown));
+      const [line] = waitingCounts().filter((l) => l.name === "error");
+      expect(line.props).toMatchObject({ step: "uncaught", type: "AggregateError: TypeError", frame0: "Ab editor/assets/index-B1x2.js:1:48211" });
+      expect(JSON.stringify(line.props)).not.toContain("Secret");
+      expect(logEntries()[0].message).toBe("Uncaught error: in My Secret Map.scx (and 1 more)");
+      expect(logEntries()[0].stack).toBe(chrome);
+
+      // Nothing to read in the first: the wrapper's own stack still says where.
+      const bare = new AggregateError(["oops"]);
+      bare.stack = thrown.stack;
+      logWindowError(event("Uncaught AggregateError", bare));
+      expect(waitingCounts().find((l) => l.props?.type === "AggregateError: string")?.props).toMatchObject({ frame0: "y editor/assets/source-cvr-EkyH.js:2:1497" });
     });
 
     describe("from a worker", () => {

@@ -90,7 +90,9 @@ export function useViewportDraw(state: ViewportState): { draw: () => void; inVie
   const draw = useCallback(() => {
     const scroller = scrollerRef.current;
     const canvas = canvasRef.current;
-    if (!scroller || !canvas || size.w === 0) return;
+    // With no width or no height (a very short window, panels that take the map's whole height)
+    // there is nothing to paint, and copying a layer of that size throws.
+    if (!scroller || !canvas || size.w === 0 || size.h === 0) return;
     const dpr = window.devicePixelRatio || 1;
     const sx = scroller.scrollLeft;
     const sy = scroller.scrollTop;

@@ -424,11 +424,25 @@ export function countError(props: CountProps, stack?: string, components?: strin
 }
 
 /**
+ * What went wrong, for an error that only gathers others: the first error an `AggregateError`
+ * holds (through any aggregates inside it), else `err` itself. Jotai throws one from a store
+ * write when listeners threw; its own message is empty and its stack is the write's.
+ */
+export function firstError(err: unknown): unknown {
+  // Bounded, so an aggregate that holds itself ends too.
+  for (let depth = 0; depth < 8 && err instanceof AggregateError && err.errors.length > 0; depth++) err = err.errors[0];
+  return err;
+}
+
+/**
  * An error's kind (`TypeError`, `PluginLoadError`), as long as it is a plain identifier. One
  * of the editor's chunks that did not download is `ChunkLoadError` rather than the browser's
  * bare `TypeError`, which would leave it looking like a fault in whatever code asked for it.
+ * An `AggregateError` says the kind of its first error as well: `AggregateError: TypeError`.
  */
 export function errorKind(err: unknown): string {
+  const first = firstError(err);
+  if (first !== err) return first instanceof AggregateError ? "AggregateError" : `AggregateError: ${errorKind(first)}`;
   if (!(err instanceof Error)) return eventKind(err) ?? typeof err;
   if (isChunkLoadError(err)) return "ChunkLoadError";
   const name = /^[A-Za-z_$][\w$]{0,39}$/.test(err.name) ? err.name : "other";

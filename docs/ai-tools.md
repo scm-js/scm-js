@@ -491,10 +491,10 @@ side, and a few lakes around it" on a flat jungle map is one `map_edit`:
 ```
 
 ```
-  0  paint_terrain  Water · 2,080 tiles changed
-  1  paint_terrain  High Dirt · 784 tiles changed
-  2  place_doodad   Cliff #13 · 32,38 · 6 × 6 · doodad 0
-✔ ridge.scx: 3 edits · 4 sections changed · written to ridge.scx · 11 KB
+  0  paint_terrain  Water · 2,080 tiles changed · 25 × 20 tiles at its widest, within 0–63, 0–63
+  1  paint_terrain  High Dirt · 866 tiles changed · 26 × 24 tiles at its widest, within 19–44, 16–41
+  2  place_doodad   Cliff #13 · 34,39 · 6 × 6 · doodad 0
+✔ ridge.scx: 3 edits · 4 sections changed · written to ridge.scx · 12 KB
 ```
 
 ![The map after the edits: lakes mirrored through the centre and a plateau of high dirt with a ramp at its foot](images/cli-map-edit-terrain.webp)
@@ -550,8 +550,8 @@ improved and how many extra seams that removed. Nothing has changed on the map y
 - Both inspection and preview take `overlay`. Choose `seams`, `walkability`,
   `buildability`, `elevation`, `protection` (pins, likely hand-laid tiles and doodads) or
   `none`. For this example, showing the same rectangle with `seams` on the classic Jungle
-  tileset took the count from 11 to 7 with `single` and to 6 with `multi`. The latter
-  changed six tiles, all with the same gameplay flags as before.
+  tileset took the count from 15 to 12 with `single` and to 10 with `multi`. The latter
+  changed ten tiles, all with the same gameplay flags as before.
 - `map_terrain_apply` takes the same `path` and `planId` and writes exactly the previewed
   result. On a linked map this is one undo step. For a separate copy, use `out` with a new
   file name of the same format. If the map changed, make a fresh plan. A successful apply
@@ -636,7 +636,7 @@ with starts in opposite corners.
   "path": "ridge.scx",
   "edits": [
     {
-      "op": "paint_terrain", "terrain": "High Dirt", "shape": "polygon",
+      "op": "paint_terrain", "terrain": "High Dirt", "shape": "polygon", "seed": 4,
       "points": [{"x":8,"y":28}, {"x":32,"y":16}, {"x":56,"y":28}, {"x":32,"y":40}]
     },
     {

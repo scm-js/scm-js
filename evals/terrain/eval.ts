@@ -140,6 +140,14 @@ const STATE = {
   ],
 };
 
+/** Every run's map before and after on one page: the checks passed lakes that were perfect hexagons, so look. */
+function pictures(out: string, resultsFile: string) {
+  const text = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const rows = readFileSync(resultsFile, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as { prompt_id: string; rep: number; prompt: string; grade: { pass: number }; checks: Check[] });
+  const row = (r: (typeof rows)[number]) => `<section><h2>${text(r.prompt_id)} #${r.rep} · ${r.grade.pass ? "pass" : "FAIL"}</h2><p>${text(r.prompt)}</p><p>${text(r.checks.filter((c) => !c.ok).map((c) => `${c.name} ${c.detail ?? ""}`).join("; "))}</p>${["before", "after"].map((k) => `<img src="pictures/${text(r.prompt_id)}_rep${r.rep}_${k}.png" alt="${k}">`).join("")}</section>`;
+  writeFileSync(join(out, "pictures.html"), `<!doctype html><meta charset="utf-8"><title>Terrain eval</title><style>body{font:15px system-ui;background:#1c150b;color:#efe5d0;margin:24px}img{width:48%;margin-right:1%}</style>${rows.map(row).join("")}`);
+}
+
 async function main() {
   const o = options(process.argv.slice(2));
   const out = resolve(o.out), flow = resolve(out, "..");
@@ -209,6 +217,7 @@ async function main() {
       summary.push(`${key}: ${line}`);
     }
   }
+  if (!o.dry) pictures(out, resultsFile);
   console.log(`\n${summary.join("\n")}\n\nSpent $${spent.toFixed(2)} in this run. Results: ${resultsFile}`);
 }
 

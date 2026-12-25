@@ -125,7 +125,7 @@ export function crossings(drawings: RouteDrawing[], terrain: string | number, pa
     const existing = strokes.get(key);
     if (existing && existing[0].width >= width) continue;
     strokes.set(key, existing ? existing.map((edit) => ({ ...edit, width })) :
-      gaps.map((points) => ({ op: "paint_terrain", terrain, shape: "path", width, points, seed: 1 })));
+      gaps.map((points) => ({ op: "paint_terrain", terrain, shape: "path", width, points, roughness: 0, seed: 1 })));
     changed = true;
   }
   return changed ? [...strokes.values()].flat() : [];

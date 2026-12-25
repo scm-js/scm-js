@@ -194,7 +194,8 @@ Each edit is an object with an "op" and its fields:
   paint_terrain     terrain (a name or id, as scmjs map terrain lists them), and rect, tiles or location (the whole
                     map without one). shape rect, ellipse, polygon or path. Give polygon at least three points
                     {x, y} in tiles, path at least two. A path takes width (default 6, or per point) and
-                    curve. roughness varies polygon and path edges by up to that many tiles.
+                    curve. An ellipse, polygon or path gets an uneven, natural edge: roughness (0 to 8 tiles)
+                    sets how uneven, and 0 is the exact shape. A rect is exact without it.
                     cover (0 to 1: that share of the area, in patches),
                     grain (a patch's size in tiles), seed (patches and tile variations, default 1) and symmetry
                     h, v, hv, rot180, rot90, diag or adiag
@@ -338,8 +339,9 @@ tiles put down as ground. One row per blend: its number on the picture, its id (
 it, with the map in --blend-from), its size in tiles, what it is made of, how much of it blocks a walk, the plain
 ground it sits on best with how many of its joins with that ground show, and the map and tile it was found at.
 Blends that sit cleanly on plain ground come first, the largest of them first; one with many joins showing is a
-piece of something larger. Hand-laid ground too large to be one blend is listed after, with its tiles: stamp_blend
-takes part of it. The tiles are told apart with your own copy of StarCraft.
+piece of something larger, and one cut straight in its own map shows that edge on open ground. Hand-laid ground too
+large to be one blend is listed after, with its tiles: stamp_blend takes part of it. The tiles are told apart with
+your own copy of StarCraft.
   scmjs map blends palettes/ --out blends.png
   scmjs map blends palettes/ --like mine.scx --max-cols 12 --walk blocked`))
     .action(async (files: string[], o: { json?: boolean; like?: string; maxCols?: string; maxRows?: string; minCells?: string; walk?: (typeof WALK)[number]; made?: (typeof MADE_OF)[number]; offset?: string; out?: string; starcraft?: string }) => {

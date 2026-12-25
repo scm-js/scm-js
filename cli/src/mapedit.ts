@@ -20,6 +20,7 @@ import type { Route } from "./terraincheck";
 import { healMiss } from "../../src/editor/heal";
 import { isomReport } from "../../src/editor/isom";
 import { blendFit, blendWindow, clearPlace, cutBlends, rimSeams, type HandBlend } from "../../src/editor/handBlends";
+import { cutLine } from "./blends";
 import { tilesetIndex } from "../../src/formats/chk/scenario";
 import type { Tileset } from "../../src/formats/tileset/decode";
 import type { OpenedMap } from "../../src/editor/mapFile";
@@ -31,7 +32,7 @@ import { loadMapInput, toStdout, STDIO, type Input } from "./files";
 import { t } from "./i18n";
 import { areaRect, locationIndex, nameOf, playerLabel, TILE, tileRect, UNIT_STATES, unitsWhere, unitType, within, type PixelRect, type TileRect } from "./objects";
 import { noHostGame, openHost, type EditTransaction, type HostGame, type PluginApi } from "./run";
-import { doodadsOf, groundFor, isBridge, nearestFit, needTileset, placeOneDoodad, scatterDoodads, sceneryGroup, seeded, shapeBridgeChannel, SHAPES, strokeDiamonds, SYMMETRIES, terrainExtent, terrainOf, whyNotHere, type PlacedDoodad } from "./terrain";
+import { doodadsOf, groundFor, isBridge, nearestFit, needTileset, placeOneDoodad, scatterDoodads, sceneryGroup, seeded, shapeBridgeChannel, SHAPES, naturalRoughness, strokeDiamonds, SYMMETRIES, terrainExtent, terrainOf, whyNotHere, type PlacedDoodad } from "./terrain";
 import { CliError, dot, mark, num, pc, size } from "./ui";
 
 /* ── The list's shape ───────────────────────────────────────── */
@@ -228,6 +229,8 @@ export type EditResult =
     ground: { blend: string | null; here: string | null };
     /** It shows many joins on its own best ground too: a piece cut out of something larger. */
     fragment: boolean;
+    /** The sides already sliced in the map it came from: a straight edge there unless something covers it. */
+    cut: HandBlend["cut"];
     /**
      * Set when it landed on a cliff, a shore or another blend (`covers` tiles of it), or stands against one with
      * joins that show (`against` tiles); `clear` is the nearest place all plain ground of the kind it sits on.
@@ -627,7 +630,7 @@ function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit
         if (e.cover === undefined && e.grain !== undefined) refuse(t("`grain` shapes the patches of `cover`. Give `cover` too, the share of the area to paint."));
         const box = boxOf(tx, e);
         const cells = box ? tileRect(box) : { x0: 0, y0: 0, x1: tx.width, y1: tx.height };
-        const diamonds = strokeDiamonds(api, tx, cells, e);
+        const diamonds = strokeDiamonds(api, tx, cells, { ...e, roughness: e.roughness ?? naturalRoughness(e, cells) });
         if (!diamonds.length) refuse(t("the area is smaller than one diamond of the lattice (four tiles by two): nothing would be painted"));
         // Placed scenery keeps its tiles whatever the stroke's shape: painting under a doodad would strand it. remove_doodads clears it first.
         const painted = tx.paintIsomDiamonds(diamonds, type.id, seeded(e.seed ?? 1), true);
@@ -745,7 +748,7 @@ function applyEdits(api: PluginApi, tx: EditTransaction, edits: readonly MapEdit
           op: e.op, blend: blend.id, from, tileX: e.tileX, tileY: e.tileY, cols: blend.cols, rows: blend.rows, cells: fit.cells.length, tiles, blocked: blend.blocked,
           joins: fit.joins, rimSeams: { before, after }, healed, pinned: e.pin ? tx.pin(fit.cells) : 0,
           ground: { blend: named(blend.ground), here: named(fit.ground) },
-          fragment: blend.ground === null ? !collision && after * 4 > fit.joins : blend.shows * 4 > blend.joins, collision,
+          fragment: blend.ground === null ? !collision && after * 4 > fit.joins : blend.shows * 4 > blend.joins, cut: blend.cut, collision,
         });
         break;
       }
@@ -868,6 +871,7 @@ export function editLine(r: EditResult): string {
           : t("it stands against {n, plural, one {# tile} other {# tiles}} that are not plain ground (a cliff, a shore, another blend)", { n: against })));
         parts.push(clear ? t("nearest clear place {x},{y}", { x: clear.tileX, y: clear.tileY }) : t("no clear place for it on this map: paint more {ground} first", { ground: r.ground.blend ?? r.ground.here ?? t("plain ground") }));
       }
+      if (r.cut.length) parts.push(pc.yellow(`${cutLine(r.cut)}: ${t("put that side against a cliff or the map's edge, or pick a whole one")}`));
       if (r.fragment) parts.push(pc.yellow(t("a piece of something larger: take its surroundings too, with from, tiles and whole")));
       return parts.join(dot);
     }

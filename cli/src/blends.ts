@@ -26,8 +26,8 @@ export const BLEND_MAPS = 200;
 export const WALK = ["any", "open", "blocked"] as const;
 /** What a blend is made of: nine tiles in ten doodad tiles, nine in ten anything else, or both. */
 export const MADE_OF = ["doodads", "terrain", "mixed"] as const;
-/** How a blend sits on plain ground: 0 cleanly (one join in ten shows, or fewer), 1 with some seams, 2 as a piece of something larger. */
-const sits = (b: { joins: number; shows: number }) => (b.shows * 10 <= b.joins ? 0 : b.shows * 4 <= b.joins ? 1 : 2);
+/** How a blend sits on plain ground: 0 cleanly (one join in ten shows, or fewer), 1 with some seams or a side already sliced, 2 as a piece of something larger. */
+const sits = (b: { joins: number; shows: number; cut: readonly string[] }) => (b.shows * 10 <= b.joins && !b.cut.length ? 0 : b.shows * 4 <= b.joins ? 1 : 2);
 const madeOf = (b: { doodadTiles: number; cells: number }): (typeof MADE_OF)[number] => (b.doodadTiles * 10 >= b.cells * 9 ? "doodads" : b.doodadTiles * 10 <= b.cells ? "terrain" : "mixed");
 
 export interface BlendOptions {
@@ -53,6 +53,8 @@ export interface BlendRow {
   blocked: number; partlyBlocked: number; doodadTiles: number; edgeTiles: number; enclosed: number; made: (typeof MADE_OF)[number]; seams: number;
   /** The plain terrain it sits on best, its joins with ground laid around it and those that show there. */
   ground: string | null; joins: number; shows: number;
+  /** The sides it was already sliced along in its own map: each shows as a straight edge on open ground. */
+  cut: HandBlend["cut"];
   /** Its rim's tiles that are empty or off the map: high for a piece shown on its own. */
   open: number;
   /** Other places the same blend is laid, in these maps. */
@@ -200,11 +202,17 @@ export async function listBlends(sources: readonly { name: string; doc: OpenedMa
     const page = kept.slice(offset, offset + (o.limit ?? BLEND_ROWS));
     const rows = page.map(({ blend, map, copies }, i): BlendRow => ({
       n: offset + i + 1, id: blend.id, map, x: blend.x, y: blend.y, cols: blend.cols, rows: blend.rows, cells: blend.cells,
-      blocked: blend.blocked, partlyBlocked: blend.partlyBlocked, doodadTiles: blend.doodadTiles, edgeTiles: blend.edgeTiles, enclosed: blend.enclosed, made: madeOf(blend), seams: blend.seams, ground: named(blend.ground), joins: blend.joins, shows: blend.shows, open: blend.open, copies,
+      blocked: blend.blocked, partlyBlocked: blend.partlyBlocked, doodadTiles: blend.doodadTiles, edgeTiles: blend.edgeTiles, enclosed: blend.enclosed, made: madeOf(blend), seams: blend.seams, ground: named(blend.ground), joins: blend.joins, shows: blend.shows, cut: blend.cut, open: blend.open, copies,
     }));
     const picture = o.picture && page.length ? blendSheet(page.map(({ blend }, i) => ({ n: offset + i + 1, blend })), ts) : null;
     return { tileset: host.api.tileset.name() ?? TILESETS[era].name, maps, skipped, total: kept.length, offset, rows, picture };
   } finally { host.dispose(); }
+}
+
+/** Where a blend is cut straight, in words; empty when it is whole. */
+export function cutLine(cut: HandBlend["cut"]): string {
+  const names = { left: t("left"), right: t("right"), top: t("top"), bottom: t("bottom") };
+  return cut.length ? t("cut straight in its own map ({sides})", { sides: cut.map((side) => names[side]).join(", ") }) : "";
 }
 
 /** A row as one line: what it is, where it came from, how it walks. */
@@ -215,6 +223,7 @@ export function blendLine(r: BlendRow): string {
   return [
     `${r.n}`, r.id, `${r.cols} × ${r.rows}`, t("{n, plural, one {# tile} other {# tiles}}", { n: r.cells }), made, walk,
     r.ground ? t("on {ground} {shows} of {joins} joins show", { ground: r.ground, shows: r.shows, joins: r.joins }) : t("no plain ground to try it on"), `${r.map} ${r.x},${r.y}`,
+    ...(r.cut.length ? [cutLine(r.cut)] : []),
     ...(r.copies ? [t("laid {n, plural, one {# more time} other {# more times}}", { n: r.copies })] : []),
   ].join(" · ");
 }

@@ -1288,8 +1288,8 @@ Mappers share palette maps made for this, which hold nothing but blends.
 ```
 $ scmjs map blends palettes/ --like ridge.scx --made terrain --min-cells 30 --out blends.png
 Jungle World · 73 blends in 27 maps
-  1 · 55472d71 · 18 × 13 · 160 tiles · terrain tiles · 71 unwalkable · on Dirt 3 of 72 joins show · palettes/outcrops.scm 40,9
-  2 · 60ac42b5 · 18 × 12 · 143 tiles · terrain tiles · 7 unwalkable · on High Dirt 0 of 62 joins show · palettes/pits.scx 236,134
+  1 · 60ac42b5 · 18 × 12 · 143 tiles · terrain tiles · 7 unwalkable · on High Dirt 0 of 62 joins show · palettes/pits.scx 236,134
+  2 · 55472d71 · 18 × 13 · 160 tiles · terrain tiles · 71 unwalkable · on Dirt 3 of 72 joins show · palettes/outcrops.scm 40,9 · cut straight in its own map (right)
   …
   … and 49 more (--offset 24 lists the next)
 ✔ 24 blends drawn → blends.png
@@ -1302,6 +1302,11 @@ plain terrain of the tileset and reports the one where the fewest of its joins w
 ground show. Blends that sit cleanly on plain ground come first, the largest of them
 first. A blend with many joins showing is a piece of something larger, and ends in
 straight cuts when laid on its own.
+
+`cut straight in its own map (right)` marks a blend that was already sliced along that
+side where it was found, such as a rock that ran into the edge of a palette's panel. On
+open ground the slice shows, so these are listed after the whole ones. Put that side
+against a cliff or the map's edge, or pick another.
 
 | Option | What it does |
 | --- | --- |
@@ -1478,7 +1483,7 @@ left blank (black, in the editor and the game) is counted in yellow after the ed
 | `points` | Tile coordinates `{x,y}` in order. At least 3 for a polygon or 2 for a path, up to 64 |
 | `width` | Full path width in tiles, from 2 to 128. Defaults to 6. A point can override it with its own `width` |
 | `curve` | Set to `true` to smooth a path through the points |
-| `roughness` | Vary the edge of any shape by up to this many tiles, 0 to 8, using the seed |
+| `roughness` | How uneven the edge is, in tiles from 0 to 8. An ellipse, polygon or path has a natural edge without it, more uneven the larger it is; `0` gives the exact shape. A `rect` is exact unless you give it one |
 | `cover` | From 0 to 1: paint that share of the area, in patches, instead of all of it |
 | `grain` | How large a patch is, about, in tiles: 8 without it |
 | `seed` | Controls the patches and the individual tile variations, even without `cover`. Defaults to 1 |
@@ -1493,6 +1498,12 @@ a 64 × 64 map, use this edit.
   "curve": true, "roughness": 1, "seed": 3,
   "points": [{"x":0,"y":32}, {"x":20,"y":29,"width":10}, {"x":42,"y":36}, {"x":64,"y":32}] }
 ```
+
+**Natural edges** come from the seed, so another `seed` gives another shoreline. On an
+ellipse, polygon or rect, bays cut in by up to the roughness and headlands reach out by a
+third of it, so the shape keeps about the size you asked for. The side of a rect that lies
+on the map's edge stays full. Use `"roughness": 0` where a size has to be exact, such as a
+crossing or a channel for a bridge.
 
 An optional area limits the brush centres before symmetry. Transitions can extend beyond
 the area. Check narrow strokes and rough edges in the preview because the isometric grid
@@ -1647,7 +1658,8 @@ $ scmjs map edit ridge.scx --edits pit.json --blend-from palettes/
   Pins need a `.scm` or `.scx`.
 - The line says how many of the blend's joins with the ground show. It also says when the
   ground here is not the terrain the blend sits best on, and when the blend shows many
-  joins on any ground, which makes it a piece of something larger.
+  joins on any ground, which makes it a piece of something larger. A blend that was
+  already sliced along a side in its own map is named with that side.
 - When the blend covers part of a cliff, a shore or another blend, or stands against one
   with a seam, the line says so and gives the nearest clear place: plain ground of the
   terrain it sits on, away from pins, doodads, units and start locations. The edit still

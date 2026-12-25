@@ -585,10 +585,11 @@ answers with a numbered picture and a row for each blend:
 - the map and the tile it was found at
 
 Blends that sit cleanly on plain ground come first. One with many joins showing is a piece
-of something larger and ends in straight cuts on its own. `maxCols`, `maxRows`,
-`minCells`, `walk` (`open` or `blocked`) and `made` (`doodads`, `terrain` or `mixed`)
-narrow the list, `offset` gives the next 24, and `path` keeps it to the tileset of the map
-being edited.
+of something larger and ends in straight cuts on its own. `cut` names the sides a blend
+was already sliced along in its own map, where a straight edge would show on open ground;
+those are listed after the whole ones. `maxCols`, `maxRows`, `minCells`, `walk` (`open` or
+`blocked`) and `made` (`doodads`, `terrain` or `mixed`) narrow the list, `offset` gives
+the next 24, and `path` keeps it to the tileset of the map being edited.
 
 To lay one, the model adds `stamp_blend` to a plan, with the blend's map in `blendFrom`
 and the ground the blend sits on painted first.
@@ -605,7 +606,8 @@ and the ground the blend sits on painted first.
   ground leaves the blend out.
 - `pin` protects it from later painting and healing.
 - The result gives the joins with the ground that still show, and says when the ground
-  here is not the terrain the blend sits best on.
+  here is not the terrain the blend sits best on. It repeats `cut`, so the model can turn
+  to a whole blend, or put that side against a cliff or the map's edge.
 - A blend that covers part of a cliff, a shore or another blend is laid, and the result
   says so with the nearest clear place for it. The model can plan again with that place,
   or paint more ground when the map has none.
@@ -686,6 +688,9 @@ These are estimates for a small ground unit using terrain and static obstacles. 
 flags missing unit tables. Use `map_test` to check actual play.
 
 ### Compare terrain designs
+
+Lakes, plateaus and rivers get uneven, natural edges unless the request asks for an exact
+shape. Ask for a rougher or a smoother edge, or for another seed to see another shoreline.
 
 Ask the model to **show me three winding rivers with dirt crossings near the west and east
 sides, and keep the players connected**. On the flat 64 × 64 Jungle map above, it can send

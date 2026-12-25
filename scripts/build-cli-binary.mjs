@@ -28,6 +28,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, s
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { bundleCli, bundleWeigh, cliVersion } from "./lib/cli-bundle.mjs";
+import { download } from "./lib/download.mjs";
 import { askServer, MCPB_CLI, mcpbAsset, mcpbManifest, typescriptFiles } from "./lib/mcpb.mjs";
 import { zip } from "./lib/zip.mjs";
 
@@ -62,11 +63,8 @@ function run(cmd, argv, { quiet = false, ...options } = {}) {
 }
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-async function download(url) {
-  const res = await fetch(url);
-  if (!res.ok) fail(`${url}: HTTP ${res.status}`);
-  return Buffer.from(await res.arrayBuffer());
-}
+/** A download, or the end of the build with its reason. */
+const fetched = (url) => download(url).catch((e) => fail(e.message));
 
 /** The official Node executable for `target` at this Node's version, downloaded once into the user's cache. */
 async function officialNode(target) {
@@ -75,12 +73,12 @@ async function officialNode(target) {
   if (existsSync(file)) return file;
   mkdirSync(dir, { recursive: true });
   const base = `https://nodejs.org/dist/${NODE_VERSION}`;
-  const sums = (await download(`${base}/SHASUMS256.txt`)).toString("utf8");
+  const sums = (await fetched(`${base}/SHASUMS256.txt`)).toString("utf8");
   const name = target.startsWith("win") ? `win-x64/node.exe` : `node-${NODE_VERSION}-${target}.tar.gz`;
   const want = sums.split("\n").map((l) => l.trim().split(/\s+/)).find(([, n]) => n === name)?.[0];
   if (!want) fail(`${base}/SHASUMS256.txt does not list ${name}.`);
   console.log(`Downloading ${base}/${name}`);
-  const bytes = await download(`${base}/${name}`);
+  const bytes = await fetched(`${base}/${name}`);
   if (sha256(bytes) !== want) fail(`${name} does not match its SHA-256 in SHASUMS256.txt.`);
   if (target.startsWith("win")) writeFileSync(file, bytes);
   else {
@@ -96,7 +94,7 @@ async function officialNode(target) {
 async function nodeLicence() {
   const file = join(process.env.SCMJS_BUILD_CACHE ?? join(homedir(), ".cache", "scmjs-build"), "node", NODE_VERSION, "LICENSE");
   if (existsSync(file)) return readFileSync(file, "utf8");
-  const text = (await download(`https://raw.githubusercontent.com/nodejs/node/${NODE_VERSION}/LICENSE`)).toString("utf8");
+  const text = (await fetched(`https://raw.githubusercontent.com/nodejs/node/${NODE_VERSION}/LICENSE`)).toString("utf8");
   mkdirSync(join(file, ".."), { recursive: true });
   writeFileSync(file, text);
   return text;

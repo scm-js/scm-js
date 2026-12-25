@@ -7,6 +7,7 @@
 // Writes packaging/out/v<version>/ (ignored by git) laid out as the bucket, winget-pkgs and the tap are.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { download } from "./lib/download.mjs";
 import { fillRecipe, parseSums, recipes, recipeValues } from "./lib/recipes.mjs";
 
 const args = process.argv.slice(2);
@@ -17,9 +18,7 @@ let text;
 if (value("--sums")) text = readFileSync(value("--sums"), "utf8");
 else {
   const url = `https://github.com/scm-js/scm-js/releases/download/v${version}/SHA256SUMS`;
-  const res = await fetch(url);
-  if (!res.ok) { console.error(`${url}: HTTP ${res.status}. Is v${version} released, with the command's archives?`); process.exit(1); }
-  text = await res.text();
+  try { text = String(await download(url)); } catch (e) { console.error(`${e.message}. Is v${version} released, with the command's archives?`); process.exit(1); }
 }
 
 let values;

@@ -30,6 +30,7 @@
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parseDefaultSpecs, parseGithubSpec } from "./vendor-plugins.mjs";
+import { download } from "./lib/download.mjs";
 import { withRuntimeNotices } from "./lib/notices.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -69,11 +70,14 @@ export function sourceUrl(from, gh) {
   return `https://raw.githubusercontent.com/${gh.owner}/${gh.repo}/${gh.ref}/${under}${from.replace(/^\/+/, "")}`;
 }
 
+/** The file at `url`, or null when it is not there. */
 async function get(url) {
-  const res = await fetch(url, { headers });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText} fetching ${url}`);
-  return Buffer.from(await res.arrayBuffer());
+  try {
+    return await download(url, { headers });
+  } catch (err) {
+    if (err.status === 404) return null;
+    throw err;
+  }
 }
 
 const exists = (path) => stat(path).then(() => true, () => false);

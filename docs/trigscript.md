@@ -344,7 +344,9 @@ is in the game, whether or not Player 1 is.
 An owner of `AllPlayers`, a force or a list of players makes a **per-player program**. The
 same code runs for each of those players who is in the game, computers included.
 `CurrentPlayer` is that player, and every variable is per player, each with its own copy.
-That is how lives, scores and cooldowns are written once.
+That is how lives, scores and cooldowns are written once. `CurrentPlayer` can be compared
+with a player and used as a place in a list: `lives[CurrentPlayer] -= 1` ([`CurrentPlayer`
+as a value](trigscript-language.md#currentplayer-as-a-value)).
 
 `let score = shared(0)` at the top of a file is one variable for every program in the
 script. Inside a per-player program, it is one variable for all of its players ([Variables
@@ -375,6 +377,9 @@ language](trigscript-language.md) guide covers each part in full. In short:
   game](trigscript-language.md#reading-the-game), [Units](trigscript-language.md#units),
   [Events](trigscript-language.md#events), [The game's tables and
   memory](trigscript-language.md#the-games-tables-and-memory)).
+- **Combat**: hearing each hit with `on.attacked`, damage that counts as a player's kill,
+  weapons of your own, splash, and what each damage type does to each size of unit
+  ([Combat](trigscript-language.md#combat)).
 - **The players**: keys, clicks, the cursor and typed lines ([Keys, the mouse and
   chat](trigscript-language.md#keys-the-mouse-and-chat)).
 - **Text and sound**: texts with values, lines of JSX, and sounds the script makes
@@ -553,6 +558,44 @@ program(() => {
     }
     sleep(seconds(1));
   }
+});
+```
+
+**A boss for two players.** `on.attacked` runs for every hit on the boss, with how much it
+lost and to whom. At half its hit points, the boss gets a faster and stronger weapon and
+calls Zerglings, and when it dies, 1000 ore is shared by the damage each player has done.
+When both players hit it in the same frame, one of them is given all of that frame's
+damage, so the shares are not exact. [Combat](trigscript-language.md#combat) explains each
+part.
+
+```ts
+import { program, on, stats, defineWeapon, createUnit, setResources, print, name, reserveLocation, units, weapons, P1, P2, P8, AllPlayers, type Player } from "trigscript";
+
+// A boss for two players: angry at half its hit points, and its bounty shared by the damage each has done.
+const BOSS = units.TorrasqueUltralisk;
+const NEST = reserveLocation("the boss's young");
+const rage = defineWeapon({ from: weapons.KaiserBladesTorrasque, damage: 80, cooldown: 10 });
+
+program(async () => {
+  stats(BOSS).maxHp = 2000;
+  const share: Record<Player, number> = { [P1]: 0, [P2]: 0 };
+  let angry = false;
+
+  on.attacked({ owner: P8, type: BOSS }, (u, amount, by) => {
+    share[by] += amount;
+    if (!angry && u.hp < u.maxHp / 2) {
+      angry = true;
+      stats(BOSS).groundWeapon = rage;
+      u.locate(NEST);
+      createUnit(P8, units.ZergZergling, 6, NEST);
+      print("The boss is angry!", { to: AllPlayers });
+    }
+  });
+  on.killed({ owner: P8, type: BOSS }, (u, by) => {
+    const all = share[P1] + share[P2];
+    for (const p of [P1, P2]) setResources(p, "add", 1000 * share[p] / all, "ore");
+    print(`${name(by)} struck the last blow`, { to: AllPlayers });
+  });
 });
 ```
 
@@ -842,6 +885,7 @@ code: moving a map over means writing its code again.
 | `@EUDFunc`, `function` in epScript | `function`, called or written out by the compiler ([Functions](trigscript-language.md#functions)) |
 | `EUDFuncPtr` | A function kept in a variable, and closures ([Functions as values](trigscript-language.md#functions-as-values)) |
 | `EUDArray`, `EUDVArray` | `number[]`, fixed or growing, with `push`, `map`, `filter`, `sort` and the rest ([Arrays](trigscript-language.md#arrays)) |
+| Writes to weapons.dat and the damage table | `stats(weapons.…)`, `defineWeapon()` and `damageTable` ([Combat](trigscript-language.md#combat)) |
 | `foreach (cunit : EUDLoopCUnit())`, `CUnit` | `for (const u of unitsOf(P1))`, `u.hp`, `u.order(…)` ([Units](trigscript-language.md#units)) |
 | `f_dwread_epd`, `SetMemory`, `MemoryEPD` | `stats()` and `memory.*` for the named fields; `memory()` and `setMemory()` for any address ([The game's tables and memory](trigscript-language.md#the-games-tables-and-memory)) |
 | `StringBuffer`, `f_sprintf` | A template literal: `` displayText(`Wave ${wave}`) `` ([Text](trigscript-language.md#text)) |
@@ -852,7 +896,7 @@ code: moving a map over means writing its code again.
 One difference shows up everywhere: a unit's fields. eudplib reads them as the game keeps
 them, so hit points are in 256ths and an owner is a number. TrigScript's fields are in the
 units the game shows (`u.hp` is whole hit points, `u.owner` a player), and only the fields
-that have been seen working in Remastered are there.
+Remastered lets a map use are there.
 
 **A counter of lives**, in epScript as a euddraft plugin, then in TrigScript:
 
@@ -938,8 +982,8 @@ calls alone, with no program, plays on every version.
 - **euddraft plugins and Python libraries.** TrigScript has its own [library of
   modules](trigscript-library.md), and other scmJS plugins can provide [libraries of their
   own](trigscript-library.md#libraries-from-other-plugins). Neither runs Python.
-- **Fields nobody has checked.** `memory()` and `setMemory()` reach any address, as
-  eudplib does, but the named fields are only the ones seen working in Remastered. Writing
+- **Fields Remastered refuses.** `memory()` and `setMemory()` reach any address, as
+  eudplib does, but the named fields are only the ones Remastered lets a map use. Writing
   a unit's position, for one, ends a Remastered game with "EUD not supported", so it is
   not offered.
 - **The community.** eudplib has years of maps, guides and libraries behind it, many of
@@ -956,8 +1000,11 @@ game's arithmetic and the map's players. It has units: the ones placed on the ma
 whatever `createUnit` makes, `giveUnits` hands over, `moveUnit` moves and `killUnitAt`
 kills, which `bring` and `command` count. It leaves out what it cannot know without the
 game: nothing walks, nothing fights and nothing is built, so no unit dies unless the
-script (or a test) kills it. Scores and the countdown read 0, and keys, clicks, the mouse
-and chat read as nothing. The picture sets the two lists side by side.
+script (or a test) kills it, and `on.attacked` runs only for a hit a test makes. Scores
+and the countdown read 0, and keys, clicks, the mouse and chat read as nothing. `stats()`
+starts from the map's own settings. A few numbers the simulator does not know, such as a
+weapon's cooldown, read 0, and Simulate says so at the line. The picture sets the two
+lists side by side.
 
 ![What Simulate and the tests see, and what only the game has](images/trigscript-simulator.svg)
 
@@ -978,14 +1025,15 @@ is.
 ![Simulate: the script's actions, each with its frame and line](images/trigscript-simulate.webp)
 
 Simulate is a check on the logic. A script that waits for the enemy to die waits for ever
-here; for the fight, write a [test](#tests) that kills the units, or play the map.
+here. For the fight, write a [test](#tests) that hits or kills the units, or play the map.
 
 ### Tests
 
 A test is ordinary TypeScript that runs in the simulator after every change that compiles.
-It never runs in the game and adds nothing to the map. If you have used Vitest or Jest,
-the names are the same: `test`, `describe`, `beforeEach`, `test.only`, `test.skip`,
-`test.each` and `expect`, imported from `"trigscript"`.
+It adds nothing to the map. The same tests can also be [run in the
+game](#tests-in-the-game). If you have used Vitest or Jest, the names are the same:
+`test`, `describe`, `beforeEach`, `test.only`, `test.skip`, `test.each` and `expect`,
+imported from `"trigscript"`.
 
 A test of a trigger:
 
@@ -1033,6 +1081,23 @@ test("the second wave is bigger", (sim) => {
 });
 ```
 
+A test of a fight. Nothing fights in the simulator, so the test makes the hit:
+
+```ts
+import { on, setResources, test, expect, units, locations, P1, P8 } from "trigscript";
+
+on.attacked({ owner: P8, type: units.ZergUltralisk }, (u, amount, by) => {
+  setResources(by, "add", amount, "ore");
+});
+
+test("the boss pays for damage", (sim) => {
+  const [boss] = sim.place(P8, units.ZergUltralisk, locations.Anywhere);
+  sim.frames(2);   // the script has to have seen the unit before the hit
+  sim.hit(boss, 30, { by: P1 }).frames(1);
+  expect(sim.resources(P1).ore).toBe(30);
+});
+```
+
 Every test gets `sim`, a world of its own: the map's placed units, locations and players,
 the script's programs and triggers, and the same `random()` results every run. Time in a
 test is the game's: nothing runs on frame 1, the first pass is on frame 2, and
@@ -1040,14 +1105,21 @@ test is the game's: nothing runs on frame 1, the first pass is on frame 2, and
 
 | What a test does | With |
 | --- | --- |
-| Change the world | `sim.place(player, type, location, count?)`, `sim.kill(unit)`, `sim.remove(unit)`, `sim.give(unit, to)`, `sim.move(unit, to)`, `sim.noRoom(location)` |
+| Change the world | `sim.place(player, type, location, count?)`, `sim.hit(unit, amount, { by })`, `sim.kill(unit, by?)`, `sim.remove(unit)`, `sim.give(unit, to)`, `sim.move(unit, to)`, `sim.noRoom(location)` |
 | Let time pass | `sim.frames(n)`, `sim.seconds(n)`, `sim.until(() => …)` |
 | Act as a player | `sim.press("F2")`, `sim.click()`, `sim.type("-give 100")`, `sim.moveMouse(x, y)` |
 | Read the world | `sim.count(player, type, location?)`, `sim.units(filter?)`, `sim.resources(player)`, `sim.deaths(player, type)`, `sim.switch(n)` |
 | Read a program | `sim.program("waves").wave` |
 | See what was shown | `sim.printed()`, `expect(sim).toHavePrinted("Wave 2")` |
 
-- `place` gives the new units back, and `kill` stands in for a fight.
+- `place` gives the new units back. `hit` and `kill` stand in for a fight.
+- `sim.hit(unit, 30, { by: P1 })` is a hit of 30 points by Player 1. It takes a defensive
+  matrix first, then shields, then hit points. Armor and `damageTable` do not count, so
+  give the points that get through them. `on.attacked` hears it, and if the unit dies,
+  Player 1 gets the kill. Without `by`, it is nobody's hit, and `on.attacked` does not
+  hear it.
+- Let the script see a new unit before you hit it: `sim.frames(2)` after `place`.
+  Otherwise the test fails and says so.
 - After `noRoom`, `createUnit` makes nothing at that location and gives `null`.
 - `until` fails the test if its condition is still not true after 2400 frames, so no test
   hangs.
@@ -1084,6 +1156,24 @@ click on the mark runs that test. A failure is shown where it happened, as
 A failing test is a warning, not an error: the map still saves and builds. The **Tests**
 setting in the workspace's Settings view, kept in the map, makes a failing test stop the
 build instead.
+
+### Tests in the game
+
+**Run All Tests in the Game** runs the same tests in StarCraft itself, in the browser. It
+is under **…** and in the command palette, and is the target icon in the Testing view.
+There, units walk, shoot and die by themselves. To test a real fight, place units of two
+players beside each other, let some frames pass, and read what is left of them.
+
+Each test gets a second mark for how it went in the game, and the status bar says when the
+game and the simulator disagree. A test that needs a real fight fails in the simulator, so
+keep `sim.hit()` for the tests you want checked after every change.
+
+- It needs the editor at scmjs.dev with the scm-sim plugin on, which is how it comes, and
+  your own StarCraft files. The desktop app does not have it.
+- It needs a script with a program in it.
+- The game it runs is StarCraft 1.16.1 with its limits on EUD taken away, not Remastered.
+  Play the finished map in Remastered too.
+- `sim.noRoom()` works in the simulator only.
 
 ## The workspace
 
@@ -1281,7 +1371,7 @@ subtitle setting.
 
 | | |
 | --- | --- |
-| `P1` … `P12`, `CurrentPlayer`, `AllPlayers` | Constants. |
+| `P1` … `P12`, `CurrentPlayer`, `AllPlayers` | Constants. In a program, `CurrentPlayer` is also the number of the player it runs for, P1 being 0. |
 | `players.` | Every player group: `Force1` … `Force4` (and the force's own name), `Foes`, `Allies`, `Neutral`, `NonAlliedVictory`, and the twelve players. |
 | `units.` | Every unit type by name as an identifier (`TerranMarine`) or a string (`units["Terran Marine"]`), and by the map's custom names. `AnyUnit`, `Men`, `Buildings`, `Factories`. With a mod's data set, the mod's names (`Terran_Mason`). |
 | `locations.` | The map's locations by name; `Anywhere` and `NoLocation`. |
@@ -1324,10 +1414,13 @@ it.
 | `first(filter?)`, `nearest(type, location, filter?)`, `randomUnit(filter?)` | One unit, or `null`. |
 | `const u = createUnit(p, type, 1, location)` | The unit it made, or `null` when there was no room. [The unit `createUnit` makes](trigscript-language.md#the-unit-createunit-makes) |
 | `u.hp`, `u.shields`, `u.energy`, `u.kills`, `u.cooldown`, `u.buildTime`, `u.stim` …, `u.invincible` | Read and written. `u.hp = 0` kills. [A unit's fields](trigscript-language.md#a-units-fields) |
-| `u.maxHp`, `u.owner`, `u.type`, `u.x`, `u.y`, `u.speed`, `u.burrowed`, `u.cloaked`, `u.underAttack`, `u.inTransport`, `u.orderTarget`, `u.orderTargetX`, `u.orderTargetY`, `u.moveTarget`, `u.orderState`, `u.queuedOrders`, `u.acidSpores`, `u.opticalFlare`, `u.morphingInto`, `a.distanceTo(b)` | Read only. |
-| `u.order(kind, location)`, `u.gather(target)`, `u.cast(tech, target)`, `u.stop()`, `u.give(player)`, `u.kill()`, `u.remove()`, `u.damage(n)`, `u.heal(n)`, `u.locate(location)` | What a unit can be told. `damage` and `heal` also take `{ percent }`. |
+| `u.maxHp`, `u.maxShields`, `u.owner`, `u.type`, `u.x`, `u.y`, `u.speed`, `u.burrowed`, `u.cloaked`, `u.underAttack`, `u.inTransport`, `u.orderTarget`, `u.orderTargetX`, `u.orderTargetY`, `u.moveTarget`, `u.orderState`, `u.queuedOrders`, `u.acidSpores`, `u.opticalFlare`, `u.morphingInto`, `a.distanceTo(b)` | Read only. |
+| `u.order(kind, location)`, `u.gather(target)`, `u.cast(tech, target)`, `u.stop()`, `u.give(player)`, `u.kill()`, `u.remove()`, `u.damage(n)`, `u.heal(n)`, `u.locate(location)` | What a unit can be told. `damage` and `heal` also take `{ percent }`; `damage` and `kill` take `{ by: P1 }`, whose kill it is. |
 | `on.created`, `on.died`, `on.killed`, `on.morphed`, `on.order` | A function run each time something happens to a unit. [Events](trigscript-language.md#events) |
+| `on.attacked(filter?, (u, amount, by) => …)` | A function run when another player's attack hurts a unit. [Hearing a hit](trigscript-language.md#hearing-a-hit) |
 | `stats(unitType)`, `stats(weapon)`, `stats(upgrade)`, `stats(tech)`, `stats(player)` | The game's tables. [The game's tables](trigscript-language.md#the-games-tables-and-memory) |
+| `defineWeapon({ from, … })` | A weapon of your own, at the top of a file; up to 14 a map. [Weapons of your own](trigscript-language.md#weapons-of-your-own) |
+| `damageTable.explosive.small` | How many percent of a damage type reaches a size of unit. [Damage types and armor](trigscript-language.md#damage-types-and-armor) |
 | `memory.game.frame`, `memory.map.width`, `memory.vision.countdown` | Other values of the game. |
 | `keyPressed(p, key)`, `keyHeld(p, key)`, `clicked(p, button)`, `on.key(key, fn)` | Keys and mouse buttons. [Keys](trigscript-language.md#keys-and-buttons) |
 | `mouse(p)`, `underMouse(p, filter?)`, `centerLocation(location, x, y)`, `bounds(location)` | The cursor's place on the map; the unit nearest it, or `null`; a location moved onto a point; where a location is now. |
@@ -1400,7 +1493,8 @@ runs. The Trigger Map plugin shows which triggers can never run.
 alone if you like.
 
 **Simulate or a test never sees an enemy die.** The simulator does not fight. In a test,
-kill the units with `sim.kill(unit)`.
+hit the units with `sim.hit(unit, 30, { by: P1 })` or kill them with `sim.kill(unit)`, or
+[run the tests in the game](#tests-in-the-game).
 
 **A test fails with "still not true after 2400 frames".** The condition given to
 `sim.until()` never became true. Give `until` a larger limit as its second argument, or

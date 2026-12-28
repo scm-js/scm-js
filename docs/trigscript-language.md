@@ -24,11 +24,12 @@ what each part does, and what to write instead of the few parts that are not the
 | [Classes](#classes) | Fields, methods, `extends`, and how an instance is kept |
 | [Errors](#errors) | `try`, `catch`, `finally`, `throw` and classes of error |
 | [Waiting and tasks](#waiting-and-tasks) | `sleep`, `async` and `await`, tasks, `Promise.all` and `race`, generators, edges |
-| [Owners and per-player programs](#owners-and-per-player-programs) | One program for every player, and variables that programs share |
+| [Owners and per-player programs](#owners-and-per-player-programs) | One program for every player, `CurrentPlayer` as a number, and variables that programs share |
 | [Reading the game](#reading-the-game) | Every condition's quantity as a number; facts about the players |
 | [Units](#units) | Loops over units, picks, the unit `createUnit` makes, a unit's fields and what it can be told |
-| [Events](#events) | `on.created`, `on.died`, `on.killed`, `on.morphed`, `on.order` |
+| [Events](#events) | `on.created`, `on.died`, `on.killed`, `on.attacked`, `on.morphed`, `on.order` |
 | [The game's tables and memory](#the-games-tables-and-memory) | `stats()` for costs, weapons, upgrades and colours; `memory`; what changes with a mod |
+| [Combat](#combat) | Hearing each hit with `on.attacked`; damage in a player's name; weapons of your own; the damage table |
 | [Keys, the mouse and chat](#keys-the-mouse-and-chat) | Presses, clicks, the cursor, typed lines; `local` and `sync()` |
 | [Text](#text) | Texts with values, `string` variables and their methods, lines of JSX |
 | [Sounds and imported files](#sounds-and-imported-files) | Clips made when the script is built; videos, pictures, sounds and MIDI the script imports |
@@ -156,6 +157,9 @@ program(() => {
   }
 });
 ```
+
+The player an [event](#events) hands over, such as the killer in `on.killed`, counts as a
+fixed player: `minerals(killer)` works there.
 
 ## Variables and numbers
 
@@ -517,6 +521,9 @@ function, a list of texts or a list of records. The error names the field, and t
 fields still work.
 
 Reading past the end of a list gives 0, or an empty text. Simulate reports the line.
+
+`for (const [i, w] of waves.entries())` goes through a list of the script's with each
+row's place.
 
 ### Tables keyed by an id of the game
 
@@ -1037,6 +1044,33 @@ program(() => {
 A script may have several programs, each with its own variables. `{ name: "waves" }` names
 one, so the Explorer shows it and a [test](trigscript.md#tests) can find it.
 
+### `CurrentPlayer` as a value
+
+In a program, `CurrentPlayer` is also a value: the number of the player the program is
+running for. Compare it with another player, or use it as the place in a list. Here each
+player's lives are in one list, which any other program can read:
+
+```ts
+let lives = shared([3, 3]);
+
+program(async () => {
+  on.killed({ owner: CurrentPlayer, type: units.JimRaynorMarine }, () => {
+    lives[CurrentPlayer] -= 1;
+    print(`Player ${CurrentPlayer + 1} has ${lives[CurrentPlayer]} lives left`, { to: AllPlayers });
+    if (lives[CurrentPlayer] == 0) defeat();
+  });
+  on.killed({ owner: P8 }, (u, by) => {
+    if (by == CurrentPlayer) setResources(CurrentPlayer, "add", 5, "ore");
+  });
+}, { owner: [P1, P2] });
+```
+
+- As a number, Player 1 is 0, Player 2 is 1, and so on. Add 1 to show it to a player.
+- A list needs a place for every player the program runs for. A list with too few is an
+  error.
+- `case CurrentPlayer` does not work in a program for several players. Write
+  `if (p == CurrentPlayer)`.
+
 ### Variables that programs share
 
 A variable declared inside a program belongs to that program, and in a per-player program
@@ -1233,22 +1267,28 @@ These can be **read and written**: `hp`, `shields` and `energy` in whole points;
 (frames left of its making); `rank`; `matrix` (frames of defensive matrix: a write gives
 250 points of it, and 0 takes it away); the timers `stim`, `ensnare`, `plague`,
 `lockdown`, `maelstrom`, `irradiate` and `stasis`; and `invincible`, `hallucinated` and
-`speedUpgrade`. `u.hp = 0` kills.
+`speedUpgrade`. `u.hp = 0` kills. `shields` and `maxShields` are 0 for a unit whose type
+has no shields.
 
 These can **only be read**: `maxHp` and `maxShields`, `owner`, `type`, `x`, `y`,
-`orderId`, `speed` (how fast it is moving now), `cloaked`, `burrowed`, `underAttack` (the
-game raised its under-attack alert for the unit within the last second or so, which it
-does for a hit out of the player's view), `hasTarget` (its order is aimed at a unit),
-`orderTarget` (the unit its order is aimed at, such as the one it follows, attacks or
-mines, or `null`), `orderTargetX` and `orderTargetY` (where its order is aimed, in
-pixels), `moveTarget` (the unit its movement was last aimed at, kept after the order ends
-until its next command, or `null`), `orderState` (how far it has got with its order, from
-0 as the order starts; what each number means is the order's own), `queuedOrders` (how
-many orders wait behind the one it is doing, such as those a shift-click adds),
-`acidSpores` (0 to 9), `opticalFlare` (whether it is blinded), `morphingInto` (the type an
-Egg or another morphing unit will become) and `inTransport`. Remastered does not let a map
-write these: writing a position ends the game with "EUD not supported", and a cloak write
-has no effect. The editor marks such a write as you type.
+`orderId`, `speed` (how fast it is moving now), `cloaked`, `burrowed`, `underAttack` (see
+below), `hasTarget` (its order is aimed at a unit), `orderTarget` (the unit its order is
+aimed at, such as the one it follows, attacks or mines, or `null`), `orderTargetX` and
+`orderTargetY` (where its order is aimed, in pixels), `moveTarget` (the unit its movement
+was last aimed at, kept after the order ends until its next command, or `null`),
+`orderState` (how far it has got with its order, from 0 as the order starts; what each
+number means is the order's own), `queuedOrders` (how many orders wait behind the one it
+is doing, such as those a shift-click adds), `acidSpores` (0 to 9), `opticalFlare`
+(whether it is blinded), `morphingInto` (the type an Egg or another morphing unit will
+become) and `inTransport`. Remastered does not let a map write these: writing a position
+ends the game with "EUD not supported", and a cloak write has no effect. The editor marks
+such a write as you type.
+
+`underAttack` is the game's own "under attack" alert. It is true for a while after a unit
+of the player at this computer was hurt within 11 tiles of this one. Each computer keeps
+the alert for its own player, so the answer is not the same on every computer. Use it to
+show something, never to change the game. To act on a hit, use
+[`on.attacked`](#hearing-a-hit).
 
 `orderTarget` is gone once the order ends. `moveTarget` stays until the unit's next
 command, so it still names the unit a worker was sent to after the worker has arrived and
@@ -1293,7 +1333,10 @@ a Terran building under a third burns, so heal it after.
   one spell so far: any other technology is an error when the script is built;
 - `stop()`, which makes the unit give up its order where it stands;
 - `give(player)`, `kill()`, `remove()`;
-- `damage(n)` and `heal(n)`, or `{ percent: 50 }` of the type's maximum;
+- `damage(n)` and `heal(n)`, or `{ percent: 50 }` of the type's maximum. Damage goes
+  straight to the hit points, past shields and armor. `damage(n, { by: P1 })` and
+  `kill({ by: P1 })` make it Player 1's kill ([Damage and kills in a player's
+  name](#damage-and-kills-in-a-players-name));
 - `locate(location)`, which centres a location on the unit so that `createUnit` and the
   other actions can happen where it stands.
 
@@ -1338,8 +1381,10 @@ listening. An `async` function is started as a task each time, so it may wait.
 
 - `on.created(fn)`: every unit that comes onto the map, handed over on the next frame.
 - `on.died(fn)`: every unit that dies or is removed, handed over as it was.
-- `on.killed((u, by) => …)`: every unit killed in a fight, with the player whose attack
-  killed it.
+- `on.killed((u, by) => …)`: every unit killed by another player, with that player: in a
+  fight, or by `damage()` or `kill()` with `{ by }`.
+- `on.attacked((u, amount, by) => …)`: a unit that lost hit points or shields to another
+  player's attack, with how much and to whom ([Hearing a hit](#hearing-a-hit)).
 - `on.morphed((u, was) => …)`: a unit that turns into another type and stays the same
   unit, with the type it was.
 - `on.order((u, order, was) => …)`: a unit that takes up a new order, with the one it had.
@@ -1347,10 +1392,10 @@ listening. An `async` function is started as a task each time, so it may wait.
   units every frame.
 
 Each takes a unit type or a filter first: `on.created(units.ZergZergling, …)`,
-`on.died({ owner: P8 }, …)`, `on.killed({ owner: P8, by: P1 }, …)`. A listener written at
-the top of a file, outside any program, listens from the start of the game. `on.key` and
-`on.chat` do the same for keys and typed lines ([Keys, the mouse and
-chat](#keys-the-mouse-and-chat)).
+`on.died({ owner: P8 }, …)`, `on.killed({ owner: P8, by: P1 }, …)`. A filter takes one
+unit type and one player, not a list. A listener written at the top of a file, outside any
+program, listens from the start of the game. `on.key` and `on.chat` do the same for keys
+and typed lines ([Keys, the mouse and chat](#keys-the-mouse-and-chat)).
 
 ```ts
 program(async () => {
@@ -1390,16 +1435,26 @@ program(() => {
 
 | Of | Fields |
 | --- | --- |
-| A unit type | `maxHp`, `maxShields`, `armor`, `minerals`, `gas`, `buildTime` (seconds on the game's clock), `supplyUsed`, `supplyProvided`, `sight`, `groundWeapon`, `airWeapon`, `size`, `speed`, `name`, and the flags `detector`, `permanentCloak`, `cloakable`, `burrowable`, `regenerates`, `invincible`, `hero`, `organic`, `mechanical`, `robotic` |
-| A weapon (`weapons.`) | `damage`, `bonus`, `cooldown`, `factor`, `range`, `minRange` |
+| A unit type | `maxHp`, `maxShields`, `armor`, `minerals`, `gas`, `buildTime` (seconds on the game's clock), `supplyUsed`, `supplyProvided`, `sight`, `groundWeapon`, `airWeapon`, `acquisitionRange` (how far an idle unit looks for something to attack, in tiles), `size` (`"small"`, `"medium"`, `"large"` or `"independent"`), `speed`, `name`, and the flags `detector`, `permanentCloak`, `cloakable`, `burrowable`, `regenerates`, `invincible`, `hero`, `organic`, `mechanical`, `robotic` |
+| A weapon (`weapons.`) | `damage`, `bonus` (more damage for each level of its upgrade), `upgrade`, `cooldown` (frames between attacks), `factor` (hits an attack, 1 or 2), `range` and `minRange` (pixels), `effect`, `splash`, `damageType`, `projectile` |
 | An upgrade (`upgrades.`) | `minerals`, `gas`, `time`, and `maxLevel` to read |
 | A technology (`techs.`) | `minerals`, `gas`, `time`, `energy` |
 | A player | `color`, `upgrades[…]`, `researched[…]`, and `allied[…]` to read (whether the player has set another as an ally; it goes one way) |
 
-Only what has been played and seen working in StarCraft: Remastered is there, and hovering
-a field says what it affects. Most unit-type fields apply to units made after the write,
-and a weapon's to every unit using it at once. `speed` and `name` can be set but not read.
-A write lasts for the rest of the game.
+Only fields StarCraft: Remastered lets a map write are there, and hovering a field says
+what it affects. Most unit-type fields apply to units made after the write, and a weapon's
+to every unit using it at once. A write lasts for the rest of the game.
+
+- `speed` and `name`, and a weapon's `effect`, `splash`, `damageType` and `projectile`,
+  can be set but not read.
+- `size` is set with a word and read as a number: small 1, medium 2, large 3,
+  independent 0.
+- A Goliath's and a Siege Tank's `groundWeapon` and `airWeapon` are those of the turret,
+  which is what fires.
+- `stats()` needs a type, a weapon or an upgrade that is named in the script.
+  `stats(u.type)` is an error.
+
+[Combat](#combat) explains the weapon fields, and how to make a weapon of your own.
 
 **`memory` holds other values of the game** that have no name of their own, each with a
 hover that says what Remastered does with it: `memory.game.frame` (frames since the game
@@ -1442,12 +1497,314 @@ unit's type as the game keeps it. The rest of a program reads and writes the gam
 where StarCraft's own data keeps it. `units.Men`, `units.Buildings` and `units.Factories`
 in a filter look the type up in the game's table of 228 types, so they are not reliable
 for a mod's types past 228. `stats()` reaches the game's 228 unit types, 130 weapons, 61
-upgrades and 44 technologies. A unit type the program works out while the game runs, such
-as `u.type`, is accepted by an action only when it is below 228. A mod with plugins of its
-own can move the game's tables, so these parts work only with the game's own data. While
-another set is in use, Problems says so on the first program, and so does the build in
-Output. Tests run in the game always run with StarCraft's own data, and their result says
-so.
+upgrades and 44 technologies. `defineWeapon()` takes the weapons the set leaves unused, so
+there may be room for fewer than fourteen. A unit type the program works out while the
+game runs, such as `u.type`, is accepted by an action only when it is below 228. A mod
+with plugins of its own can move the game's tables, so these parts work only with the
+game's own data. While another set is in use, Problems says so on the first program, and
+so does the build in Output. Tests run in the game always run with StarCraft's own data,
+and their result says so.
+
+## Combat
+
+A program can hear every hit, do damage in a player's name, and give units weapons the
+game does not have.
+
+### Hearing a hit
+
+`on.attacked((u, amount, by) => …)` runs when another player's attack takes hit points or
+shields from a unit. `u` is the unit that was hit, `amount` is what it lost, in whole
+points rounded up, and `by` is the player who hit it.
+
+```ts
+import { program, on, print, units, P1 } from "trigscript";
+import { Cooldown, SECOND } from "trigscript/timers";
+
+// At most one warning every ten seconds.
+program(async () => {
+  const quiet = new Cooldown(10 * SECOND);
+  on.attacked({ owner: P1, type: units.TerranCommandCenter }, (u) => {
+    if (quiet.use())
+      print(`Your base is under attack: ${u.hp} hit points left`, { to: P1 });
+  });
+});
+```
+
+The first argument can be a unit type or a filter, as with the other [events](#events).
+`owner`, `type` and `at` are about the unit that was hit, and `by` is the player who hit
+it. Here a hero heals with every hit:
+
+```ts
+import { on, first, units, P1 } from "trigscript";
+
+// The hero heals by a quarter of the damage dealt.
+// Player 1 has no other fighters, so every hit by Player 1 is the hero's.
+on.attacked({ by: P1 }, (u, amount) => {
+  const hero = first({ owner: P1, type: units.JimRaynorMarine });
+  if (hero) hero.heal(amount / 4);
+});
+```
+
+**What it hears:** weapons, splash, each tick of Psionic Storm and Irradiate, and an
+ally's attack as well as an enemy's. The hit that kills a unit comes too, with `u.hp` at
+0, before `on.killed` and `on.died` in the same program.
+
+**What it does not hear:**
+
+- healing and regeneration;
+- Stim Pack, a building that burns, the ticks of Plague, and EMP;
+- the owner's own fire;
+- what a script does to a unit, such as `u.damage(5)` or `u.hp = 10`;
+- attacks by Players 9 to 12;
+- a hit in the very frame the unit comes onto the map.
+
+**What it cannot do:**
+
+- **It cannot share out one frame's damage.** The handler runs at most once a frame for
+  each unit, and `amount` is everything the unit lost in that frame. **When several
+  players hit one unit in the same frame, one of them, the last to hit, is given all of
+  it.** So a count of how much damage each player did to a boss is not exact.
+- **It does not know the attacking unit**, or the weapon. The game does not keep them.
+  `by` is a player.
+- **It cannot prevent the damage.** The hit is already done, and changing `amount` does
+  not change it. The script can heal the unit afterwards, but a unit the hit killed cannot
+  be saved.
+
+To act on hits by one kind of unit, look for a unit of that player that is aimed at `u`.
+This is close, not certain, as a unit may have turned to another target while its shot was
+in the air:
+
+```ts
+import { on, unitsOf, units, P8 } from "trigscript";
+
+// Frost towers: a unit hit by a Photon Cannon is slowed for about
+// two seconds, and still takes the damage.
+on.attacked({ owner: P8 }, (u, amount, by) => {
+  for (const tower of unitsOf(by, { type: units.ProtossPhotonCannon })) {
+    if (tower.orderTarget == u) {
+      u.ensnare = 6;   // counts down by one every 8 frames
+      break;
+    }
+  }
+});
+```
+
+An `async` handler is started as a task for each hit, up to 16 at a time, or as many as
+`{ max: 32 }` after the handler says. A hit that comes while all of them are waiting is
+skipped. For an effect that lasts, it is better to keep the units in a `Map` and go
+through them in one loop, as in the burning example below.
+
+The first `on.attacked` in a script makes the map about 120 KB larger.
+
+### Damage and kills in a player's name
+
+`u.damage(n)` takes hit points away. Shields, armor and the [damage
+table](#damage-types-and-armor) do not count, and it is not an attack, so `on.attacked`
+does not hear it. If the unit dies of it, the kill is nobody's, unless you say whose it
+is: `u.damage(n, { by: P1 })`. `u.kill({ by: P1 })` does the same for a kill.
+
+The kill then reaches `on.killed`, and the game counts it as that player's kill and as a
+death of the owner's. The score does not change. The player can be in a variable. A
+player's own unit is nobody's kill.
+
+```ts
+import { on, setResources, P1, P8 } from "trigscript";
+import { chance } from "trigscript/random";
+
+// One hit in five does triple damage: the hit itself, and
+// twice as much again, past any shields.
+on.attacked({ owner: P8, by: P1 }, (u, amount, by) => {
+  if (chance(20)) u.damage(2 * amount, { by });
+});
+// The kill is Player 1's, so the bounty is paid for a critical hit too.
+on.killed({ owner: P8 }, (u, by) => setResources(by, "add", 10, "ore"));
+```
+
+Damage over time works the same way:
+
+```ts
+import { program, on, sleep, seconds, P1, P8, type Unit } from "trigscript";
+
+// Whatever Player 1 hits burns for four seconds, 3 points a second.
+// A unit that burns to death is Player 1's kill.
+program(async () => {
+  const burning = new Map<Unit, number>();
+  on.attacked({ owner: P8, by: P1 }, (u) => { if (u.hp > 0) burning.set(u, 4); });
+
+  while (true) {
+    await sleep(seconds(1));
+    for (const [u, left] of burning) {
+      u.damage(3, { by: P1 });
+      if (left == 1 || u.hp == 0) burning.delete(u); else burning.set(u, left - 1);
+    }
+  }
+});
+```
+
+### Weapons of your own
+
+`defineWeapon()` at the top of a file makes a new weapon. It starts as a copy of `from`,
+which is a weapon or a unit type that has one, and the other fields change the copy:
+
+```ts
+import { program, stats, defineWeapon, units, weapons } from "trigscript";
+
+// A Missile Turret that shells the ground: full damage within 20 pixels,
+// half within 40, a quarter within 60.
+const mortar = defineWeapon({
+  from: weapons.LongboltMissile, damage: 30, cooldown: 40,
+  splash: [20, 40, 60],
+  damageType: "explosive", projectile: weapons.ArcliteShockCannon,
+});
+
+program(() => {
+  stats(units.TerranMissileTurret).groundWeapon = mortar;   // air: still its own
+});
+```
+
+- The fields are the weapon fields of [`stats()`](#the-games-tables-and-memory).
+  `cooldown` is in frames, `range` in pixels. `projectile` gives the weapon another
+  weapon's shot: how it looks and flies, not what it does.
+- Give the weapon to a unit type inside a program, with `groundWeapon`, `airWeapon` or
+  both. Units already on the map switch too.
+- **A weapon belongs to a unit type**, not to one unit or one player. Every Missile Turret
+  on the map now has the mortar, whoever owns it. For two kinds of tower, use two unit
+  types.
+- **A map has room for 14 weapons of its own.** One more is an error.
+- A program can change the weapon later: `stats(mortar).damage += 5`.
+- A Photon Cannon, a Sunken Colony and a Spore Colony cannot turn. Give them a weapon made
+  with `defineWeapon()`, not one of the game's weapons that has to be aimed, and do not
+  give the same one to a unit that turns. The editor warns about both.
+
+The weapons of the usual towers have these names:
+
+| Tower | Its weapon |
+| --- | --- |
+| Photon Cannon | `weapons.STSPhotonCannon` against ground, `weapons.STAPhotonCannon` against air |
+| Sunken Colony | `weapons.SubterraneanTentacle` |
+| Spore Colony | `weapons.SeekerSpores` |
+| Missile Turret | `weapons.LongboltMissile` |
+
+### What a hit does
+
+`effect` says what a weapon's hit does:
+
+| `effect` | Damage | Who is hit | Does `on.attacked` hear it? |
+| --- | --- | --- | --- |
+| `"normal"` | Yes | The target | Yes |
+| `"splash"` | Yes | The target and the units around it. Only the owner's own units are spared: allies are hurt | Yes, for each unit |
+| `"splashAll"` | Yes | The target and all units around it, the owner's own too | Yes, for each unit that is not the owner's |
+| `"ensnare"` | None | The target and the units near it, the owner's own too. They are slowed for 25 seconds | No |
+| `"lockdown"` | None | The target. It is stopped for 44 seconds | No |
+| `"plague"` | None from the hit. Hit points then go down over time, but it never kills | The target and the units near it, the owner's own too | Not the damage over time. A second hit on the same unit may be heard, with a point or two |
+
+- `splash: [20, 40, 60]` is how far the splash reaches, in pixels: full damage up to the
+  first number, half up to the second, a quarter up to the third.
+- In `defineWeapon()`, `splash` alone means the effect `"splash"`. In a program, set both:
+  `stats(w).effect = "splash"` and `stats(w).splash = [20, 40, 60]`.
+- `"ensnare"`, `"lockdown"` and `"plague"` replace the damage. For a weapon that hurts and
+  slows, keep `"normal"` and write `u.ensnare` in `on.attacked`, as the frost towers above
+  do.
+- A melee attack has no shot, so `effect`, `splash` and `projectile` do nothing for it.
+  Use `on.attacked` instead.
+
+### Long range
+
+A weapon with a longer `range` is not enough. An idle unit only attacks what is within its
+type's `acquisitionRange`, which is in tiles, so set both:
+
+```ts
+const longshot = defineWeapon({ from: units.TerranGhost, range: 9 * 32 });
+
+program(() => {
+  stats(units.TerranGhost).groundWeapon = longshot;
+  stats(units.TerranGhost).acquisitionRange = 9;
+});
+```
+
+The player still has to see the target. `sight` is how far the type sees, in tiles.
+
+### Upgrades
+
+`bonus` is added to the damage once for each level of the weapon's `upgrade`. A weapon is
+the same for every player, but the level of an upgrade is each player's own. That is how
+one player's towers get stronger than another's:
+
+```ts
+import { program, on, stats, defineWeapon, setResources, print, minerals,
+  units, weapons, upgrades } from "trigscript";
+
+// Tower upgrades bought in chat. Each player has their own level:
+// only the buyer's towers hit harder.
+const LEVEL = upgrades.TerranShipWeapons;   // an upgrade this map does not use otherwise
+const bolt = defineWeapon({
+  from: weapons.STSPhotonCannon, damage: 12, bonus: 5, upgrade: LEVEL,
+});
+
+program(async () => {
+  stats(units.ProtossPhotonCannon).groundWeapon = bolt;
+  stats(units.ProtossPhotonCannon).airWeapon = bolt;
+
+  on.chat("-up", (p) => {
+    if (minerals(p) < 50) {
+      print("An upgrade costs 50 minerals", { to: p });
+      return;
+    }
+    setResources(p, "subtract", 50, "ore");
+    stats(p).upgrades[LEVEL] += 1;
+    const damage = 12 + 5 * stats(p).upgrades[LEVEL];
+    print(`Your Cannons now do ${damage} damage`, { to: p });
+  });
+});
+```
+
+### Damage types and armor
+
+A weapon has a `damageType`, and a unit type has a `size`. `damageTable` says how many
+percent of the damage gets through for each pair. The game starts with these:
+
+| | `small` | `medium` | `large` |
+| --- | --- | --- | --- |
+| `normal` | 100 | 100 | 100 |
+| `explosive` | 50 | 75 | 100 |
+| `concussive` | 100 | 50 | 25 |
+| `ignoreArmor` | 100 | 100 | 100 |
+
+A program can read and change every number, from 0 to 10 000. There is one table for the
+whole game.
+
+```ts
+import { program, damageTable, stats, weapons } from "trigscript";
+
+// Rock, paper, scissors: percent of the damage that gets through.
+program(() => {
+  damageTable.normal.small = 200;
+  damageTable.normal.medium = 100;
+  damageTable.normal.large = 50;
+
+  damageTable.concussive.small = 50;
+  damageTable.concussive.medium = 200;
+  damageTable.concussive.large = 100;
+
+  damageTable.explosive.small = 100;
+  damageTable.explosive.medium = 50;
+  damageTable.explosive.large = 200;
+
+  // Marines are now good against large units.
+  stats(weapons.GaussRifle).damageType = "explosive";
+});
+```
+
+- **The numbers are percent.** Half as much again is 150, not 1.5.
+- **Shields take a hit in full**, whatever the damage type. Armor and the table count only
+  for what reaches the hit points.
+- **Armor comes off first**, then the percentage is taken. `ignoreArmor` skips the armor.
+  It is also the type of Psionic Storm and Irradiate, so changing it changes them.
+- **0 percent is not immunity.** A hit that reaches the hit points costs at least half a
+  point.
+- `stats(units.TerranMarine).size = "large"` moves a unit type to another column. A type
+  set to `"independent"` has a column of its own, `damageTable.normal.independent` and so
+  on, which starts at 0. No unit of the game uses it.
 
 ## Keys, the mouse and chat
 
@@ -1820,5 +2177,7 @@ type:
 | A `for` written out more than 256 times | A `while` loop |
 | `Math.random()`, `Date`, `JSON`, `setTimeout`, `bigint` | `random(n)`; `elapsed()` or `memory.game.frame`; `trigscript/timers` |
 | A local value (`local.*`) that changes the game | `await sync(player, value)` first |
+| The unit or the weapon that hit, in `on.attacked`; making a hit do less by changing `amount` | Look for a unit of `by` that is aimed at `u`; heal the unit afterwards ([Hearing a hit](#hearing-a-hit)) |
+| `stats()` of a type or a weapon picked while the game runs (`stats(u.type)`) | An `if` for each type, with `stats(units.…)` inside |
 | Writing a unit's position or cloak | Nothing: Remastered refuses these writes ([Units](#units)) |
 | Playing on the classic game (1.16.1) | `trigger()` only |

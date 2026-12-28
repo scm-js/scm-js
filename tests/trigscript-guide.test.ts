@@ -84,8 +84,9 @@ describe.skipIf(!have)("the TrigScript guides' examples", () => {
       expect(blocks.length, guide).toBeGreaterThan(8);
       for (const { line, code, tsx } of blocks) {
         const at = `${guide}:${line}`;
-        // An example that carries a test() is also run: each location a box of its own, side by side.
-        const tests = /\btest\(/.test(code) ? { world: { locations: Object.fromEntries(names.locations.entries.map((e: { value: number }) => [e.value, { left: e.value * 1000, top: 0, right: e.value * 1000 + 200, bottom: 200 }])) } } : undefined;
+        // An example that carries a test() is also run: each location a box of its own, side by side, and every unit type
+        // with 400 hit points (the editor hands over the map's; without any, a unit has 1).
+        const tests = /\btest\(/.test(code) ? { world: { unitStats: Object.fromEntries(Array.from({ length: 228 }, (_, type) => [type, { hp: 400 }])), locations: Object.fromEntries(names.locations.entries.map((e: { value: number }) => [e.value, { left: e.value * 1000, top: 0, right: e.value * 1000 + 200, bottom: 200 }])) } } : undefined;
         const videos = Object.fromEntries([...code.matchAll(/from "\.\/([\w-]+\.video)"/g)].map((m) => [m[1], standIn()]));
         const libraries = /from "waves"/.test(code) ? { waves: { "index.ts": WAVES } } : undefined;
         const result = compileScript(ts, { ...files(code, tsx), ...videos }, names, { lib, ...(tests ? { tests } : {}), ...(libraries ? { libraries } : {}) });

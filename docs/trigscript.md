@@ -292,22 +292,14 @@ action the helper made.
 
 ![A script in two halves: the lines outside program() run when the script is applied, the program runs in the game](images/trigscript-halves.svg)
 
-It also means a program variable cannot reach a condition, an action or a helper. The
-location and the player of an action, and the amount a condition compares with, are fixed
-when the script is applied. To compare with a variable, read the quantity and compare it
-yourself: `minerals(P1) >= price` (see [Reading the
-game](trigscript-language.md#reading-the-game)).
+An action can use the program's variables for its player, location, unit type, count,
+amount and text, as in `createUnit(leader, units.TerranMarine, wave * 2, doors[i])`. Its
+other parts are fixed when the script is applied. A sound's path and the next scenario's
+name, for example, must be text written in the script.
 
-These parts of an action can follow a variable:
-
-- the amount of `setResources`, `setDeaths`, `setScore` and `setCountdownTimer`;
-- the unit count of `createUnit`, `killUnitAt`, `removeUnitAt` and `giveUnits`;
-- an action's unit type;
-- a text: `displayText` and `print`, the objectives, a leaderboard's label, a transmission
-  and a unit type's name take any text the program made.
-
-A sound's path and the next scenario's name cannot: they must be text written in the
-script.
+Everything in a condition is fixed. To compare with a variable, read the quantity and
+compare it yourself: `minerals(P1) >= price`. [Variables in
+actions](trigscript-language.md#variables-in-actions) has the full list, with examples.
 
 ### How a program runs
 
@@ -352,8 +344,11 @@ is in the game, whether or not Player 1 is.
 An owner of `AllPlayers`, a force or a list of players makes a **per-player program**. The
 same code runs for each of those players who is in the game, computers included.
 `CurrentPlayer` is that player, and every variable is per player, each with its own copy.
-That is how lives, scores and cooldowns are written once. `let total = shared(0)` is one
-value that all of them share.
+That is how lives, scores and cooldowns are written once.
+
+`let score = shared(0)` at the top of a file is one variable for every program in the
+script. Inside a per-player program, it is one variable for all of its players ([Variables
+that programs share](trigscript-language.md#variables-that-programs-share)).
 
 `{ name: "waves" }` names a program. The name appears in the Explorer, and a
 [test](#tests) finds the program by it.
@@ -1045,7 +1040,7 @@ test is the game's: nothing runs on frame 1, the first pass is on frame 2, and
 
 | What a test does | With |
 | --- | --- |
-| Change the world | `sim.place(player, type, location, count?)`, `sim.kill(unit)`, `sim.remove(unit)`, `sim.give(unit, to)`, `sim.move(unit, to)` |
+| Change the world | `sim.place(player, type, location, count?)`, `sim.kill(unit)`, `sim.remove(unit)`, `sim.give(unit, to)`, `sim.move(unit, to)`, `sim.noRoom(location)` |
 | Let time pass | `sim.frames(n)`, `sim.seconds(n)`, `sim.until(() => …)` |
 | Act as a player | `sim.press("F2")`, `sim.click()`, `sim.type("-give 100")`, `sim.moveMouse(x, y)` |
 | Read the world | `sim.count(player, type, location?)`, `sim.units(filter?)`, `sim.resources(player)`, `sim.deaths(player, type)`, `sim.switch(n)` |
@@ -1053,6 +1048,7 @@ test is the game's: nothing runs on frame 1, the first pass is on frame 2, and
 | See what was shown | `sim.printed()`, `expect(sim).toHavePrinted("Wave 2")` |
 
 - `place` gives the new units back, and `kill` stands in for a fight.
+- After `noRoom`, `createUnit` makes nothing at that location and gives `null`.
 - `until` fails the test if its condition is still not true after 2400 frames, so no test
   hangs.
 - The program sees what a player does on the next frame.
@@ -1315,7 +1311,7 @@ it.
 | `class`, `extends`, `get` / `set`, `static`, `instanceof` | Classes, in the program or at the top of any file. [Classes](trigscript-language.md#classes) |
 | `const f = (x: number) => …`, `return () => …` | Functions kept as values, and closures. [Functions as values](trigscript-language.md#functions-as-values) |
 | `try`, `catch`, `finally`, `throw new Error(…)` | Errors. One nothing catches is shown in red in the game. [Errors](trigscript-language.md#errors) |
-| `shared(value)` | In a per-player program, one value for all the players. |
+| `let n = shared(0)` | One variable for every program, or for all the players of a per-player program. [Variables that programs share](trigscript-language.md#variables-that-programs-share) |
 | `sleep(duration)`, `await sleep(…)`, `await nextFrame()`, `await until(…)` | Pause the program. `frames(n)`, `seconds(n)`, `minutes(n)` make a duration. [Waiting](trigscript-language.md#waiting-and-tasks) |
 | `start(f())`, `t.cancel()`, `Promise.all`, `Promise.race` | Tasks that run beside the program. [Tasks](trigscript-language.md#tasks) |
 | `wait(ms)` | The game's own Wait, which uses the player's wait slot. Prefer `sleep`. |
@@ -1326,6 +1322,7 @@ it.
 | `race(p)`, `slot(p)`, `isHuman(p)`, `hasLeft(p)`, `supply(p, of?)` | The player. |
 | `unitsAt(location, filter?)`, `unitsOf(player, filter?)`, `allUnits(filter?)` | The units a `for…of` runs over. [Units](trigscript-language.md#units) |
 | `first(filter?)`, `nearest(type, location, filter?)`, `randomUnit(filter?)` | One unit, or `null`. |
+| `const u = createUnit(p, type, 1, location)` | The unit it made, or `null` when there was no room. [The unit `createUnit` makes](trigscript-language.md#the-unit-createunit-makes) |
 | `u.hp`, `u.shields`, `u.energy`, `u.kills`, `u.cooldown`, `u.buildTime`, `u.stim` …, `u.invincible` | Read and written. `u.hp = 0` kills. [A unit's fields](trigscript-language.md#a-units-fields) |
 | `u.maxHp`, `u.owner`, `u.type`, `u.x`, `u.y`, `u.speed`, `u.burrowed`, `u.cloaked`, `u.underAttack`, `u.inTransport`, `u.orderTarget`, `u.orderTargetX`, `u.orderTargetY`, `u.moveTarget`, `u.orderState`, `u.queuedOrders`, `u.acidSpores`, `u.opticalFlare`, `u.morphingInto`, `a.distanceTo(b)` | Read only. |
 | `u.order(kind, location)`, `u.gather(target)`, `u.cast(tech, target)`, `u.stop()`, `u.give(player)`, `u.kill()`, `u.remove()`, `u.damage(n)`, `u.heal(n)`, `u.locate(location)` | What a unit can be told. `damage` and `heal` also take `{ percent }`. |

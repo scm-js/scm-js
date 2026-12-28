@@ -18,15 +18,15 @@ what each part does, and what to write instead of the few parts that are not the
 | [The script and the program](#the-script-and-the-program) | What is worked out when the script is applied, and what runs in the game |
 | [Variables and numbers](#variables-and-numbers) | Numbers, booleans, records, `undefined`; `u8`, `u16`, `u32`; fractions and `Math` |
 | [Arrays](#arrays) | Fixed and growing arrays; arrays of records, units, texts and arrays; the methods; patterns and spread |
-| [Tables, maps and sets](#tables-maps-and-sets) | Lists the script made, tables keyed by an id of the game, `Map` and `Set` |
+| [Tables, maps and sets](#tables-maps-and-sets) | Lists of records the script made, tables keyed by an id of the game, `Map` and `Set` |
 | [Control flow](#control-flow) | Loops within the frame, unrolled loops, labels, `switch` |
 | [Functions](#functions) | Inlined and called functions, functions that call themselves, `game()`, functions as values and closures |
 | [Classes](#classes) | Fields, methods, `extends`, and how an instance is kept |
 | [Errors](#errors) | `try`, `catch`, `finally`, `throw` and classes of error |
 | [Waiting and tasks](#waiting-and-tasks) | `sleep`, `async` and `await`, tasks, `Promise.all` and `race`, generators, edges |
-| [Owners and per-player programs](#owners-and-per-player-programs) | One program for every player, and `shared()` |
+| [Owners and per-player programs](#owners-and-per-player-programs) | One program for every player, and variables that programs share |
 | [Reading the game](#reading-the-game) | Every condition's quantity as a number; facts about the players |
-| [Units](#units) | Loops over units, picks, a unit's fields and what it can be told |
+| [Units](#units) | Loops over units, picks, the unit `createUnit` makes, a unit's fields and what it can be told |
 | [Events](#events) | `on.created`, `on.died`, `on.killed`, `on.morphed`, `on.order` |
 | [The game's tables and memory](#the-games-tables-and-memory) | `stats()` for costs, weapons, upgrades and colours; `memory`; what changes with a mod |
 | [Keys, the mouse and chat](#keys-the-mouse-and-chat) | Presses, clicks, the cursor, typed lines; `local` and `sync()` |
@@ -104,22 +104,58 @@ so it becomes a program variable too, one that TypeScript will not let you assig
 constant inside a branch that is never built, such as `if (false) …`, is never worked out
 at all.
 
-**What a variable cannot reach**: the player and the location of an action, and the amount
-a condition compares with, are known when the script is applied. A variable of the program
-cannot reach them. A parameter of a function given a known value does reach them, so
-`function spawn(p: Player, n: number) { createUnit(p, units.ZergZergling, n, spawnAt); }`
-works with `spawn(P2, 4)`.
+### Variables in actions
 
-These parts of an action can follow a variable:
+These parts of an action can come from a variable of the program:
 
-- the amount of `setResources`, `setDeaths`, `setScore` and `setCountdownTimer`;
+- the player and the location, in every action that has one;
+- the unit type;
 - the count of `createUnit`, `killUnitAt`, `removeUnitAt` and `giveUnits`;
-- an action's unit type;
+- the amount of `setResources`, `setDeaths`, `setScore` and `setCountdownTimer`;
 - the text of `displayText` and `print`, the objectives, a leaderboard's label, a
   transmission and a unit type's name.
 
-To compare a condition's amount with a variable, read the quantity and compare it
-yourself: `minerals(P1) >= price` ([Reading the game](#reading-the-game)).
+Here each wave comes out of one of three places at random, and the player who kills a
+Zergling gets five ore for it:
+
+```ts
+const doors = [locations.Spawn, locations.Gate, locations.Pen];
+
+program(async () => {
+  on.killed({ owner: P8 }, (u, killer) => { setResources(killer, "add", 5, "ore"); });
+  while (true) {
+    const door = doors[random(doors.length)];
+    createUnit(P8, units.ZergZergling, 4, door);
+    await sleep(seconds(20));
+  }
+});
+```
+
+The rest of an action, such as its switch or its sound, is fixed when the script is
+applied. So is the amount in a condition. To compare with a variable, read the quantity
+and compare it yourself: `minerals(P1) >= price` ([Reading the game](#reading-the-game)).
+
+If a variable holds a number that is no player or no location, the game skips the action.
+Simulate reports the line.
+
+**These still need a player or a location that is fixed when the script is applied:**
+
+- conditions and reads: `bring(p, …)`, `minerals(p)`, `isHuman(p)`, `keyPressed(p, "A")`;
+- `name(p)`, and the `to` of `print`;
+- `centerLocation`, and a unit's `order`, `give` and `locate`.
+
+To use one of them with a player who is in a variable, go through the players with a
+`for…of`. Inside the loop, `p` is a fixed player:
+
+```ts
+program(() => {
+  let leader: Player = P1;
+  if (kills(P2, units.AnyUnit) > kills(P1, units.AnyUnit)) leader = P2;
+  for (const p of [P1, P2]) {
+    if (p == leader && minerals(p) >= 500) print("The leader has 500 ore");
+  }
+});
+```
 
 ## Variables and numbers
 
@@ -135,8 +171,8 @@ no death counters or switches, and add no triggers to the list.
 
 A number or a boolean may be `undefined` where TypeScript says so: what `find` gives when
 nothing fits, an optional parameter left out, `let n: number | undefined`. `??`,
-`!== undefined` and `!` read it. A player in a variable can be changed and compared, but
-the player an action applies to must still be one the script knows when it is applied.
+`!== undefined` and `!` read it. A player in a variable can be changed, compared and used
+in an action ([Variables in actions](#variables-in-actions)).
 
 ```ts
 program(() => {
@@ -336,8 +372,8 @@ program(() => {
 - `map` makes an array of numbers or booleans. `filter` makes one that grows, of whatever
   it ran over: records stay whole, units stay units. Neither can stand in a loop's
   condition, which is worked out again every round: make the array before the loop.
-- `find` gives a unit or `null` from an array of units, and a number or `undefined` from
-  an array of numbers. For records, take the index with `findIndex` and read `waves[i]`.
+- `find` gives a unit or `null` from an array of units. From an array of numbers or
+  records it gives the number or the record, or `undefined` when nothing fits.
 - `reduce` needs its starting value.
 - `sort` needs a compare function: without one, JavaScript sorts numbers as text, 10
   before 9. It sorts in place, within the frame, and keeps equal items in order. Dozens of
@@ -423,26 +459,64 @@ how many there are: a list it has, or a tuple
 
 ### Lists the script made
 
-**A list the script made is a table a program can look things up in.**
-`const price = [50, 100, 150]` above the program and `price[level]` inside it is in the
-map once, however often it is read, and cannot be written. A list of records is a table
-per field, which is how a wave table works:
+**A list the script made is a table a program can look things up in.** With
+`const price = [50, 100, 150]` above the program, `price[level]` inside it reads the price
+for a level that changes during the game. The list is in the map once, however often it is
+read, and the program cannot write to it.
+
+A list of records keeps everything about a wave, a hero or an item in one place:
 
 ```ts
-const waves = [
-  { unit: units.ZergZergling, count: 4 },
-  { unit: units.ZergHydralisk, count: 3 },
+interface Wave {
+  name: string;
+  unit: UnitType;
+  count: number;
+  from: Location[];
+  shields?: number;
+}
+
+const { Spawn, Gate } = locations;
+const waves: Wave[] = [
+  { name: "Zerglings", unit: units.ZergZergling, count: 6, from: [Spawn, Gate] },
+  { name: "Zealots", unit: units.ProtossZealot, count: 3, from: [Spawn], shields: 20 },
 ];
 
+function announce(w: Wave) {
+  displayText(`${w.name}: ${w.count} at each of ${w.from.length} places`);
+}
+
 program(() => {
-  let wave = 0;
-  while (wave < waves.length) {
-    createUnit(P2, waves[wave].unit, waves[wave].count, locations.Spawn);
-    wave += 1;
+  let i = 0;
+  while (i < waves.length) {
+    const w = waves[i];
+    announce(w);
+    for (const at of w.from) createUnit(P8, w.unit, w.count, at);
+    if (w.shields !== undefined) {
+      for (const u of unitsOf(P8)) u.shields = w.shields;
+    }
+    i += 1;
     sleep(seconds(30));
   }
 });
 ```
+
+`waves[i]` is a whole row. It can be kept in a `const`, handed to a function or taken
+apart with a pattern. `waves.find((w) => w.count == n)` looks a row up, and gives
+`undefined` when there is none.
+
+A field can hold:
+
+- a number, a boolean or a text;
+- a unit type, a player or a location;
+- another record;
+- a list of any of these except texts and records. The lists need not be the same length.
+
+A field may be missing from some rows, as `shields` is above. Read it with a default
+(`w.shields ?? 60`) or test it first. A program cannot look up a field that holds a
+function, a list of texts or a list of records. The error names the field, and the other
+fields still work.
+
+Reading past the end of a list gives 0, or an empty text. Simulate reports the line.
 
 ### Tables keyed by an id of the game
 
@@ -599,10 +673,11 @@ Three things keep a function written out:
 
 - **It waits.** The program has to wake up inside it, which only a written-out body can
   do.
-- **A parameter reaches something only a known value can fill.**
-  `function pay(p: Player, n: number) { setResources(p, "add", n, "ore"); }` needs its
-  player when the map is built, so `pay(P2, 4)` is written out. The amount could be a
-  variable; the player cannot.
+- **It is given a known player or location that goes into an action or a condition.** With
+  `function pay(p: Player, n: number) { setResources(p, "add", n, "ore"); }`, the call
+  `pay(P2, 4)` is written out, which runs faster in the game. `pay(u.owner, 4)` is called.
+  If the player goes into a condition or a read, as in `minerals(p) >= 100`, the function
+  can only be given a known player.
 - **It uses `rose()` or `once()`**, which remember what they saw at each place they are
   written.
 
@@ -942,8 +1017,8 @@ is not the same thing: that program stops when Player 1 is not in the game.
 An owner of `AllPlayers`, a force (`players.Force1`) or a list of players (`[P1, P2, P3]`)
 makes a **per-player program**. It runs every frame for each human or computer player
 among them who is in the game. `CurrentPlayer` is that player, and every variable, array
-and task is per player, each with its own copy. `let total = shared(0)` is one value they
-all share. That is how lives, scores and cooldowns are written once:
+and task is per player, each with its own copy. That is how lives, scores and cooldowns
+are written once:
 
 ```ts
 program(() => {
@@ -960,8 +1035,90 @@ program(() => {
 ```
 
 A script may have several programs, each with its own variables. `{ name: "waves" }` names
-one, so the Explorer shows it and a [test](trigscript.md#tests) can find it. The simulator
-runs a per-player program one player at a time.
+one, so the Explorer shows it and a [test](trigscript.md#tests) can find it.
+
+### Variables that programs share
+
+A variable declared inside a program belongs to that program, and in a per-player program
+to one player. To share one, declare it with `shared()`. At the top of a file, outside
+every program, it is shared by all of them.
+
+In this map one program sends the waves, and another holds them back while Player 1 has a
+unit on the beacon:
+
+```ts
+let wave = shared(0);
+let held = shared(false);
+
+program(() => {
+  while (wave < 10) {
+    if (!held) {
+      wave += 1;
+      createUnit(P8, units.ZergZergling, wave * 2, locations.Spawn);
+    }
+    sleep(seconds(20));
+  }
+});
+
+program(() => {
+  while (true) {
+    held = countUnits(P1, units.AnyUnit, locations.Beacon) > 0;
+    sleep(frames(1));
+  }
+});
+```
+
+Inside a per-player program, `shared()` makes a variable that all of its players share.
+Here two players win together once they have killed fifty Zerglings between them:
+
+```ts
+program(() => {
+  let total = shared(0);
+  let before = 0;
+  while (total < 50) {
+    const now = kills(CurrentPlayer, units.ZergZergling);
+    total += now - before;
+    before = now;
+    sleep(frames(1));
+  }
+  victory();
+}, { owner: [P1, P2] });
+```
+
+`before` is each player's own, and `total` is one number for both.
+
+A shared variable holds a number, a boolean, or a list of either. If a number starts whole
+and gets a fraction later, write its type: `let speed: fixed = shared(1)`. A shared list
+keeps its length, so write out every place at the start, as in `shared([0, 0, 0])` or
+`shared(new Array(12).fill(0))`. `push` is an error.
+
+It gets its first value once, when the game starts, and that value has to be one the
+script knows. A `shared()` inside a loop is not set back on the next round, nor on another
+player's turn.
+
+Each frame, the programs run in the order they are written in the script, and a per-player
+program runs its players in slot order. A program that runs later sees a change in the
+same frame. One that has already run sees it on the next frame.
+
+A plain `let` at the top of a file, without `shared()`, is a value of the script. A
+program can read it, and gets an error if it tries to change it.
+
+In a script of several files, export the variable and import it where it is read.
+TypeScript does not let a file assign to something it imported, so change it through a
+function in the file that declares it:
+
+```ts
+// state.ts
+export let score = shared(0);
+export function addScore(n: number) { score += n; }
+
+// main.ts
+import { score, addScore } from "./state";
+program(() => {
+  addScore(5);
+  print(`${score}`);   // 5
+});
+```
 
 ## Reading the game
 
@@ -991,6 +1148,7 @@ That works for `deaths`, `kill`, `bring`, `command`, `accumulate`, `score`, `opp
 - A read is taken when its line runs. `let ore = minerals(P1)` keeps the number, and
   `minerals(P1)` written twice reads twice.
 - What to read (the player, the unit, the location) is fixed when the script is applied.
+  For a player in a variable, see [Variables in actions](#variables-in-actions).
 - `countdown()` and `elapsed()` count the game's own seconds, sixteen frames each, so at
   Fastest they run about one and a half times as fast as `sleep(seconds())`: after
   fourteen seconds of sleeping, `elapsed()` reads 21.
@@ -1020,12 +1178,53 @@ program(() => {
 - `first(filter?)`, `nearest(type, location, filter?)` and `randomUnit(filter?)` give one
   unit, or `null`. TypeScript requires an `if (target)` check before the unit is used, or
   `target?.kill()`.
-- A filter is `{ type, owner, at }`, every part known when the script is applied.
-  `units.Men`, `units.Buildings` and `units.Factories` work as a type, and `CurrentPlayer`
-  as an owner.
+- A filter is `{ type, owner, at }`. The owner and the location can come from variables:
+  `unitsOf(leader)`, `first({ owner: p, at: doors[i] })`. The type is fixed when the
+  script is applied. `units.Men`, `units.Buildings` and `units.Factories` work as a type,
+  and `CurrentPlayer` as an owner.
 - Units come oldest first. A unit made in the place of one that died can come where the
   dead one did. A dying unit is passed over, so `first()` after a `kill()` is the next
   one.
+
+### The unit `createUnit` makes
+
+`createUnit` with a count of 1 gives back the unit it made:
+
+```ts
+program(async () => {
+  const boss = createUnit(P8, units.ZergUltralisk, 1, locations.Spawn);
+  if (!boss) return;
+  boss.speedUpgrade = true;
+  boss.order("attack", locations.Base);
+  await until(() => boss.hp == 0);
+  displayText("The Ultralisk is dead.");
+});
+```
+
+It gives `null` when the game had no room for the unit and showed "Unit unplaceable". The
+editor asks you to check for that before you use the unit, as with `first()`.
+
+For several units, make them one at a time and keep them in an array:
+
+```ts
+program(() => {
+  const squad: Unit[] = [];
+  for (let i = 0; i < 4; i++) {
+    const u = createUnit(P1, units.TerranMarine, 1, locations.Base);
+    if (u) squad.push(u);
+  }
+  print(`${squad.length} Marines`);          // 4 Marines
+});
+```
+
+- The count has to be written as `1`. With another number, or a variable, `createUnit`
+  makes the units and gives nothing back.
+- The player has to be a single one. For `AllPlayers` or a force, loop over the players.
+- `createUnitWithProperties` works the same way.
+- Outside a program, in a `trigger()`, `createUnit` is still an action.
+
+The simulator always has room. To test what a script does when there is none, call
+`sim.noRoom(locations.Spawn)` in the [test](trigscript.md#tests).
 
 ### A unit's fields
 
@@ -1160,7 +1359,7 @@ program(async () => {
     lost += 1;
     if (u.type == units.TerranMarine) print(`${lost} lost`);
   });
-  on.killed((u, by) => { if (by == P1) setResources(P1, "add", 5, "ore"); });
+  on.killed((u, by) => { setResources(by, "add", 5, "ore"); });
   on.created(units.ZergZergling, (u) => { u.hp = u.maxHp / 2; });
   on.died({ owner: P8 }, async (u) => {
     await sleep(seconds(2));
@@ -1604,6 +1803,8 @@ type:
 | `\|\|=` and `&&=` | `flag = flag \|\| other` |
 | A variable with no first value (`let n;`) | `let n = 0` |
 | `for…in` | `for…of`, or a loop over a list the script knows |
+| A player or a location from a variable in a condition or a read (`minerals(p)`) | A `for…of` over the players, with `if (p == leader)` ([Variables in actions](#variables-in-actions)) |
+| A text, a record or a unit in `shared()`; `push` to a shared list | A shared number for each field of a record; for a text, its place in a list the script made; a shared list with every place written out |
 | `delete` | A field that says the value is gone (`hp = 0`), or a `Map` |
 | `typeof x` or `"key" in x` as a test while the game runs | A variable of one type, or a number kept beside it to `switch` on |
 | A function that calls itself and waits | A loop that waits: `while (n > 0) { …; await sleep(…); n--; }` |

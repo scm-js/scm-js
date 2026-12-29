@@ -1070,6 +1070,9 @@ program(async () => {
   error.
 - `case CurrentPlayer` does not work in a program for several players. Write
   `if (p == CurrentPlayer)`.
+- A function outside the program may ask which player it was given (`p == CurrentPlayer`).
+  In a program for several players it may not also change something the script keeps, such
+  as a list. That is an error, and it names what the function changes.
 
 ### Variables that programs share
 
@@ -1219,6 +1222,10 @@ program(() => {
 - Units come oldest first. A unit made in the place of one that died can come where the
   dead one did. A dying unit is passed over, so `first()` after a `kill()` is the next
   one.
+- A Goliath or a Siege Tank comes twice, because the game keeps its turret as a unit of
+  its own (`units.GoliathTurret`, `units.SiegeTankTurretTankMode`). When you count units,
+  filter by type. `damage()` does nothing to a turret, so a loop over all units hurts the
+  tank once. The simulator has no turrets.
 
 ### The unit `createUnit` makes
 
@@ -1356,7 +1363,8 @@ selection, as if they had clicked them. Functions take and return units
 A variable can keep a unit across a `sleep()`. The game gives a dead unit's place to the
 next unit made, so every use checks that the unit is still the one that was kept. Once it
 is gone, its numbers read 0, its booleans false, and writing to it or telling it something
-does nothing. `if (u)` asks whether it is still there.
+does nothing. `if (u)` asks whether it is still there. Use that after a `u.kill()`, and
+not `u.hp > 0`: in that frame `u.hp` still gives the old number.
 
 A loop over units runs within one frame, so a `sleep()` or an `await` inside one is an
 error. To deal with one unit at a time, find the next one after each sleep:
@@ -1556,7 +1564,12 @@ ally's attack as well as an enemy's. The hit that kills a unit comes too, with `
 - the owner's own fire;
 - what a script does to a unit, such as `u.damage(5)` or `u.hp = 10`;
 - attacks by Players 9 to 12;
-- a hit in the very frame the unit comes onto the map.
+- a hit in the very frame the unit comes onto the map;
+- a hit whose attacker is already gone, such as a Scourge's, or a Psionic Storm whose High
+  Templar has died. If the unit dies of it, `on.killed` names the player who hit it
+  before, and does not run if nobody did;
+- any hit, if a `trigger()` gives the unit its hit points back every frame. A program that
+  does the same hides nothing.
 
 **What it cannot do:**
 
@@ -1591,8 +1604,11 @@ on.attacked({ owner: P8 }, (u, amount, by) => {
 
 An `async` handler is started as a task for each hit, up to 16 at a time, or as many as
 `{ max: 32 }` after the handler says. A hit that comes while all of them are waiting is
-skipped. For an effect that lasts, it is better to keep the units in a `Map` and go
-through them in one loop, as in the burning example below.
+skipped. Each of them has its own copy of the handler's code, so a long handler with a
+large `max` makes the map much larger. For an effect that lasts, it is better to keep the
+units in a `Map` and go through them in one loop, as in the burning example below.
+
+A list looked up with `by` (`hits[by] += 1`) needs eight places, for Players 1 to 8.
 
 The first `on.attacked` in a script makes the map about 120 KB larger.
 
@@ -1671,6 +1687,12 @@ program(() => {
   on the map now has the mortar, whoever owns it. For two kinds of tower, use two unit
   types.
 - **A map has room for 14 weapons of its own.** One more is an error.
+- Only a type that attacks can use a weapon. A Supply Depot never fires, and a Spore
+  Colony and a Scourge attack air units only, even with a `groundWeapon`. The editor warns
+  about these too.
+- A copy of `weapons.MindControl` or `weapons.Feedback` needs an `effect`, such as
+  `effect: "normal"`. Without one it is an error, because their own effect ends the game
+  when a unit's weapon does it.
 - A program can change the weapon later: `stats(mortar).damage += 5`.
 - A Photon Cannon, a Sunken Colony and a Spore Colony cannot turn. Give them a weapon made
   with `defineWeapon()`, not one of the game's weapons that has to be aimed, and do not
@@ -1702,9 +1724,9 @@ The weapons of the usual towers have these names:
   first number, half up to the second, a quarter up to the third.
 - In `defineWeapon()`, `splash` alone means the effect `"splash"`. In a program, set both:
   `stats(w).effect = "splash"` and `stats(w).splash = [20, 40, 60]`.
-- `"ensnare"`, `"lockdown"` and `"plague"` replace the damage. For a weapon that hurts and
-  slows, keep `"normal"` and write `u.ensnare` in `on.attacked`, as the frost towers above
-  do.
+- `"ensnare"`, `"lockdown"` and `"plague"` replace the damage. The editor warns if you set
+  `damage` beside one of them. For a weapon that hurts and slows, keep `"normal"` and
+  write `u.ensnare` in `on.attacked`, as the frost towers above do.
 - A melee attack has no shot, so `effect`, `splash` and `projectile` do nothing for it.
   Use `on.attacked` instead.
 
@@ -1722,7 +1744,10 @@ program(() => {
 });
 ```
 
-The player still has to see the target. `sight` is how far the type sees, in tiles.
+The player also has to see the target. `sight` is how far the type sees, in tiles, up to
+11. A Ghost sees 9 tiles, which is enough here. A Marine sees 7, so a Marine with this
+weapon needs `stats(units.TerranMarine).sight = 9` too. The editor warns when one of the
+two is too short for the range.
 
 ### Upgrades
 
@@ -1795,7 +1820,8 @@ program(() => {
 });
 ```
 
-- **The numbers are percent.** Half as much again is 150, not 1.5.
+- **The numbers are percent.** Half as much again is 150, not 1.5. The editor warns about
+  a number that looks like a factor, such as 1.5 or 2.
 - **Shields take a hit in full**, whatever the damage type. Armor and the table count only
   for what reaches the hit points.
 - **Armor comes off first**, then the percentage is taken. `ignoreArmor` skips the armor.

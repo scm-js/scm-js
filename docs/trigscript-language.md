@@ -1680,7 +1680,8 @@ program(() => {
 
 - The fields are the weapon fields of [`stats()`](#the-games-tables-and-memory).
   `cooldown` is in frames, `range` in pixels. `projectile` gives the weapon another
-  weapon's shot: how it looks and flies, not what it does.
+  weapon's shot: how it looks and flies, not what it does. The Mutalisk's Glave Wurm also
+  bounces to two more units, for a third and a ninth of the damage.
 - Give the weapon to a unit type inside a program, with `groundWeapon`, `airWeapon` or
   both. Units already on the map switch too.
 - **A weapon belongs to a unit type**, not to one unit or one player. Every Missile Turret

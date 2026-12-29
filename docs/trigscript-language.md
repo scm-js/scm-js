@@ -24,7 +24,7 @@ what each part does, and what to write instead of the few parts that are not the
 | [Classes](#classes) | Fields, methods, `extends`, and how an instance is kept |
 | [Errors](#errors) | `try`, `catch`, `finally`, `throw` and classes of error |
 | [Waiting and tasks](#waiting-and-tasks) | `sleep`, `async` and `await`, tasks, `Promise.all` and `race`, generators, edges |
-| [Owners and per-player programs](#owners-and-per-player-programs) | One program for every player, `CurrentPlayer` as a number, and variables that programs share |
+| [Owners and per-player programs](#owners-and-per-player-programs) | One program for every player, `CurrentPlayer` in comparisons and lists, and variables that programs share |
 | [Reading the game](#reading-the-game) | Every condition's quantity as a number; facts about the players |
 | [Units](#units) | Loops over units, picks, the unit `createUnit` makes, a unit's fields and what it can be told |
 | [Events](#events) | `on.created`, `on.died`, `on.killed`, `on.attacked`, `on.morphed`, `on.order` |
@@ -548,13 +548,15 @@ program(() => {
 });
 ```
 
-A `Record` is read and written by its keys and reads 0 where nothing was stored. A `Map`
-has `get` (`?? d` for a key never set), `set`, `has`, `delete`, `clear` and `size`; a
-`Set` has `add`, `has`, `delete`, `clear` and `size`. `for (const [key, value] of lost)`,
-`lost.keys()` and `lost.values()` go through the keys that are there, in the order of the
-ids. A table made inside the program can be written while the map is played. One made
-outside it belongs to the script, and a program only reads it. A `Map` keyed by a few
-texts the script knows, `new Map<"red" | "blue", number>()`, is kept the same way.
+A `Record` is read and written by its keys and reads 0 where nothing was stored. In a
+table made outside the program, a missing key can have a default: `bounty[u.type] ?? 1`. A
+`Map` has `get` (`?? d` for a key never set), `set`, `has`, `delete`, `clear` and `size`;
+a `Set` has `add`, `has`, `delete`, `clear` and `size`.
+`for (const [key, value] of lost)`, `lost.keys()` and `lost.values()` go through the keys
+that are there, in the order of the ids. A table made inside the program can be written
+while the map is played. One made outside it belongs to the script, and a program only
+reads it. A `Map` keyed by a few texts the script knows,
+`new Map<"red" | "blue", number>()`, is kept the same way.
 
 ### A `Map` and a `Set` over any number
 
@@ -1010,6 +1012,11 @@ program(() => {
 condition becomes true, and not again until it has been false in between. `once(…)` is
 true the first time only.
 
+In an [event's](#events) handler that is given a player, such as
+`on.attacked((u, amount, by) => …)`, `once(u.hp < 100)` is true once, whichever player
+`by` is. If the condition itself asks about `by`, as `once(score[by] >= 10)` does, it is
+true once for each player.
+
 ## Owners and per-player programs
 
 **A program runs for its owner**, as a trigger would: as that player, and only while that
@@ -1044,11 +1051,10 @@ program(() => {
 A script may have several programs, each with its own variables. `{ name: "waves" }` names
 one, so the Explorer shows it and a [test](trigscript.md#tests) can find it.
 
-### `CurrentPlayer` as a value
+### `CurrentPlayer` in comparisons and lists
 
-In a program, `CurrentPlayer` is also a value: the number of the player the program is
-running for. Compare it with another player, or use it as the place in a list. Here each
-player's lives are in one list, which any other program can read:
+A program can compare a player with `CurrentPlayer`, and use `CurrentPlayer` as the place
+in a list. Here each player's lives are in one list, which any other program can read:
 
 ```ts
 let lives = shared([3, 3]);
@@ -1056,7 +1062,7 @@ let lives = shared([3, 3]);
 program(async () => {
   on.killed({ owner: CurrentPlayer, type: units.JimRaynorMarine }, () => {
     lives[CurrentPlayer] -= 1;
-    print(`Player ${CurrentPlayer + 1} has ${lives[CurrentPlayer]} lives left`, { to: AllPlayers });
+    print(`${name(CurrentPlayer)} has ${lives[CurrentPlayer]} lives left`, { to: AllPlayers });
     if (lives[CurrentPlayer] == 0) defeat();
   });
   on.killed({ owner: P8 }, (u, by) => {
@@ -1065,14 +1071,36 @@ program(async () => {
 }, { owner: [P1, P2] });
 ```
 
-- As a number, Player 1 is 0, Player 2 is 1, and so on. Add 1 to show it to a player.
-- A list needs a place for every player the program runs for. A list with too few is an
-  error.
-- `case CurrentPlayer` does not work in a program for several players. Write
-  `if (p == CurrentPlayer)`.
-- A function outside the program may ask which player it was given (`p == CurrentPlayer`).
-  In a program for several players it may not also change something the script keeps, such
-  as a list. That is an error, and it names what the function changes.
+- `by == CurrentPlayer` is true when `by` is the player the program is running for. The
+  owner of a unit that is gone is nobody, and never equal to `CurrentPlayer`. In a few
+  places a program cannot tell nobody from Player 1. The comparison is then false for
+  Player 1, and the editor warns and says what to write instead.
+- `lives[CurrentPlayer]` is that player's own place in the list. The list needs a place
+  for every player the program runs for, and a list with too few is an error. A
+  `Record<Player, number>` made in the program works the same way.
+
+**As a number, `CurrentPlayer` is 13**, whichever player the program is running for. Do
+not calculate with it or put it in a text: `CurrentPlayer + 1` is 14, and
+`${CurrentPlayer}` shows 13. The editor warns about both. For the player's name, write
+`${name(CurrentPlayer)}`. For the player's number, keep the numbers in a list:
+
+```ts
+let slot = shared([1, 2]);
+
+program(() => {
+  print(`You are Player ${slot[CurrentPlayer]}`);
+}, { owner: [P1, P2] });
+```
+
+These look for the number 13 too, so they do not find the player:
+
+| Does not work | Write |
+| --- | --- |
+| `case CurrentPlayer:` in a `switch` | `if (p == CurrentPlayer)` |
+| `queue.includes(CurrentPlayer)`, `queue.indexOf(CurrentPlayer)` | A loop over the list with `p == CurrentPlayer` in it |
+| `let p: Player = CurrentPlayer`, and then `u.owner == p` or `lives[p]` | `CurrentPlayer` itself, or a `const` |
+| `START[CurrentPlayer]`, where nothing changes the list `const START = [10, 20]` | `let start = shared([10, 20])`, and `start[CurrentPlayer]` |
+| `CurrentPlayer` as the place in a list that something pushes to | A list with all its places written out |
 
 ### Variables that programs share
 
@@ -1224,8 +1252,8 @@ program(() => {
   one.
 - A Goliath or a Siege Tank comes twice, because the game keeps its turret as a unit of
   its own (`units.GoliathTurret`, `units.SiegeTankTurretTankMode`). When you count units,
-  filter by type. `damage()` does nothing to a turret, so a loop over all units hurts the
-  tank once. The simulator has no turrets.
+  filter by type. `u.damage(5)` and `u.hp -= 5` do nothing to a turret, so a loop over all
+  units hurts the tank once. The simulator has no turrets.
 
 ### The unit `createUnit` makes
 
@@ -1387,7 +1415,8 @@ loop that runs every frame is a choice and not an accident.
 written on. `const t = on.died(…)` gives back a [task](#tasks), and `t.cancel()` stops
 listening. An `async` function is started as a task each time, so it may wait.
 
-- `on.created(fn)`: every unit that comes onto the map, handed over on the next frame.
+- `on.created(fn)`: every unit that comes onto the map, handed over on the next frame. A
+  Goliath or a Siege Tank comes once, without its turret.
 - `on.died(fn)`: every unit that dies or is removed, handed over as it was.
 - `on.killed((u, by) => …)`: every unit killed by another player, with that player: in a
   fight, or by `damage()` or `kill()` with `{ by }`.
@@ -1397,13 +1426,17 @@ listening. An `async` function is started as a task each time, so it may wait.
   unit, with the type it was.
 - `on.order((u, order, was) => …)`: a unit that takes up a new order, with the one it had.
   This compares every unit's order with the last frame's, so it costs a look through the
-  units every frame.
+  units every frame. The turret of a Goliath or a Siege Tank takes orders of its own, so
+  filter by type.
 
 Each takes a unit type or a filter first: `on.created(units.ZergZergling, …)`,
 `on.died({ owner: P8 }, …)`, `on.killed({ owner: P8, by: P1 }, …)`. A filter takes one
 unit type and one player, not a list. A listener written at the top of a file, outside any
 program, listens from the start of the game. `on.key` and `on.chat` do the same for keys
 and typed lines ([Keys, the mouse and chat](#keys-the-mouse-and-chat)).
+
+When the same thing happens to several units in one frame, they come in no particular
+order.
 
 ```ts
 program(async () => {
@@ -1679,9 +1712,10 @@ program(() => {
 ```
 
 - The fields are the weapon fields of [`stats()`](#the-games-tables-and-memory).
-  `cooldown` is in frames, `range` in pixels. `projectile` gives the weapon another
-  weapon's shot: how it looks and flies, not what it does. The Mutalisk's Glave Wurm also
-  bounces to two more units, for a third and a ninth of the damage.
+  `cooldown` is in frames. `range` is in pixels, 32 to a tile, and the editor warns about
+  a number that looks like tiles. `projectile` gives the weapon another weapon's shot: how
+  it looks and flies, not what it does. The Mutalisk's Glave Wurm also bounces to two more
+  units, for a third and a ninth of the damage.
 - Give the weapon to a unit type inside a program, with `groundWeapon`, `airWeapon` or
   both. Units already on the map switch too.
 - **A weapon belongs to a unit type**, not to one unit or one player. Every Missile Turret
@@ -1725,6 +1759,8 @@ The weapons of the usual towers have these names:
   first number, half up to the second, a quarter up to the third.
 - In `defineWeapon()`, `splash` alone means the effect `"splash"`. In a program, set both:
   `stats(w).effect = "splash"` and `stats(w).splash = [20, 40, 60]`.
+- `"ensnare"` and `"plague"` have a reach of their own, and `"lockdown"` hits one unit.
+  `splash` changes nothing for these three.
 - `"ensnare"`, `"lockdown"` and `"plague"` replace the damage. The editor warns if you set
   `damage` beside one of them. For a weapon that hurts and slows, keep `"normal"` and
   write `u.ensnare` in `on.attacked`, as the frost towers above do.

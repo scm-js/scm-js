@@ -346,7 +346,7 @@ same code runs for each of those players who is in the game, computers included.
 `CurrentPlayer` is that player, and every variable is per player, each with its own copy.
 That is how lives, scores and cooldowns are written once. `CurrentPlayer` can be compared
 with a player and used as a place in a list: `lives[CurrentPlayer] -= 1` ([`CurrentPlayer`
-as a value](trigscript-language.md#currentplayer-as-a-value)).
+in comparisons and lists](trigscript-language.md#currentplayer-in-comparisons-and-lists)).
 
 `let score = shared(0)` at the top of a file is one variable for every program in the
 script. Inside a per-player program, it is one variable for all of its players ([Variables
@@ -1112,7 +1112,8 @@ test is the game's: nothing runs on frame 1, the first pass is on frame 2, and
 | Read a program | `sim.program("waves").wave` |
 | See what was shown | `sim.printed()`, `expect(sim).toHavePrinted("Wave 2")` |
 
-- `place` gives the new units back. `hit` and `kill` stand in for a fight.
+- `place` gives the new units back, in the order they were made. `hit` and `kill` stand in
+  for a fight.
 - `sim.hit(unit, 30, { by: P1 })` is a hit of 30 points by Player 1. It takes a defensive
   matrix first, then shields, then hit points. Armor and `damageTable` do not count, so
   give the points that get through them. `on.attacked` hears it, and if the unit dies,
@@ -1371,7 +1372,7 @@ subtitle setting.
 
 | | |
 | --- | --- |
-| `P1` … `P12`, `CurrentPlayer`, `AllPlayers` | Constants. In a program, `CurrentPlayer` is also the number of the player it runs for, P1 being 0. |
+| `P1` … `P12`, `CurrentPlayer`, `AllPlayers` | Constants. In a program, `CurrentPlayer` can also be compared with a player and used as a place in a list. |
 | `players.` | Every player group: `Force1` … `Force4` (and the force's own name), `Foes`, `Allies`, `Neutral`, `NonAlliedVictory`, and the twelve players. |
 | `units.` | Every unit type by name as an identifier (`TerranMarine`) or a string (`units["Terran Marine"]`), and by the map's custom names. `AnyUnit`, `Men`, `Buildings`, `Factories`. With a mod's data set, the mod's names (`Terran_Mason`). |
 | `locations.` | The map's locations by name; `Anywhere` and `NoLocation`. |

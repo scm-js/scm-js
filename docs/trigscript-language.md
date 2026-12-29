@@ -548,14 +548,15 @@ program(() => {
 });
 ```
 
-A `Record` is read and written by its keys and reads 0 where nothing was stored. In a
-table made outside the program, a missing key can have a default: `bounty[u.type] ?? 1`. A
-`Map` has `get` (`?? d` for a key never set), `set`, `has`, `delete`, `clear` and `size`;
-a `Set` has `add`, `has`, `delete`, `clear` and `size`.
-`for (const [key, value] of lost)`, `lost.keys()` and `lost.values()` go through the keys
-that are there, in the order of the ids. A table made inside the program can be written
-while the map is played. One made outside it belongs to the script, and a program only
-reads it. A `Map` keyed by a few texts the script knows,
+A `Record` is read and written by its keys and reads 0 where nothing was stored. A `Map`
+has `get` (`?? d` for a key never set), `set`, `has`, `delete`, `clear` and `size`; a
+`Set` has `add`, `has`, `delete`, `clear` and `size`. In a table made outside the program,
+a missing key can have a default: `bounty[u.type] ?? 1`, or `prices.get(u.type) ?? 1` for
+a `Map`. Write the `??` right there. If you keep `prices.get(u.type)` in a variable first,
+a missing key is 0 in it. `for (const [key, value] of lost)`, `lost.keys()` and
+`lost.values()` go through the keys that are there, in the order of the ids. A table made
+inside the program can be written while the map is played. One made outside it belongs to
+the script, and a program only reads it. A `Map` keyed by a few texts the script knows,
 `new Map<"red" | "blue", number>()`, is kept the same way.
 
 ### A `Map` and a `Set` over any number
@@ -1017,6 +1018,12 @@ In an [event's](#events) handler that is given a player, such as
 `by` is. If the condition itself asks about `by`, as `once(score[by] >= 10)` does, it is
 true once for each player.
 
+Sometimes the editor cannot tell whether the answer is the same for every player. Then it
+is once for each player too, and the line is marked "for each player". In an `async`
+handler, each [task](#tasks) has a `once()` of its own. For something that must happen
+only once in the game, keep a variable outside the handler:
+`if (!angry && u.hp < 100) { angry = true; … }`.
+
 ## Owners and per-player programs
 
 **A program runs for its owner**, as a trigger would: as that player, and only while that
@@ -1072,9 +1079,11 @@ program(async () => {
 ```
 
 - `by == CurrentPlayer` is true when `by` is the player the program is running for. The
-  owner of a unit that is gone is nobody, and never equal to `CurrentPlayer`. In a few
-  places a program cannot tell nobody from Player 1. The comparison is then false for
-  Player 1, and the editor warns and says what to write instead.
+  owner of a unit that is gone is nobody, and never equal to `CurrentPlayer`.
+- In some places a program cannot tell nobody from Player 1, for example in the keys of a
+  `Map` of players that a loop goes through. The comparison is then false for Player 1,
+  even when it is him. The editor marks the line "false for Player 1" and says what to
+  write instead.
 - `lives[CurrentPlayer]` is that player's own place in the list. The list needs a place
   for every player the program runs for, and a list with too few is an error. A
   `Record<Player, number>` made in the program works the same way.
@@ -1092,12 +1101,13 @@ program(() => {
 }, { owner: [P1, P2] });
 ```
 
-These look for the number 13 too, so they do not find the player:
+These do not find the player. Most of them look for the number 13:
 
 | Does not work | Write |
 | --- | --- |
 | `case CurrentPlayer:` in a `switch` | `if (p == CurrentPlayer)` |
 | `queue.includes(CurrentPlayer)`, `queue.indexOf(CurrentPlayer)` | A loop over the list with `p == CurrentPlayer` in it |
+| `ORDER[turn] == CurrentPlayer`, or a loop over `ORDER`, with `const ORDER = [P1, P2]`: an error, "This comparison appears to be unintentional" | `const ORDER: Player[] = [P1, P2]` |
 | `let p: Player = CurrentPlayer`, and then `u.owner == p` or `lives[p]` | `CurrentPlayer` itself, or a `const` |
 | `START[CurrentPlayer]`, where nothing changes the list `const START = [10, 20]` | `let start = shared([10, 20])`, and `start[CurrentPlayer]` |
 | `CurrentPlayer` as the place in a list that something pushes to | A list with all its places written out |
@@ -1423,7 +1433,8 @@ listening. An `async` function is started as a task each time, so it may wait.
 - `on.attacked((u, amount, by) => …)`: a unit that lost hit points or shields to another
   player's attack, with how much and to whom ([Hearing a hit](#hearing-a-hit)).
 - `on.morphed((u, was) => …)`: a unit that turns into another type and stays the same
-  unit, with the type it was.
+  unit, with the type it was. When a Siege Tank changes mode, its turret comes too, as a
+  unit of its own, so filter by type.
 - `on.order((u, order, was) => …)`: a unit that takes up a new order, with the one it had.
   This compares every unit's order with the last frame's, so it costs a look through the
   units every frame. The turret of a Goliath or a Siege Tank takes orders of its own, so
@@ -1637,9 +1648,11 @@ on.attacked({ owner: P8 }, (u, amount, by) => {
 
 An `async` handler is started as a task for each hit, up to 16 at a time, or as many as
 `{ max: 32 }` after the handler says. A hit that comes while all of them are waiting is
-skipped. Each of them has its own copy of the handler's code, so a long handler with a
-large `max` makes the map much larger. For an effect that lasts, it is better to keep the
-units in a `Map` and go through them in one loop, as in the burning example below.
+skipped. If the handler has a `print()` with `{ to: by }` in it, that many can wait for
+each attacking player, not for all of them together. Each of them has its own copy of the
+handler's code, so a long handler with a large `max` makes the map much larger. For an
+effect that lasts, it is better to keep the units in a `Map` and go through them in one
+loop, as in the burning example below.
 
 A list looked up with `by` (`hits[by] += 1`) needs eight places, for Players 1 to 8.
 

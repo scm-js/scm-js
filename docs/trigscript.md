@@ -1114,6 +1114,8 @@ test is the game's: nothing runs on frame 1, the first pass is on frame 2, and
 
 - `place` gives the new units back, in the order they were made. `hit` and `kill` stand in
   for a fight.
+- `sim.units()` gives the oldest unit first in the simulator, and another order in the
+  game. Look for a unit by its type or owner, not by its place in that list.
 - `sim.hit(unit, 30, { by: P1 })` is a hit of 30 points by Player 1. It takes a defensive
   matrix first, then shields, then hit points. Armor and `damageTable` do not count, so
   give the points that get through them. `on.attacked` hears it, and if the unit dies,

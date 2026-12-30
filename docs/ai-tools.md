@@ -254,7 +254,7 @@ script uses a location the map does not have:
 
 ```
 village.scx: main.ts, greet.ts added
-main.ts:3:63 error Property 'Smithy' does not exist on type '{ … readonly Elder: Location<1>; readonly Captain: Location<2>; readonly Shop: Location<...>; … }'.
+main.ts:3:63 error There is no locations.Smithy in the map. It has locations.Elder, locations.Captain, locations.Shop, locations.Anywhere.
 ✖ 1 error in the script. The files are kept in the map; send the corrected ones.
 ```
 

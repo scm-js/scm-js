@@ -7,10 +7,10 @@ own, and Medics that restore on their own. A script imports what it needs:
 
 ```ts
 import { chance, range } from "trigscript/random";
-import { every, SECOND } from "trigscript/timers";
+import { every } from "trigscript/timers";
 
 program(async () => {
-  every(10 * SECOND, (n) => createUnit(P8, units.ZergZergling, range(n, n + 3), locations.Spawn));
+  every(seconds(10), (n) => createUnit(P8, units.ZergZergling, range(n, n + 3), locations.Spawn));
   while (true) {
     if (keyPressed(P1, "Space") && chance(25)) print("A lucky shot.");
     await nextFrame();
@@ -177,13 +177,13 @@ program(() => {
 something once after three, a cooldown, a round's clock.
 
 ```ts
-import { every, after, Cooldown, Countdown, SECOND } from "trigscript/timers";
+import { every, after, Cooldown, Countdown } from "trigscript/timers";
 
 program(async () => {
-  const round = new Countdown(90 * SECOND);
-  const waves = every(10 * SECOND, (n) => createUnit(P8, units.ZergZergling, n, locations.Spawn));
-  after(3 * SECOND, () => print("Go!", { to: AllPlayers, position: "center" }));
-  const stim = new Cooldown(5 * SECOND);
+  const round = new Countdown(seconds(90));
+  const waves = every(seconds(10), (n) => createUnit(P8, units.ZergZergling, n, locations.Spawn));
+  after(seconds(3), () => print("Go!", { to: AllPlayers, position: "center" }));
+  const stim = new Cooldown(seconds(5));
   while (!round.done()) {
     if (keyPressed(P1, "T") && stim.use()) {
       for (const u of unitsOf(P1, { type: units.TerranMarine })) u.stim = 37;
@@ -195,12 +195,13 @@ program(async () => {
 });
 ```
 
-Time is counted in frames, 24 a second at Fastest (`SECOND`). `every` and `after` run
-their function in a [task](trigscript-language.md#tasks) beside the program, so the
-program goes on at once; the task they give back stops with `cancel()`. Their function
-runs to its end within the frame. Sixteen of one `every` or `after` can run at once.
-`Cooldown`, `Countdown` and `Stopwatch` only read the game's frame counter, so there is
-nothing to stop.
+A time is `seconds(10)`, `minutes(1)`, or a number of frames, 24 a second at Fastest.
+`left()` gives frames. `every` and `after` run their function in a
+[task](trigscript-language.md#tasks) beside the program, so the program goes on at once;
+the task they give back stops with `cancel()`. Their function may be `async` and wait; one
+that is not runs to its end within the frame. Sixteen of one `every` or `after` can run at
+once. `Cooldown`, `Countdown` and `Stopwatch` only read the game's frame counter, so there
+is nothing to stop.
 
 **Work spread over frames.** A loop runs all its rounds within one frame. `over` and
 `spread` hand out a few rounds a frame instead, so that a thousand bullets or a whole
@@ -223,12 +224,12 @@ program(async () => {
 | --- | --- |
 | `SECOND` | 24: frames in a second at Fastest. |
 | `now()` | Frames since the game began. |
-| `every(period, fn, times?)` | Run `fn` every `period` frames, forever or `times` times; `fn` is handed how many times it has run. Gives a task. |
-| `after(delay, fn)` | Run `fn` once, `delay` frames from now. Gives a task; `cancel()` before then and it never runs. |
+| `every(period, fn, times?)` | Run `fn` every `period`, forever or `times` times; `fn` is handed how many times it has run. Gives a task. |
+| `after(delay, fn)` | Run `fn` once, `delay` from now. Gives a task; `cancel()` before then and it never runs. |
 | `over(list, { per })` | The elements of `list`, `per` of them a frame, for `for await`. |
 | `spread(count, { per })` | 0 … `count` − 1, `per` of them a frame. |
 | `new Cooldown(period)` | `use()` is true when it is ready and starts it again; `ready()`, `left()` and `reset()`. |
-| `new Countdown(length)` | `left()`, `done()`, `restart(length)` and `add(frames)`. |
+| `new Countdown(length)` | `left()`, `done()`, `restart(length)` and `add(time)`. |
 | `new Stopwatch()` | `elapsed()` since it was made, and `reset()`. |
 
 ## Signals

@@ -26,8 +26,9 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 import { openMapBytes } from "../../src/editor/mapFile";
 import { locationName, usedLocations } from "../../src/editor/locations";
 import type { Scenario } from "../../src/formats/chk/scenario";
+import { PlayerType } from "../../src/formats/chk/sections/players";
 import type { Place, ScriptLanguage, ScriptSymbol } from "../../plugins/trigscript/language";
-import type { ScriptDiagnostic, SourceRange } from "../../plugins/trigscript/compiler/compiler";
+import type { CompileResult, ScriptDiagnostic, SourceRange } from "../../plugins/trigscript/compiler/compiler";
 import { VERSION } from "./about";
 import { MANIFEST_FILE } from "./archive";
 import { loadTypeScript, mapNames, type TypeScriptModule } from "./build";
@@ -154,6 +155,38 @@ function placesOf(scn: Scenario): Place[] {
   });
 }
 
+/** Who plays on the map and its size, which the build looks at too (the plugin's `OwnCheck`, without the script's settings). */
+interface MapFacts {
+  players: { slots: number[]; forces: number[] };
+  humans: number[];
+  /** In pixels. */
+  width: number;
+  height: number;
+}
+
+/** The map's facts as the editor's own window asks with them (`service.ts#ownCheck`). */
+function factsOf(scn: Scenario): MapFacts {
+  const types = scn.playerTypes.slice(0, 8);
+  return {
+    players: {
+      slots: types.flatMap((type, slot) => (type === PlayerType.Human || type === PlayerType.Computer ? [slot] : [])),
+      forces: [...scn.forces.playerForce.slice(0, 8)],
+    },
+    humans: types.flatMap((type, slot) => (type === PlayerType.Human ? [slot] : [])),
+    width: scn.width * 32,
+    height: scn.height * 32,
+  };
+}
+
+/**
+ * What a language since TrigScript 4.9 has: `check()` no longer says what the build refuses, and `refusal()` says it
+ * about the last check. An older one has no `refusal`, and nothing is asked of it.
+ */
+type AsksTheBuild = { refusal?(own?: MapFacts & { heapCells: number; stackDepth: number }): CompileResult };
+
+/** How long after a check without errors the build is asked: it takes about as long as the check again. */
+const ASK_AFTER = 1000;
+
 /** What the server has of one script: its language, where its files are, the files the editor has open. */
 interface Workspace {
   home: ScriptHome;
@@ -165,15 +198,24 @@ interface Workspace {
   /** The URIs that were last given diagnostics, to clear the ones that are clean now. */
   published: Set<string>;
   timer: ReturnType<typeof setTimeout> | null;
+  /** The question to the build that follows a check without errors. */
+  asking: ReturnType<typeof setTimeout> | null;
+  /** Counts the changes and checks: an answer worked out before the newest of them is not shown. */
+  turn: number;
+  facts: MapFacts | null;
   /** The map's own copies of libraries, for a map file (an unpacked map has them on disk). */
   mapLibraries: Record<string, Record<string, string>>;
+  /** The libraries the language was last given. */
+  libraries: Record<string, Record<string, string>>;
+  /** The script's settings (`build.json`): how much memory, how deep a function may call itself. */
+  settings: { heapCells: number; stackDepth: number };
 }
 
 /** A map's names and places, and its copies of libraries when it is a file. */
-async function readMap(ts: TrigScript, map: MapSource): Promise<{ names: Awaited<ReturnType<typeof mapNames>>; places: Place[]; libraries: Record<string, Record<string, string>> }> {
+async function readMap(ts: TrigScript, map: MapSource): Promise<{ names: Awaited<ReturnType<typeof mapNames>>; places: Place[]; facts: MapFacts; libraries: Record<string, Record<string, string>> }> {
   if (map.kind === "file") {
     const doc = await openMapBytes(new Uint8Array(readFileSync(map.path)), basename(map.path));
-    return { names: await mapNames(doc.scenario, doc.extras), places: placesOf(doc.scenario), libraries: ts.librarySources(ts.readLibraries(doc.extras)) as Record<string, Record<string, string>> };
+    return { names: await mapNames(doc.scenario, doc.extras), places: placesOf(doc.scenario), facts: factsOf(doc.scenario), libraries: ts.librarySources(ts.readLibraries(doc.extras)) as Record<string, Record<string, string>> };
   }
   const doc = await openMapBytes(await folderScenario(map.dir), "scenario.chk");
   // The archive's other members, by name: the sounds' slots name them (soundList); their bytes are not needed.
@@ -182,7 +224,7 @@ async function readMap(ts: TrigScript, map: MapSource): Promise<{ names: Awaited
     const manifest = JSON.parse(readFileSync(join(map.dir, MANIFEST_FILE), "utf8")) as { members?: { name: string }[] };
     for (const m of manifest.members ?? []) members.set(m.name, new Uint8Array(0));
   } catch { membersUnder(map.dir, "", members, false); }
-  return { names: await mapNames(doc.scenario, members), places: placesOf(doc.scenario), libraries: {} };
+  return { names: await mapNames(doc.scenario, members), places: placesOf(doc.scenario), facts: factsOf(doc.scenario), libraries: {} };
 }
 
 function stampOf(map: MapSource | null): string {
@@ -282,7 +324,10 @@ export async function serveLsp(options: LspOptions = {}): Promise<void> {
         const typescript = await typescriptFor(home.map?.kind === "folder" ? home.map.dir : home.root);
         if (!typescript) return null;
         const language = new ts.ScriptLanguage(typescript.ts, { lib: typescript.lib });
-        const made: Workspace = { home, language, open: new Map(), mapStamp: "", published: new Set(), timer: null, mapLibraries: {} };
+        const made: Workspace = {
+          home, language, open: new Map(), mapStamp: "", published: new Set(), timer: null, asking: null, turn: 0, facts: null,
+          mapLibraries: {}, libraries: {}, settings: ts.readSettings(new Map()),
+        };
         log(`script ${home.root}${home.map ? `, named by ${home.map.kind === "folder" ? home.map.dir : home.map.path}` : ", no map: the fixed names"} (TypeScript ${typescript.version})`);
         await refresh(made);
         return made;
@@ -329,6 +374,7 @@ export async function serveLsp(options: LspOptions = {}): Promise<void> {
           const m = await readMap(ts!, ws.home.map);
           ws.language.setNames(m.names, m.places);
           ws.mapLibraries = m.libraries;
+          ws.facts = m.facts;
         } catch (e) {
           log(`the map's names could not be read: ${e instanceof Error ? e.message : e}`);
         }
@@ -340,18 +386,70 @@ export async function serveLsp(options: LspOptions = {}): Promise<void> {
     for (const [path, text] of Object.entries(files)) if (!ws.open.has(path)) ws.language.setFile(path, text);
     for (const [path, text] of ws.open) if (ts!.isScriptFile(path)) ws.language.setFile(path, text);
     const onDisk = ts!.librarySources(ts!.readLibraries(members)) as Record<string, Record<string, string>>;
-    ws.language.setLibraries({ ...ws.mapLibraries, ...onDisk });
+    ws.libraries = { ...ws.mapLibraries, ...onDisk };
+    ws.language.setLibraries(ws.libraries);
+    ws.settings = ts!.readSettings(members);
+  }
+
+  /** A change or a check: what was being asked is about an older script. */
+  function newTurn(ws: Workspace): number {
+    if (ws.asking) clearTimeout(ws.asking);
+    ws.asking = null;
+    return ++ws.turn;
+  }
+
+  /** No check and no question any more: the server is ending. */
+  function rest(ws: Workspace): void {
+    if (ws.timer) clearTimeout(ws.timer);
+    ws.timer = null;
+    newTurn(ws);
   }
 
   function schedule(ws: Workspace, ms = 250): void {
+    newTurn(ws);
     if (ws.timer) clearTimeout(ws.timer);
     ws.timer = setTimeout(() => { ws.timer = null; void check(ws); }, ms);
   }
 
+  /** All a check's answer depends on, to tell whether it is still about the script as it is. */
+  const stateOf = (ws: Workspace): string => JSON.stringify([ws.mapStamp, ws.language.files(), ws.libraries, ws.settings]);
+
   async function check(ws: Workspace): Promise<void> {
+    const turn = newTurn(ws);
     await refresh(ws);
     const t0 = performance.now();
     const r = ws.language.check();
+    publish(ws, r);
+    log(`checked ${ws.home.root}: ${r.diagnostics.length} error(s), ${Math.round(performance.now() - t0)} ms`);
+    if (!r.ok || turn !== ws.turn || !(ws.language as AsksTheBuild).refusal) return;
+    const state = stateOf(ws);
+    ws.asking = setTimeout(() => {
+      ws.asking = null;
+      ask(ws, turn, state).catch((e: unknown) => log(`the build could not be asked: ${e instanceof Error ? e.message : e}`));
+    }, ASK_AFTER);
+  }
+
+  /**
+   * Whether the build takes the programs, of the script last checked: a refusal is an error at its line, as `scmjs map
+   * build` says it. `refusal()` is about the last check whatever has changed since, so a script (or its map) that is
+   * another by now is checked again instead, and an answer that a change overtook is dropped.
+   */
+  async function ask(ws: Workspace, turn: number, state: string): Promise<void> {
+    await refresh(ws);
+    if (turn !== ws.turn) return;
+    if (stateOf(ws) !== state) return check(ws);
+    const t0 = performance.now();
+    const r = (ws.language as AsksTheBuild).refusal!(ws.facts ? { ...ws.facts, ...ws.settings } : undefined);
+    const took = Math.round(performance.now() - t0);
+    // The answer holds the thread: what the editor sent meanwhile is read first.
+    await new Promise((read) => setTimeout(read, 20));
+    if (turn !== ws.turn) return;
+    if (!r.ok) publish(ws, r);
+    log(`asked the build about ${ws.home.root}: ${r.ok ? "it takes the programs" : `${r.diagnostics.length} error(s)`}, ${took} ms`);
+  }
+
+  /** A check's errors to the editor, by file, and the files clean by now cleared. */
+  function publish(ws: Workspace, r: CompileResult): void {
     const byFile = new Map<string, ScriptDiagnostic[]>();
     for (const d of r.diagnostics) {
       const list = byFile.get(d.file) ?? [];
@@ -369,7 +467,6 @@ export async function serveLsp(options: LspOptions = {}): Promise<void> {
       if (list.length) now.add(uri);
     }
     ws.published = now;
-    log(`checked ${ws.home.root}: ${r.diagnostics.length} error(s), ${Math.round(performance.now() - t0)} ms`);
   }
 
   const filePath = (uri: string): string | null => { try { return uri.startsWith("file:") ? fileURLToPath(uri) : null; } catch { return null; } };
@@ -480,7 +577,7 @@ export async function serveLsp(options: LspOptions = {}): Promise<void> {
   });
   connection.onShutdown(() => {
     shutdown = true;
-    for (const making of workspaces.values()) void making.then((ws) => { if (ws?.timer) clearTimeout(ws.timer); ws?.language.dispose(); });
+    for (const making of workspaces.values()) void making.then((ws) => { if (ws) { rest(ws); ws.language.dispose(); } });
   });
 
   documents.listen(connection);
@@ -489,6 +586,7 @@ export async function serveLsp(options: LspOptions = {}): Promise<void> {
     input.once("end", () => done());
     connection.listen();
   });
+  for (const making of workspaces.values()) void making.then((ws) => { if (ws) rest(ws); });
   connection.dispose();
   // An end with no shutdown is said, so a setup that starts the server wrongly leaves a clue in the editor's log.
   if (!shutdown) log(spoken ? "the editor closed the connection without shutting the server down" : `standard input closed before an editor spoke to the server: scmjs lsp is started by a text editor, which speaks the Language Server Protocol to it (setup for each editor: https://docs.scmjs.dev/cli/)`);

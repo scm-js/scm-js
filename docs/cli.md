@@ -1924,7 +1924,7 @@ script compiles:
 ```
 $ scmjs map script import ridge.scx script/
 ridge.scx: arrive.ts, main.ts added · written to ridge.scx · 4.3 KB
-main.ts:4:18 error Property 'Gate' does not exist on type '{ … readonly Base: Location<1>; readonly Nest: Location<2>; readonly Middle: Location<3>; … }'.
+main.ts:4:18 error There is no locations.Gate in the map. It has locations.Base, locations.Nest, locations.Middle, locations.Anywhere.
 ✖ 1 error in the script. The files are kept in the map: import the corrected ones.
 ```
 
@@ -4583,7 +4583,9 @@ an LSP client can check a script as you type, outside scmJS's TrigScript window.
 what that window offers:
 
 - The errors `scmjs map build` would stop on, TypeScript's and TrigScript's own, checked
-  against the map's names, as you type and when you save.
+  against the map's names, as you type and when you save. When there are none, the server
+  waits for a longer pause and then asks whether the map can be built with the programs.
+  What the build would refuse is marked at its line in the same way.
 - Completions: the script's own names, the standard library's, a library's exports,
   keywords, and after `locations.`, `units.`, `switches.` or `players.` what the map has.
 - A hover with the signature and doc comment, what a program's variable holds, and which

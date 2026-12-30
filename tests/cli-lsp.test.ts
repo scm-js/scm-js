@@ -14,13 +14,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough, type Readable, type Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { unpackMap } from "../cli/src/archive";
 import { isUnpackedMap, mapOption, scriptHomeOf } from "../cli/src/lsp";
 import { testMap } from "./support/maps";
 
 const PLUGIN = join(import.meta.dirname, "..", "plugins", "trigscript");
 const haveLanguage = existsSync(join(PLUGIN, "language.ts"));
+/** `ScriptLanguage.refusal` (after TrigScript 4.8): what the build refuses is asked for apart from the check. */
+const asksTheBuild = haveLanguage && /^  refusal\(/m.test(readFileSync(join(PLUGIN, "language.ts"), "utf8"));
 const BUNDLE = join(import.meta.dirname, "..", "cli", "dist", "scmjs.mjs");
 const haveBundle = haveLanguage && existsSync(BUNDLE) && readFileSync(BUNDLE, "utf8").includes("TrigScript language server");
 
@@ -106,6 +108,9 @@ program(() => {
 });
 `;
 
+/** A line the check takes and the build does not: nobody is shown a text as Player 9. */
+const REFUSED = `  print("x", { to: P9 });`;
+
 /** ums.scx unpacked into a new folder, with the script and the library's copy in it; `text`: the scenario as text. */
 async function unpackedMap(text = false): Promise<{ dir: string; main: string; spawn: string }> {
   const dir = join(mkdtempSync(join(tmpdir(), "scmjs-lsp-")), "ums");
@@ -147,7 +152,7 @@ function conversation(start: () => Promise<{ client: Client; stop: () => Promise
     const d = await client.waitFor<{ uri: string; diagnostics: any[] }>("textDocument/publishDiagnostics", (p) => p.uri === uri && p.diagnostics.length > 0, 60_000);
     // ums.scx has no location called Spawn.
     expect(d.diagnostics.map((x: any) => [x.range.start.line, x.severity, x.source])).toEqual([[position(text, "locations.Spawn").line, 1, "trigscript (typescript)"]]);
-    expect(d.diagnostics[0].message).toMatch(/Property 'Spawn' does not exist/);
+    expect(d.diagnostics[0].message).toMatch(/Property 'Spawn' does not exist|There is no locations\.Spawn in the map/);
   }, 60_000);
 
   it("checks it again as it changes, and clears what was fixed", async () => {
@@ -202,6 +207,13 @@ function conversation(start: () => Promise<{ client: Client; stop: () => Promise
     expect(s.map((x) => x.name)).toContain("WAVES");
   });
 
+  it.skipIf(!asksTheBuild)("says what the build refuses, once the typing has paused", async () => {
+    const refused = text.replace("  fog.reveal(P1);", "  fog.reveal(P1);\n" + REFUSED);
+    client.notify("textDocument/didChange", { textDocument: { uri, version: 3 }, contentChanges: [{ text: refused }] });
+    const d = await client.waitFor<{ uri: string; diagnostics: any[] }>("textDocument/publishDiagnostics", (p) => p.uri === uri && p.diagnostics.some((x) => /cannot be built with it/.test(x.message)), 60_000);
+    expect(d.diagnostics.map((x: any) => [x.range.start.line, x.severity, x.source])).toEqual([[position(refused, "print(").line, 1, "trigscript"]]);
+  }, 60_000);
+
   it("shuts down", async () => {
     expect(await client.request("shutdown", null)).toBe(null);
   });
@@ -240,6 +252,88 @@ describe.skipIf(!haveLanguage)("scmjs lsp, in this process, a map unpacked as te
     const done = serveLsp({ input: toServer, output: fromServer, log: (line) => { if (process.env.SCMJS_LSP_LOG) process.stderr.write(`${line}\n`); } });
     return { client: new Client(toServer, fromServer), stop: async () => { toServer.end(); await done; } };
   }, true);
+});
+
+describe.skipIf(!asksTheBuild)("what the build refuses", () => {
+  const stops: (() => Promise<void>)[] = [];
+  afterEach(async () => { vi.restoreAllMocks(); for (const stop of stops.splice(0)) await stop(); });
+  const program = (line: string) => `program(() => {\n${line}\n});\n`;
+
+  /** A server with this main.ts open; `log` is what it has said, `shown` every set of messages main.ts was given. */
+  async function open(text: string) {
+    const { serveLsp } = await import("../cli/src/lsp");
+    const map = await unpackedMap(), uri = pathToFileURL(map.main).href;
+    writeFileSync(map.main, text);
+    const toServer = new PassThrough(), fromServer = new PassThrough(), log: string[] = [];
+    const done = serveLsp({ input: toServer, output: fromServer, log: (line) => { log.push(line); } });
+    stops.push(async () => { toServer.end(); await done; });
+    const client = new Client(toServer, fromServer);
+    await client.request("initialize", { processId: null, rootUri: pathToFileURL(map.dir).href, capabilities: {} });
+    client.notify("initialized", {});
+    client.notify("textDocument/didOpen", { textDocument: { uri, languageId: "typescript", version: 1, text } });
+    const said = (what: string, times = 1) => vi.waitFor(() => { expect(log.filter((l) => l.startsWith(what)).length).toBeGreaterThanOrEqual(times); }, { timeout: 30_000, interval: 10 });
+    const shown = () => client.notifications.filter((n) => n.method === "textDocument/publishDiagnostics" && n.params.uri === uri).map((n) => n.params.diagnostics.map((d: any) => d.message) as string[]);
+    const change = (version: number, now: string) => client.notify("textDocument/didChange", { textDocument: { uri, version }, contentChanges: [{ text: now }] });
+    return { map, log, said, shown, change };
+  }
+  const language = async () => (await import("../plugins/trigscript/language")).ScriptLanguage.prototype as { refusal?: (own?: unknown) => any };
+
+  it("is asked with who plays on the map and how big it is", async () => {
+    const refusal = vi.spyOn(await language() as Required<Awaited<ReturnType<typeof language>>>, "refusal");
+    const s = await open(program(`  print("x");`));
+    await s.said("asked the build");
+    expect(refusal.mock.calls).toEqual([[expect.objectContaining({ players: { slots: expect.any(Array), forces: expect.any(Array) }, humans: expect.any(Array), heapCells: expect.any(Number), stackDepth: expect.any(Number) })]]);
+    const own = refusal.mock.calls[0][0] as { width: number; height: number };
+    expect([own.width % 2048, own.height % 2048]).toEqual([0, 0]);
+    expect(s.shown()).toEqual([]);
+  }, 60_000);
+
+  it("is not shown when the script changed while it was asked", async () => {
+    const proto = await language(), refusal = proto.refusal!;
+    let s: Awaited<ReturnType<typeof open>> | null = null;
+    const answers: boolean[] = [];
+    vi.spyOn(proto as Required<typeof proto>, "refusal").mockImplementation(function (this: unknown, own) {
+      const r = refusal.call(this, own);
+      if (!answers.length) s!.change(2, program(`  print("x");`));
+      answers.push(r.ok);
+      return r;
+    });
+    s = await open(program(REFUSED));
+    await s.said("asked the build");
+    expect(answers).toEqual([false, true]);
+    await new Promise((r) => setTimeout(r, 100));   // a message is on its way after the log says so
+    expect(s.shown().flat()).toEqual([]);
+  }, 60_000);
+
+  it("is about the files as they are when it is asked", async () => {
+    const s = await open(`import { line } from "./other";\n${program(`  line();`)}`);
+    writeFileSync(join(s.map.dir, "trigscript", "other.ts"), `export function line() {\n${REFUSED}\n}\n`);
+    await s.said("checked");
+    writeFileSync(join(s.map.dir, "trigscript", "other.ts"), `export function line() {\n  print("x");\n}\n`);
+    await s.said("asked the build");
+    expect(s.log.filter((l) => l.startsWith("checked")).length).toBe(2);
+    expect(s.log.find((l) => l.startsWith("asked the build"))).toContain("it takes the programs");
+  }, 60_000);
+
+  it("goes when the script is changed, before the build is asked again", async () => {
+    const s = await open(program(REFUSED));
+    await s.said("asked the build");
+    await vi.waitFor(() => { expect(s.shown().map((d) => d.length)).toEqual([1]); });
+    s.change(2, program(`  print("xy");`));
+    await s.said("checked", 2);
+    await vi.waitFor(() => { expect(s.shown().map((d) => d.length)).toEqual([1, 0]); });
+  }, 60_000);
+
+  it("is not asked of a language that cannot say it", async () => {
+    const proto = await language(), refusal = Object.getOwnPropertyDescriptor(proto, "refusal")!;
+    delete proto.refusal;
+    try {
+      const s = await open(program(`  print("x");`));
+      await s.said("checked");
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(s.log.filter((l) => /build/.test(l))).toEqual([]);
+    } finally { Object.defineProperty(proto, "refusal", refusal); }
+  }, 60_000);
 });
 
 describe.skipIf(!haveBundle)("scmjs lsp, the built command over standard input and output", () => {

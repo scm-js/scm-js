@@ -42,8 +42,8 @@ Other plugins can provide libraries of their own; see [Libraries from other
 plugins](#libraries-from-other-plugins).
 
 Some modules need something from the map, and they say so on their pages. `fog`, `screen`
-and `cutscene` each take one of the map's first 63 locations that the map does not use,
-and so does `markIdleWorkers()` from `workers`. The reason each location was taken shows
+and `markIdleWorkers()` from `workers` each take one of the map's first 63 locations that
+the map does not use, and `cutscene` takes two. The reason each location was taken shows
 with the map's requirements. `fog` uses eleven flying hero unit types as its brushes, and
 `screen` needs players set up for its colours.
 
@@ -199,9 +199,10 @@ A time is `seconds(10)`, `minutes(1)`, or a number of frames, 24 a second at Fas
 `left()` gives frames. `every` and `after` run their function in a
 [task](trigscript-language.md#tasks) beside the program, so the program goes on at once;
 the task they give back stops with `cancel()`. Their function may be `async` and wait; one
-that is not runs to its end within the frame. Sixteen of one `every` or `after` can run at
-once. `Cooldown`, `Countdown` and `Stopwatch` only read the game's frame counter, so there
-is nothing to stop.
+that is not runs to its end within the frame. An `every` or `after` that is reached again
+and again, in a loop, can have sixteen tasks running at once. One more does not start, and
+the game says so in red. `Cooldown`, `Countdown` and `Stopwatch` only read the game's
+frame counter, so there is nothing to stop.
 
 **Work spread over frames.** A loop runs all its rounds within one frame. `over` and
 `spread` hand out a few rounds a frame instead, so that a thousand bullets or a whole
@@ -254,8 +255,9 @@ program(() => {
 
 A signal carries one value of the type it is made with: a number, a boolean, a text or a
 unit (`new Signal<Unit>()`). Its handlers are [functions kept as
-values](trigscript-language.md#functions-as-values), and they run one after another, in
-the order they were added, within the frame. A handler that runs an action is written with
+values](trigscript-language.md#functions-as-values), and they run one after another within
+the frame, in the order they were added. A handler taken off, or a `once` that has run,
+leaves its place to the next handler added. A handler that runs an action is written with
 braces, `(wave) => { setResources(…); }`, since a kept function cannot give back an
 action. Make the signal inside the program that uses it.
 
@@ -364,7 +366,8 @@ Everything here is something a trigger can do, done a frame at a time. The camer
 Center View on a location the module keeps for itself, moved to where the camera should
 look. A walk is a Move order to another location. A line is the speaker's portrait talking
 and the words in the middle of the screen. Places are pixels (32 a tile) from the map's
-top left, and times are frames. The camera is that of the player the program runs as.
+top left. Times are frames: `3 * SECOND` is three seconds, and `seconds(3)` is an error
+here. The camera is that of the player the program runs as.
 
 A skipped scene stops where it was. When `play` gives true, move things to where the scene
 would have left them.
@@ -378,9 +381,9 @@ would have left them.
 | `cam.shake(time, size?)` | Shake for `time` frames, `size` pixels each way (8). |
 | `walk(unit, x, y, near?, limit?)` | Send a unit to a point and wait until it is within `near` pixels (48), gone, or `limit` frames (30 seconds) have passed. Gives whether it got there. |
 | `charge(unit, x, y, near?, limit?)` | The same with an Attack order: it fights what it meets. |
-| `walkAll(group, x, y, near?, limit?)` | A group together. Gives how many got there. |
+| `walkAll(group, x, y, near?, limit?)` | A group together, each within `near` pixels (64). Gives how many got there. |
 | `line(speaker, text, time?)` | The speaker's portrait talks and the words show for `time` frames (3 seconds). |
-| `play(player, scene, key?)` | Play a scene started as a task, until it ends or the player presses `key` (Escape). Gives whether it was skipped. |
+| `play(player, scene, key?)` | Play a scene started as a task, until it ends or the player presses `key`: `"Escape"` (the default), `"Space"` or `"Enter"`. Gives whether it was skipped. |
 
 ## Fog
 
@@ -431,7 +434,7 @@ Ice tileset is the brightest board.
 | `fog.light(player, x, y, video, frame)` | Frame `frame` of a video the script imports. |
 | `fog.picture(rows, { ink? })` | A picture from rows of text, `#` the ink, made when the script is built. Takes an image's `halftone()` too. |
 | `fog.rect(player, x, y, width, height)` | A lit rectangle whose five arguments may all change every frame: a wall, a bar of a chart. |
-| `fog.columns(player, x, y, layout, heights, faces?)` | Columns side by side, each as tall as the program says: the walls of a raycaster, a bar chart. |
+| `fog.columns(player, x, y, layout, heights, faces?)` | Columns side by side, centred on the middle row, each as tall as the program says: the walls of a raycaster. `layout` is `{ count, height }`, and can also have `width` (3 tiles) and `ink` (`"light"`). `heights` has a height in tiles for each column. `faces` has the number of the wall each column shows, and each wall is then drawn as an outline. |
 | `fog.play(player, video, x?, y?)` | Play a video, a frame of it every frame; resolves at its end. |
 | `fog.show(n)` | Keep this frame's picture for `n` frames and wait them out: a picture drawn every other frame at half the cost. |
 | `fog.SHAPES` | Each brush's shape, as rows of text. |
@@ -567,8 +570,10 @@ program(async () => {
 ```
 
 **Music that follows the game.** `music.stems` cuts a song of sections into a sound for
-each bar of each layer, and `music.conduct` plays them as a `Band` says: which section,
-which layers, and a stinger on the next beat.
+each bar of each layer, and `music.conduct` plays them as a `Band` says: which section and
+which layers. It can also play a stinger, a short sound that starts on the next beat:
+`stingers: { boom: music.impact() }` beside `layers` names one, and
+`band.sting(cut.stinger("boom"))` plays it.
 
 ```ts
 import { music, Band } from "trigscript/music";
@@ -666,7 +671,7 @@ script plays reach the map, mixed into the sounds it makes.
 
 | Name | What it is |
 | --- | --- |
-| `synth(options)`, `fmSynth(options)`, `strings(options)`, `sampler(clip, root?)` | Instruments. `instrument.note(name, seconds)` is one note as a sound. |
+| `synth(options)`, `fmSynth(options)`, `strings(options)`, `sampler(clip, root?)` | Instruments. `root` is the note the recording is of, `"C4"` when left out. `instrument.note(name, seconds)` is one note as a sound. |
 | `sampled(samples, options?)`, `samples(zones)` | An instrument of recordings, from a `.samples` file or from clips. Options: `volume`, `release`, `releases`, `resonance`, `ring`, `transpose`, `velocity`. |
 | `hits(clips)` | An instrument of one-shots, a clip a key, for percussion and effects in a performance. |
 | `presets.supersaw()` … `presets.pluck()` | Instruments to start from, each taking the options of what it is made with: also `trance`, `arp`, `stab`, `pulse`, `sub` and `braam`. |
@@ -676,9 +681,9 @@ script plays reach the map, mixed into the sounds it makes.
 | `chord(symbol, octave?)`, `chords(progression, template, options?)`, `over(notes, template)` | Chords by name, and a template that plays them. |
 | `beat(hits, steps?)` | A drum bar from the steps each letter plays on. |
 | `transpose(p, semitones)`, `stretch(p, by)`, `repeat(p, n)` | Patterns changed. |
-| `midi(notes, parts, options?)` | A song from a MIDI file the script imports. |
+| `midi(notes, parts, options?)` | A song from a MIDI file the script imports. `parts` gives an instrument for each track, by the track's name or its number from 0: `{ Piano: music.presets.keys() }`. A track not named is left out. |
 | `perform(options, parts)`, `excerpt(performance, from, to?)` | Music played as written in a score, and a span of its bars. |
-| `riser(seconds)`, `sweep(seconds, options?)`, `impact()`, `pump(beat)` | A rise into a drop, a filtered noise sweep up or down, a boom to land on, and a pumping effect. |
+| `riser(seconds)`, `sweep(seconds, options?)`, `impact()`, `pump(beat)` | A rise into a drop, a filtered noise sweep up or down, a boom to land on, and a pumping effect for a part's `fx`. `beat` is the seconds a beat lasts. `bars(bpm, n?)` gives the seconds `n` bars last, so a beat at 120 is `music.bars(120) / 4`. |
 | `render(song, options?)` | A song or a performance mixed into one sound when the script is built. Options: `reverb`, `master`, `limit`, `loudness`, `parts`. |
 | `play(song)`, `loop(song)` | Play a song note by note, once or again and again. |
 | `stems(song, options)`, `new Band()`, `conduct(stems, band)` | Music that follows the game: `band.go`, `queue`, `mute`, `unmute`, `sting`, `stop`. |
@@ -832,9 +837,9 @@ on the map builds with that copy. So a map opened where the plugin is not instal
 builds, and so does a map shared with someone who has another version of the plugin. A
 library the script stops importing leaves the map at the next apply.
 
-**A newer version is offered, not taken.** When the installed plugin has a different
-version of a library from the map's copy, the editor says so and offers *Update*, which
-replaces the copy. *Keep the map's copy* leaves it as it is.
+**The map's copy is updated only when you say so.** When the installed plugin has a
+different version of a library from the map's copy, the editor says so and offers
+*Update*, which replaces the copy. *Keep the map's copy* leaves it as it is.
 
 A library is TrigScript, like the script's own files, and runs with the same rights: a
 library in someone else's map is no different from that map's own script. A module joins

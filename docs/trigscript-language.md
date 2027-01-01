@@ -23,7 +23,7 @@ what each part does, and what to write instead of the few parts that are not the
 | [Functions](#functions) | Inlined and called functions, functions that call themselves, `game()`, functions as values and closures |
 | [Classes](#classes) | Fields, methods, `extends`, and how an instance is kept |
 | [Errors](#errors) | `try`, `catch`, `finally`, `throw` and classes of error |
-| [Waiting and tasks](#waiting-and-tasks) | `sleep`, `async` and `await`, tasks, `Promise.all` and `race`, generators, edges |
+| [Waiting and tasks](#waiting-and-tasks) | `sleep`, `async` and `await`, tasks, `Promise.all` and `race`, generators, `rose()` and `once()` |
 | [Owners and per-player programs](#owners-and-per-player-programs) | One program for every player, `CurrentPlayer` in comparisons and lists, and variables that programs share |
 | [Reading the game](#reading-the-game) | Every condition's quantity as a number; facts about the players |
 | [Units](#units) | Loops over units, picks, the unit `createUnit` makes, a unit's fields and what it can be told |
@@ -43,26 +43,26 @@ map has them: `Beacon`, `Spawn`, `Base`, `Pen`, `Gate`, `Exit` and `Cursor`.
 ## TrigScript beside TypeScript
 
 The table is about the inside of a program. **Same** means it is written and behaves as in
-TypeScript. Where it differs, the table says how. Anything that is missing is refused with
-a message as you type, never passed over in silence.
+TypeScript. Where it differs, the table says how. Anything that is missing is an error as
+you type.
 
 | TypeScript | In a program | What is different |
 | --- | --- | --- |
 | Types: annotations, `interface`, `type`, unions of literals, tuples, generics, `as`, `!`, `satisfies` | Same | Erased, as in TypeScript. Some also decide things: `u8`, `u16` and `u32` are widths, `fixed` is a number with a fraction, and `Map<UnitType, V>` is kept differently from `Map<number, V>`. |
-| `let`, `const`, `var` | Same | A list, a `Map`, a record or an instance needs its first value where it is declared (`let xs: number[] = []`). A `const` whose value the script already knows is worked out when the script is applied and costs the map nothing. |
+| `let`, `const`, `var` | Same | A list, a `Map`, a record or an instance needs its first value where it is declared (`let xs: number[] = []`). A `const` whose value the script already knows is worked out when the script is applied and costs the map nothing. A `var` is seen only inside its block, as a `let` is. |
 | `number` | Different | A whole number of 32 bits, signed, that wraps at its ends as `x \| 0` does. It holds a fraction once one is stored into it. No `NaN`, `Infinity` or `bigint`. `/` of whole numbers is whole division, and dividing by 0 gives 0. |
 | `boolean` | Same | Assigned with `=` only: no `\|\|=` or `&&=`. |
 | `string` | Mostly | `length`, `s[i]` and `slice` count characters, where JavaScript counts UTF-16 units; they differ only past U+FFFF. A made text holds 1 023 bytes. `replace` and `split` take a text, not a regular expression. |
 | `null`, `undefined` | Mostly | A unit, an instance or a record may be none (`if (u)`, `u?.kill()`). A number, a boolean or a text may be `undefined`, as what `find` gives when nothing fits, and `??`, `=== undefined` and `!` read it. Where the script does not ask, a missing one counts as 0, `false` or an empty text. |
-| Operators | Same | `==` and `===` are one thing, since nothing is converted. A shift by 32 or more leaves nothing. `**` needs a power known when the script is built. Missing: `delete`. |
+| Operators | Same | `==` and `===` are one thing, since nothing is converted. A shift by 32 or more gives 0 (−1 for `>>` of a number below zero), where JavaScript takes the shift modulo 32. `**` needs a power known when the script is built. Missing: `delete` and `in`. |
 | `if`, `while`, `do`, `for`, `for…of`, `switch`, `break`, `continue`, labels | Same | A loop runs all its rounds within one frame, so one that never ends must `sleep()` on every path. A `for` over bounds the script knows is written out round by round. No `for…in`. |
 | Functions: parameters, defaults, optional and rest parameters, recursion, generics | Same | The compiler writes a function out where it is used or calls it; the meaning is the same. One that calls itself cannot wait, and has a depth limit. |
 | Arrow functions, closures, functions as values | Mostly | A function can be kept in a variable, an array, a field or a `Map`, and returned. An `async` function or a generator is not kept as a value. |
 | Object literals | Records | A variable per field: nested, passed by reference, spread, taken apart by patterns. No methods or getters on a literal; a class has them. |
 | Destructuring and spread | Same | `f(...xs)` needs a length the script knows, as TypeScript itself does. |
-| Arrays | Mostly | Fixed or growing, of numbers, booleans, texts, units, records, instances, functions and arrays, with nearly all their methods. Missing: `flat`, and `map` into texts or records. An index past the end reads 0 where the script does not ask whether there is one. An array that changes has one name: `const b = a` is an error, and `a.slice()` is a copy. |
+| Arrays | Mostly | Fixed or growing, of numbers, booleans, texts, units, records, instances, functions and arrays, with nearly all their methods. Missing: `flat`, `flatMap` and `reduceRight`. Arrays of texts have fewer. An index past the end reads 0 where the script does not ask whether there is one. An array that changes has one name: `const b = a` is an error, and `a.slice()` is a copy. |
 | Classes: fields, constructors, methods, `get` / `set`, `static`, `private` / `#x`, `readonly`, `extends`, `super`, `abstract`, `implements`, `instanceof`, type parameters | Same | Declared in the program or at the top of any file. No static blocks. |
-| `Map`, `Set` | Mostly | Keys are numbers, units, ids of the game, or a few texts the script knows. Values are numbers, booleans or instances. |
+| `Map`, `Set` | Mostly | Keys are numbers, units, ids of the game, or a few texts the script knows. Values are numbers, booleans, functions or instances. |
 | `enum`, `const enum`, `namespace` | Same | Their members are constants known when the script is built. |
 | `try` / `catch` / `finally` / `throw` | Mostly | `throw` takes an `Error` or a class that extends one. An error nothing catches is shown in the game in red, and the program stops. |
 | `async` / `await`, promises, generators | Mostly | `await` of `sleep()`, `until()`, an async call, a task, `Promise.all`, `race` and `any`; `function*` and `for await`. A race's losers stop where they are. No `setTimeout`: the timers library has `after` and `every`. |
@@ -73,11 +73,11 @@ a message as you type, never passed over in silence.
 ## The script and the program
 
 A program sits inside a script, and the two run at different times. The script runs once,
-in the editor, when it is applied. The program runs in the game. **Everything the program
-reads from outside its body, with nothing of the program in it, is worked out when the
-script is applied**: a constant, a helper called with known values, a condition, an
-action. The editor underlines those parts with dots, so you can see the line between the
-two halves as you type, and hovering a variable says which half it belongs to.
+in the editor, when it is applied. The program runs in the game. **Any part of a program
+that uses none of the program's variables is worked out when the script is applied**: a
+constant, a helper called with known values, a condition, an action. The editor underlines
+those parts with dots, so you can see the line between the two halves as you type, and
+hovering a variable says which half it belongs to.
 
 ```ts
 const spawnAt = locations.Spawn;
@@ -357,8 +357,9 @@ Two things are not JavaScript's:
   an error. A variable index past the end goes unnoticed in the game, but Simulate reports
   where it happened. Where a place may be missing, ask: `xs[i] ?? 0`, or
   `xs[i] === undefined`.
-- **An array that changes has one name.** `const b = a` is an error once the program
-  changes `a` or `b`. Write `const b = a.slice()` for a copy.
+- **An array that changes has one name.** `const b = a` is an error if the program changes
+  `a` or `b`, or if the values in `a` come from the running game. Write
+  `const b = a.slice()` for a copy.
 
 In a per-player program, each player has their own copy of an array; `shared([0, 0, 0])`
 is one for everybody.
@@ -441,18 +442,26 @@ program(() => {
 });
 ```
 
-- If `shift` or `pop` may take out a record that has another name, and one of its fields
-  is changed, the line is an error that asks you to use one name for it.
-- `foes.push(f)` takes in a record that has a name, if the name is not used again.
-  Otherwise put a copy in: `foes.push({ ...f })`.
+- Use one name for a record that `shift` or `pop` takes out. After `const f = foes[0];`
+  and `const gone = foes.shift();`, both names may be the same record, and it is an error
+  to change a field through one and then use the other. `foes.shift();` on its own line
+  gives no second name, and `f` goes on being the record.
+- `foes.push(f)` takes in a record that was made or taken out under that name, if the name
+  is not used again. Otherwise, and for a record that is still in another list, put a copy
+  in: `foes.push({ ...f })`.
 - A `let` can name one record and then another: `let best = foes[0];` and later
   `best = f;`.
-- `slice` and `concat` copy the records too. A change to one in the copy does not reach
-  the array it came from, where in JavaScript it would. `filter` gives the records
-  themselves.
-- A record with an array in it takes that array along when it leaves its list. Read what
-  you need of it first, and then take the record out with `foes.shift();` on its own line.
-- To let several tasks each hold a record, make it an instance of a [class](#classes).
+- `filter`, `slice`, `toSorted` and `[...foes]` give a new array of the same records, as
+  in JavaScript: a change to one of them reaches `foes`. For copies, use
+  `foes.map((f) => ({ ...f }))`. To add one list of records to another, go through it with
+  a `for…of` and `push({ ...f })`; `concat` does not do it for lists that grow.
+- A record with an array in it takes that array along when it leaves its list, so
+  `const s = squads.shift()` is an error for one. Read what you need of `squads[0]` first,
+  and then write `squads.shift();` on its own line.
+- A record handed to a [task](#tasks) is a place in the list. If the list changes while
+  the task waits, the task can go on with another record. Hand it the record's `id` and
+  look it up after each wait, `foes.find((f) => f.id === id)`, or make the record an
+  instance of a [class](#classes).
 
 **An array of units** keeps the units themselves: `const squad: Unit[] = []`,
 `squad.push(u)`, `squad[i].hp = 10`, `squad.pop()?.kill()`. Unlike a loop over the game's
@@ -462,8 +471,9 @@ one.
 
 **An array of texts** is `const names: string[] = []`, with `push`, `pop`, `shift`,
 `unshift`, `splice`, `at`, `names[i]` read, written and added to, `length`, `for…of`,
-`forEach`, `includes`, `indexOf`, `sort`, `reverse` and `join`. `find`, `filter`, `slice`
-and the other methods are not there yet for texts: go through the array with a `for…of`.
+`forEach`, `map`, `filter`, `includes`, `indexOf`, `lastIndexOf`, `sort`, `reverse` and
+`join`. It has no `find`, `some`, `every`, `reduce`, `slice` or `concat`: go through the
+array with a `for…of`.
 
 ```ts
 program(() => {
@@ -496,11 +506,16 @@ program(() => {
 });
 ```
 
-- `map` makes an array of numbers or booleans. `filter` makes one that grows, of whatever
-  it ran over. What it gives of records, units and instances is the ones in the array, not
-  copies. Changing a record through it is an error where records are also put in or taken
-  out of the array meanwhile. Neither can stand in a loop's condition, which is worked out
-  again every round: make the array before the loop.
+- `map` makes an array of numbers, booleans, texts, or records written out in its
+  function: `foes.map((f) => ({ id: f.id, low: f.hp < 10 }))`. Over the game's units it
+  makes numbers or booleans.
+- `filter` makes an array that grows, of whatever it ran over. What it gives of records,
+  units and instances is the ones in the array. If the program also takes records out of
+  the array, puts some in front or sorts it, a filtered array kept in a name holds copies,
+  and changing a record through it is an error. Use the filter where the loop is:
+  `for (const f of foes.filter((x) => x.hp < 5)) f.hp += 10`.
+- Neither can stand in a loop's condition, which is worked out again every round: make the
+  array before the loop.
 - `find` gives a unit or `null` from an array of units. From an array of numbers or
   records it gives the number or the record, or `undefined` when nothing fits:
   `WAVES.find((w) => w.n == k)?.hp ?? 0`.
@@ -536,8 +551,13 @@ Destructuring and spread are TypeScript's: `const { x, y } = mouse(P1)`,
 in a function's parameters. A name in a pattern holds a copy of a number, so changing `x`
 does not change `p.x`. A record or an array inside what is taken apart stays itself.
 Assigned, a pattern is a swap: `[a, b] = [b, a]`, `[hp[i], hp[j]] = [hp[j], hp[i]]`, for
-records as well. `[...xs, v]` and `{ ...p, y: 9 }` copy into a new array or record.
-`function sum(...ns: number[])` takes the rest of a call's arguments as an array.
+records as well. `[...xs, v]` and `{ ...p, y: 9 }` copy into a new array or record. A
+record or an array inside the copied record needs a copy of its own if the program changes
+it: `{ ...p, pos: { ...p.pos } }`. `function sum(...ns: number[])` takes the rest of a
+call's arguments as an array.
+
+A default in a list pattern, such as `third = 0`, needs an array whose length the script
+knows. For one that grows, write `xs[2] ?? 0`. `...tail` takes numbers or booleans.
 
 ```ts
 program(() => {
@@ -559,8 +579,9 @@ program(() => {
 `new Array(8).fill(0).map(() => new Array(8).fill(0))` or
 `Array.from({ length: h }, () => …)` make a grid: `grid[y][x] += 1`, `grid[y].length`,
 `for (const row of grid)`. A row is an array like any other, and `const row = grid[y]` is
-the grid's own cells, as in TypeScript. An array inside a record works the same way:
-`p.path[i]`, `p.seen.push(v)`.
+the grid's own cells, as in TypeScript. The cells are numbers or booleans. For a list of
+units per team, use records with an array in them: `teams[i].squad.push(u)`. An array
+inside a record works the same way: `p.path[i]`, `p.seen.push(v)`.
 
 The compiler chooses how to keep it, and the line's hint says which:
 
@@ -568,14 +589,23 @@ The compiler chooses how to keep it, and the line's hint says which:
   than a plain one. A row past its own end reads 0 and never reaches into the next row.
   The outer array may still grow by whole rows.
 - **Rows of different lengths, or a row something pushes to** (`buckets[i].push(v)`), are
-  rows that grow, each a block of the pool. A row that is removed gives its block back, so
-  nothing leaks. Arrays nest two levels deep, not three.
+  rows that grow, each a block of the pool. A row that is removed gives its block back.
+  Such arrays nest two levels deep. A grid whose rows all have one length can be deeper.
 
-One thing is not JavaScript's: a row of rows that grow, kept in a `const`, is that *place*
-in the outer array, not the array that was there. After
-`const last = buckets[2]; buckets.pop(); buckets.push([7])`, `last` reads `[7]`. For the
-array that was there, copy it: `const last = [...buckets[2]]`. And `filter` of rows gives
-copies, so a change through the rows it made does not reach the rows it took them from.
+Two things are not JavaScript's:
+
+- **`const row = grid[y]` names a place in the grid.** Once another row may be there,
+  after `grid.pop()`, `grid.sort(…)` or `grid[y] = …`, using `row` is an error. To read
+  the row that was there, copy it first: `const row = [...grid[y]]`. To change the one
+  that is there by then, write `grid[y]` again. `grid.push(…)` moves no row, and `row`
+  stays good.
+- **A row can be in one place only.** `grid[1] = grid[0]`, `other.push(grid[0])` and
+  `grid.filter(…)` make copies of the row, where JavaScript has the row itself in both
+  places. Changing one of the two and then reading the other is an error. If a copy is
+  what you want, write `[...grid[0]]`. To change some of the rows, go through the grid
+  itself: `for (const r of grid) if (r[0] > 2) r[1] += 1`.
+
+`find` does not give a row. Use `const i = grid.findIndex(…)` and then `grid[i]`.
 
 ### Copies
 
@@ -643,8 +673,8 @@ A field can hold:
 
 A field may be missing from some rows, as `shields` is above. Read it with a default
 (`w.shields ?? 60`) or test it first. A program cannot look up a field that holds a
-function, a list of texts or a list of records. The error names the field, and the other
-fields still work.
+function, or a list of texts, of records or of lists. The error names the field, and the
+other fields still work.
 
 Reading past the end of a list gives 0, or an empty text, and Simulate reports the line.
 Ask with `?? d` or `=== undefined` where the place may not be there ([Values that may be
@@ -700,6 +730,24 @@ while the map is played. One made outside it belongs to the script, and a progra
 reads it. A `Map` keyed by a few texts the script knows,
 `new Map<"red" | "blue", number>()`, is kept the same way.
 
+A key has one value: in a table the script made, a number, a boolean, a text or an id. It
+cannot be a record or a list. For several values per key, make a list of records and look
+the key up with `find`:
+
+```ts
+const BOUNTIES = [
+  { unit: units.ZergZergling, ore: 5, name: "Zergling" },
+  { unit: units.ZergHydralisk, ore: 15, name: "Hydralisk" },
+];
+
+on.killed({ owner: P8 }, (u, killer) => {
+  const b = BOUNTIES.find((x) => x.unit === u.type);
+  if (!b) return;
+  setResources(killer, "add", b.ore, "ore");
+  print(`${b.name}: ${b.ore} ore`, { to: killer });
+});
+```
+
 ### A `Map` and a `Set` over any number
 
 For keys that are not ids of the game (a tile packed into one number, a score), use
@@ -723,8 +771,8 @@ set again stays where it was, and one deleted and set again goes to the end. Fin
 takes a few steps, where a table keyed by ids of the game is one read, so when the keys
 are ids of the game, say so (`Map<UnitType, number>`). The table lives in the pool the
 growing arrays share: it starts at eight slots and doubles as it fills. Values are
-numbers, booleans or instances of a class. To map a key to a text or a record, store the
-index of a row in an array of records.
+numbers, booleans, functions or instances of a class. To map a key to a text or a record,
+store the index of a row in an array of records.
 
 ### Keyed by units
 
@@ -755,8 +803,10 @@ it is declared decides when the game is asked:
 
 **A loop runs to the end within the frame.** `while (i < 10) { …; i++; }` does all ten
 rounds at once. So a loop that never ends and never sleeps would never give the frame
-back, and the game would freeze. The editor refuses such a loop and says where to put a
-`sleep(frames(1))`, including a `while (true)` that is only left by a `break`.
+back, and the game would freeze. The editor refuses a loop that it can see never ends, and
+says where to put a `sleep(frames(1))`. It accepts any loop with a `break` in it, so check
+those yourself: `while (true) { if (kills(P1, units.ZergZergling) >= 10) break; }` freezes
+the game, because no unit can die before the frame is over.
 
 A `for` whose start, bound and step are known when the script is applied, such as
 `for (let i = 0; i < 3; i++)`, is **written out round by round**, with `i` a plain value
@@ -801,13 +851,16 @@ program(() => {
 
 ## Functions
 
-Arguments pass by value, as in TypeScript. A function may return a number, a boolean, a
-text, a unit, a record, a tuple or an array, an instance ([Classes](#classes)), or
-`undefined` when it has nothing to give. Parameters take defaults (`step = 1`) and may be
-optional (`extra?: number`), and a record can be written out as an argument:
-`hit({ target: u, amount: n })`. Arguments are worked out from left to right. Local
-variables start afresh at every call, and a function declared inside another sees the
-outer one's parameters and locals.
+Arguments work as in TypeScript: a function gets a copy of a number, a boolean or a text,
+and the record, array or instance itself, so a change it makes in one is there for the
+caller too. A function may return a number, a boolean, a text, a unit, a record, a tuple,
+an array or an instance ([Classes](#classes)). When it has nothing to give it may return
+`undefined`, or `null` for a unit or an instance. One that returns an array, a tuple or a
+record it writes out has to return one every time; `return foes.find(…)` may give
+`undefined`. Parameters take defaults (`step = 1`) and may be optional (`extra?: number`),
+and a record can be written out as an argument: `hit({ target: u, amount: n })`. Arguments
+are worked out from left to right. Local variables start afresh at every call, and a
+function declared inside another sees the outer one's parameters and locals.
 
 ```ts
 function split(n: number) {
@@ -885,8 +938,8 @@ program(() => {
 });
 ```
 
-A loop over units cannot hold such a call. Collect what it finds into an array, and call
-the function from a loop over that.
+Inside such a function, a loop over units cannot hold a call to the function itself.
+Collect what the loop finds into an array, and make the calls from a loop over that.
 
 ### Functions in other files
 
@@ -1085,8 +1138,9 @@ program(() => {
   `Promise.race` leaves the statement, and the other branches stop where they are.
 - A caught error cannot be kept in a variable, an array or a field. Copy what you need out
   of it in the `catch`, or put it in a field of your own class.
-- An index past an array's end and a full pool are not errors: the game passes over them,
-  and Simulate and the tests say where.
+- An index past an array's end is not an error, and neither is a `push()` when the [memory
+  the arrays share](#arrays-that-grow) is full: the game passes over them, and Simulate
+  and the tests say where.
 
 ## Waiting and tasks
 
@@ -1099,7 +1153,7 @@ programs and the map's triggers go on. `frames(n)` is the game's own clock, `sec
 is twenty-four frames (one second at Fastest), and `minutes(n)` sixty of those.
 
 The game's own `wait()` is for the actions of a `trigger()`. In a program it is an error,
-which says what to write: `await sleep(seconds(0.5))` for `wait(500)`.
+which says what to write: `sleep(seconds(0.5))` for `wait(500)`.
 
 ### `async` and `await`
 
@@ -1112,10 +1166,15 @@ the game as it is.
 
 ### Tasks
 
-**A task runs beside the program.** `start(f())` starts an async call and goes on at once.
-The program can `await` the task later, ask `t.running`, or stop it with `t.cancel()`. A
-task may outlive the program that started it and may start tasks of its own.
-`start(wave(n), { max: 4 })` lets at most four of that start's tasks run at once.
+**A task runs beside the program.** `const t = start(f())` starts an async call and goes
+on at once. The program can wait for the task later with `await t`, ask `t.running`, or
+stop it with `t.cancel()`. `await t` gives no value: for a result, use `await f()` or
+`Promise.all`. A task may outlive the program that started it and may start tasks of its
+own.
+
+Up to sixteen tasks of one `start()` run at once, or as many as `max` says:
+`start(wave(n), { max: 4 })`. While that many are running, another is not started, and the
+game says so in red.
 
 `Promise.all([…])` waits for every branch, `Promise.race([…])` for the first, and
 `Promise.any` is a race. **A race's losers stop where they are**, where JavaScript lets
@@ -1149,8 +1208,9 @@ units, a `for…of` over a text, or a function that calls itself.
 
 ### Generators
 
-A `function*` walked by `for…of` puts the loop's body where each `yield` is, `yield*`
-hands on another generator, and `break` leaves both. A class can be walked with
+A `for…of` over a `function*` runs its body once for each value the function yields; the
+body is written out at each `yield`. `yield*` yields all the values of another generator,
+and a `break` in the loop ends the generator too. A class can be walked with
 `*[Symbol.iterator]()`. An `async function*` is walked by `for await` and may wait between
 its values.
 
@@ -1167,11 +1227,43 @@ program(() => {
 });
 ```
 
-### Edges
+### `rose()` and `once()`
 
-`if (rose(bring(P1, units.AnyUnit, locations.Beacon, ">=", 1)))` is true on the frame the
-condition becomes true, and not again until it has been false in between. `once(…)` is
-true the first time only.
+`rose(condition)` is true on the frame the condition becomes true, and not again until the
+condition has been false in between. `once(condition)` is true the first time only.
+
+```ts
+program(() => {
+  while (true) {
+    if (rose(countUnits(P1, units.AnyUnit, locations.Beacon) > 0)) print("You are on the beacon");
+    if (once(kills(P1, units.ZergZergling) >= 50)) print("Fifty kills");
+    sleep(frames(1));
+  }
+});
+```
+
+The first text is shown each time Player 1 comes to the beacon, the second once in the
+game.
+
+A `rose()` or `once()` has one memory for the place where it is written. In a loop over
+units, or in the handler of an event, all the units share it: with two bosses, only the
+first to fall below 100 hit points sets off `once(u.hp < 100)`. To do something once for
+each unit, keep the units it was done for in a `Set`:
+
+```ts
+program(() => {
+  const warned = new Set<Unit>();
+  while (true) {
+    for (const u of unitsOf(P8, { type: units.ZergUltralisk })) {
+      if (u.hp < 100 && !warned.has(u)) {
+        warned.add(u);
+        print("An Ultralisk is nearly dead");
+      }
+    }
+    sleep(frames(1));
+  }
+});
+```
 
 In an [event's](#events) handler that is given a player, such as
 `on.attacked((u, amount, by) => …)`, `once(u.hp < 100)` is true once, whichever player
@@ -1179,10 +1271,13 @@ In an [event's](#events) handler that is given a player, such as
 true once for each player.
 
 Sometimes the editor cannot tell whether the answer is the same for every player. Then it
-is once for each player too, and the line is marked "for each player". In an `async`
-handler, each [task](#tasks) has a `once()` of its own. For something that must happen
-only once in the game, keep a variable outside the handler:
-`if (!angry && u.hp < 100) { angry = true; … }`.
+is once for each player too, and the line is marked "for each player". For something that
+must happen only once in the game, use a [shared](#variables-that-programs-share)
+variable: write `let angry = shared(false)` at the top of the file, and
+`if (!angry && u.hp < 100) { angry = true; … }` in the handler.
+
+In a [task](#tasks) or an `async` handler, use a variable declared inside it in place of
+`once()`. A `once()` there may have been used up by an earlier task.
 
 ## Owners and per-player programs
 
@@ -1240,8 +1335,8 @@ program(async () => {
 
 - `by == CurrentPlayer` is true when `by` is the player the program is running for. The
   owner of a unit that is gone is nobody, and never equal to `CurrentPlayer`.
-- He can be kept in a variable or handed to a function, and is still the player the
-  program is running for: with `const isHost = (p: Player) => p == P1`,
+- `CurrentPlayer` can be kept in a variable or handed to a function, and is still the
+  player the program is running for: with `const isHost = (p: Player) => p == P1`,
   `isHost(CurrentPlayer)` is true for Player 1.
 - `TEAM.includes(CurrentPlayer)`, `TEAM.indexOf(CurrentPlayer)` and
   `switch (CurrentPlayer)` look for that player.
@@ -1249,10 +1344,11 @@ program(async () => {
   for every player the program runs for, and a list with too few is an error. A
   `Record<Player, number>` works the same way, and so does `BONUS.get(CurrentPlayer)` of a
   `Map` made outside the program.
-- In some places a program cannot tell nobody from Player 1, for example in the keys of a
-  `Map` of players that a loop goes through. The comparison is then false for Player 1,
-  even when it is him. The editor marks the line "false for Player 1" and says what to
-  write instead.
+- Player 1 is kept as the number 0, and so is a place with no player in it. Where a
+  program cannot tell the two apart, for example in the keys of a `Map` of players that a
+  loop goes through, a comparison with `CurrentPlayer` is false for Player 1 even where it
+  should be true. The editor marks the line "false for Player 1" and says what to write
+  instead.
 
 A map with a host, and a bonus for each player:
 
@@ -1286,12 +1382,13 @@ These go by the number 13 and do not find the player:
 
 | Does not work | Write |
 | --- | --- |
-| `START[CurrentPlayer]`, where `const START = [10, 20]` is made outside the program and nothing changes it | A `Map` as above, or `let start = shared([10, 20])` and `start[CurrentPlayer]` |
-| `CurrentPlayer` as the place in a list that something pushes to | A list with all its places written out |
+| `START[CurrentPlayer]`, where `const START = [10, 20]` is a list that nothing changes | A `Map` as above, or `let start = shared([10, 20])` and `start[CurrentPlayer]` |
+| `CurrentPlayer` as the place in a list whose length changes, with `push()`, `pop()` or `list = […]` | A list with all its places written out |
 | `CurrentPlayer` as a key of a `Map<number, …>` made in the program | A `Record<Player, number>` |
 
-A `Map<Player, …>` or a `Set<Player>` made inside a per-player program does not take
-`CurrentPlayer` as a key, and says so: every variable there is already one per player.
+A `Map<Player, …>` or a `Set<Player>` made inside a program does not take `CurrentPlayer`
+as a key, and the error says so. In a per-player program use a plain variable, which is
+already one per player.
 
 ### Variables that programs share
 
@@ -1358,7 +1455,8 @@ same frame. One that has already run sees it on the next frame.
 
 A plain `let` at the top of a file, without `shared()`, is a value of the script. A
 program can read it, and gets an error if it tries to change it. To share a player, write
-the type: `let turn: Player = shared(P1)`.
+the type: `let turn: Player = shared(P1)`. Without it, `turn == CurrentPlayer` is never
+true.
 
 In a script of several files, export the variable and import it where it is read.
 TypeScript does not let a file assign to something it imported, so change it through a
@@ -1385,7 +1483,7 @@ amount out of the call, and it is a read, a number like any other:
 ```ts
 program(() => {
   let price = 50;
-  // a condition, as ever:
+  // a condition:
   if (deaths(P1, units.TerranMarine, ">=", 10)) print("ten lost");
   let lost = deaths(P1, units.TerranMarine);             // a read
   if (minerals(CurrentPlayer) > price * 2) price += lost; // compared with a variable
@@ -1421,9 +1519,9 @@ That works for `deaths`, `kill`, `bring`, `command`, `accumulate`, `score`, `opp
 
 **About the players:** `race(p)` compared with `races.Zerg`, `.Terran` or `.Protoss`;
 `slot(p)` compared with `slots.Human`, `.Computer`, `.Empty`, `.Rescuable` or `.Neutral`;
-`isHuman(p)`; `hasLeft(p)`, for a player whose slot was taken and who is gone (a slot
-nobody took counts too, and a computer never leaves); and
-`supply(p, "used" | "max" | "provided", race?)`, as the top bar shows it.
+`isHuman(p)`; `hasLeft(p)`, true once the player has left the game, and for a human slot
+nobody took at the start (a computer never leaves, and a slot the map does not use is
+false); and `supply(p, "used" | "max" | "provided", race?)`, as the top bar shows it.
 
 ## Units
 
@@ -1504,26 +1602,39 @@ The simulator always has room. To test what a script does when there is none, ca
 
 These can be **read and written**: `hp`, `shields` and `energy` in whole points; `kills`;
 `cooldown` (both weapons and spells at once); `resources` (a mineral field's); `buildTime`
-(frames left of its making); `rank`; `matrix` (frames of defensive matrix: a write gives
-250 points of it, and 0 takes it away); the timers `stim`, `ensnare`, `plague`,
+(frames left of its making); `rank`; the timers `matrix`, `stim`, `ensnare`, `plague`,
 `lockdown`, `maelstrom`, `irradiate` and `stasis`; and `invincible`, `hallucinated` and
 `speedUpgrade`. `u.hp = 0` kills. `shields` and `maxShields` are 0 for a unit whose type
 has no shields.
 
-These can **only be read**: `maxHp` and `maxShields`, `owner`, `type`, `x`, `y`,
-`orderId`, `speed` (how fast it is moving now), `cloaked`, `burrowed`, `underAttack` (see
-below), `hasTarget` (its order is aimed at a unit), `orderTarget` (the unit its order is
-aimed at, such as the one it follows, attacks or mines, or `null`; for a Siege Tank or a
-Goliath that fires while it drives, the unit its guns aim at), `orderTargetX` and
-`orderTargetY` (where its order is aimed, in pixels), `moveTarget` (the unit its movement
-was last aimed at, kept after the order ends until its next command, or `null`),
-`orderState` (how far it has got with its order, from 0 as the order starts; what each
-number means is the order's own), `queuedOrders` (how many orders wait behind the one it
-is doing, such as those a shift-click adds), `acidSpores` (0 to 9), `opticalFlare`
-(whether it is blinded), `morphingInto` (the type an Egg or another morphing unit will
-become) and `inTransport`. Remastered does not let a map write these: writing a position
-ends the game with "EUD not supported", and a cloak write has no effect. The editor marks
-such a write as you type.
+The timers go down by one every 8 frames, so 3 is a second at Fastest, and they hold up to
+255: `u.ensnare = 30` slows a unit for ten seconds. Writing `matrix` gives the unit a
+defensive matrix of 250 points for that long, and 0 takes it away. In the simulator the
+timers stay as they were written.
+
+These can **only be read**:
+
+| Field | What it is |
+| --- | --- |
+| `maxHp`, `maxShields` | The most its type has |
+| `owner`, `type` | The player who has it, and its unit type |
+| `x`, `y` | Where it is, in pixels, 32 to a tile |
+| `speed` | How fast it is moving now, in 256ths of a pixel a frame: 0 standing still, 1024 a Marine's walk |
+| `cloaked`, `burrowed`, `opticalFlare` | Whether it is cloaked, burrowed or blinded |
+| `inTransport` | Whether it is in a transport or a Bunker |
+| `underAttack` | The game's "under attack" alert (see below) |
+| `orderId` | What it is doing: `u.orderId == orders.Move` |
+| `hasTarget` | Whether its order is aimed at a unit |
+| `orderTarget` | The unit its order is aimed at, such as the one it follows, attacks or mines, or `null`. For a Siege Tank or a Goliath that fires while it drives, the unit its guns aim at |
+| `orderTargetX`, `orderTargetY` | Where its order is aimed, in pixels |
+| `moveTarget` | The unit its movement was last aimed at, kept after the order ends until its next command, or `null` |
+| `orderState` | How far it has got with its order, from 0 as the order starts. What each number means is the order's own |
+| `queuedOrders` | How many orders wait behind the one it is doing, such as those a shift-click adds |
+| `acidSpores` | How many Acid Spores it has, 0 to 9 |
+| `morphingInto` | The type an Egg or another morphing unit will become |
+
+Writing any of these is an error in the editor. Writing a position or a cloak in
+Remastered has no effect; `order()` and `moveUnit()` move a unit.
 
 `underAttack` is the game's own "under attack" alert. It is true for a while after a unit
 of the player at this computer was hurt within 11 tiles of this one. Each computer keeps
@@ -1570,8 +1681,8 @@ a Terran building under a third burns, so heal it after.
 - `gather(target)`, which sends an SCV, Probe or Drone to mine a mineral field, or to
   gather from a Refinery, Extractor or Assimilator. Any other unit, or any other target,
   is left as it is;
-- `cast(techs.Restoration, target)`, a Medic's Restoration at a unit. Restoration is the
-  one spell so far: any other technology is an error when the script is built;
+- `cast(techs.Restoration, target)`, a Medic's Restoration at a unit. It is the only spell
+  `cast` takes: any other technology is an error when the script is built;
 - `stop()`, which makes the unit give up its order where it stands;
 - `give(player)`, `kill()`, `remove()`. After a `give`, count the new owner's units with a
   location, `countUnits(P2, units.TerranMarine, locations.Anywhere)`: without one, the
@@ -1583,16 +1694,20 @@ a Terran building under a third burns, so heal it after.
 - `locate(location)`, which centres a location on the unit so that `createUnit` and the
   other actions can happen where it stands.
 
-`gather`, `cast` and `stop` write the order into the unit. No command is sent, so nothing
-the game checks before it takes a player's command is checked: `gather` does not ask whose
-gas building it is or whether it is finished, and `cast` does not ask whether Restoration
-is researched or the Medic has the energy (the game drops a cast it has no energy for, and
-walks the Medic into range). A unit that is burrowed, or loaded in a transport or a
-Bunker, is left as it is by all three.
+`gather`, `cast` and `stop` skip the checks the game makes when a player gives the same
+order. `gather` does not ask whose gas building it is or whether it is finished, and
+`cast` does not ask whether Restoration is researched or the Medic has the energy (the
+game drops a cast it has no energy for, and walks the Medic into range). A unit that is
+burrowed, or loaded in a transport or a Bunker, is left as it is by all three.
 
 `select(player, unit)` or `select(player, [a, b])` makes those units the player's
-selection, as if they had clicked them. Functions take and return units
-(`function weakest(): Unit | null`), and `a == b` says whether two are the same unit.
+selection: the panel shows them, and the player's next orders go to them. The game draws
+no selection circles under them. Write the units out in the list, one to twelve of them;
+an array kept in a variable is an error. A unit that dies or is removed leaves the
+selection, and the others stay.
+
+Functions take and return units (`function weakest(): Unit | null`), and `a == b` says
+whether two are the same unit.
 
 ### Units kept across a wait
 
@@ -1616,18 +1731,24 @@ program(() => {
 
 Each loop and each pick looks through the game's units when its line runs, and in a
 per-player program once for each player. A scan once or a few times a second costs nothing
-noticeable. The editor notes it at the end of the line, *scans units*, so that a scan in a
-loop that runs every frame is a choice and not an accident.
+noticeable. The editor writes *scans units* at the end of each such line. Look for it in a
+loop that runs every frame, and ask whether the scan has to be there.
 
 ## Events
 
 **`on.*` runs a function each time something happens to a unit**, from the frame it is
-written on. `const t = on.died(…)` gives back a [task](#tasks), and `t.cancel()` stops
-listening. An `async` function is started as a task each time, so it may wait.
+written on. Inside a program, the program has to be `async`, and its `sleep(…)` is then
+written `await sleep(…)`. `const t = on.died(…)` gives back a [task](#tasks), and
+`t.cancel()` stops listening.
 
+An `async` function is started as a task each time, so it may wait. At most 16 of these
+tasks run at once, and whatever happens while all of them are waiting is skipped. Write
+`{ max: 64 }` after the function to allow 64. The most is 255, and a larger number makes
+the map larger.
 - `on.created(fn)`: every unit that comes onto the map, handed over on the next frame. A
   Goliath or a Siege Tank comes once, without its turret.
-- `on.died(fn)`: every unit that dies or is removed, handed over as it was.
+- `on.died(fn)`: every unit that dies or is removed. The unit itself is gone, so the
+  function gets only its `type`, `owner`, `x` and `y`. The same goes for `on.killed`.
 - `on.killed((u, by) => …)`: every unit killed by another player, with that player: in a
   fight, or by `damage()` or `kill()` with `{ by }`. A shot that lands after the unit that
   fired it is gone counts too. Units taken by Spawn Broodlings, or lost with their
@@ -1638,13 +1759,17 @@ listening. An `async` function is started as a task each time, so it may wait.
   unit, with the type it was.
 - `on.order((u, order, was) => …)`: a unit that takes up a new order, with the one it had.
   This compares every unit's order with the last frame's, so it costs a look through the
-  units every frame.
+  units every frame. To hear one order only, name it after the type:
+  `on.order(units.ProtossHighTemplar, orders.CastPsionicStorm, (u) => …)`.
 
 Each takes a unit type or a filter first: `on.created(units.ZergZergling, …)`,
 `on.died({ owner: P8 }, …)`, `on.killed({ owner: P8, by: P1 }, …)`. A filter takes one
 unit type and one player, not a list. A listener written at the top of a file, outside any
 program, listens from the start of the game. `on.key` and `on.chat` do the same for keys
 and typed lines ([Keys, the mouse and chat](#keys-the-mouse-and-chat)).
+
+`displayText()` and `victory()` in a listener are for the player the program runs as, in
+`on.killed` too. To show a text to the killer, write `print(text, { to: by })`.
 
 When the same thing happens to several units in one frame, they come in no particular
 order.
@@ -1661,7 +1786,20 @@ program(async () => {
   on.died({ owner: P8 }, async (u) => {
     await sleep(seconds(2));
     createUnit(P8, u.type, 1, locations.Spawn);
-  });
+  }, { max: 64 });
+});
+```
+
+To make something happen where a unit died, move a location there. `reserveLocation()`
+takes one that the map does not use:
+
+```ts
+// Every Hydralisk that dies leaves two Zerglings where it stood.
+const spot = reserveLocation("where a Hydralisk died");
+
+on.died({ owner: P8, type: units.ZergHydralisk }, (u) => {
+  centerLocation(spot, u.x, u.y);
+  createUnit(P8, units.ZergZergling, 2, spot);
 });
 ```
 
@@ -1759,8 +1897,9 @@ and their result says so.
 
 ## Combat
 
-A program can hear every hit, do damage in a player's name, and give units weapons the
-game does not have.
+A program can act on a hit, do damage in a player's name, and give units weapons the game
+does not have. The boss for two players, the last of the [examples of
+programs](trigscript.md#examples-of-programs), uses hits and a weapon of its own together.
 
 ### Hearing a hit
 
@@ -1924,10 +2063,10 @@ program(() => {
 ```
 
 - The fields are the weapon fields of [`stats()`](#the-games-tables-and-memory).
-  `cooldown` is in frames. `range` is in pixels, 32 to a tile, and the editor warns about
-  a number that looks like tiles. `projectile` gives the weapon another weapon's shot: how
-  it looks and flies, not what it does. The Mutalisk's Glave Wurm also bounces to two more
-  units, for a third and a ninth of the damage.
+  `cooldown` is in frames, up to 255. `range` is in pixels, 32 to a tile, and the editor
+  warns about a number that looks like tiles. `projectile` gives the weapon another
+  weapon's shot: how it looks and flies, not what it does. The Mutalisk's Glave Wurm also
+  bounces to two more units, for a third and a ninth of the damage.
 - Give the weapon to a unit type inside a program, with `groundWeapon`, `airWeapon` or
   both. Units already on the map switch too.
 - **A weapon belongs to a unit type**, not to one unit or one player. Every Missile Turret
@@ -1937,6 +2076,10 @@ program(() => {
 - Only a type that attacks can use a weapon. A Supply Depot never fires, and a Spore
   Colony and a Scourge attack air units only, even with a `groundWeapon`. The editor warns
   about these too.
+- A Marine, a Mutalisk, a Dragoon and an Arbiter use their `groundWeapon` against air
+  units too, so change that one. The editor warns when you change only their `airWeapon`.
+- A Vulture, a Firebat and a Siege Tank cannot attack air units, and an `airWeapon` does
+  not change that.
 - A copy of `weapons.MindControl` or `weapons.Feedback` needs an `effect`, such as
   `effect: "normal"`. Without one it is an error, because their own effect ends the game
   when a unit's weapon does it.
@@ -2032,6 +2175,9 @@ program(async () => {
 });
 ```
 
+[Chat](#chat) works only in a multiplayer game. To try this, host one; you can be alone in
+it.
+
 ### Damage types and armor
 
 A weapon has a `damageType`, and a unit type has a `size`. `damageTable` says how many
@@ -2083,7 +2229,7 @@ program(() => {
 
 ## Keys, the mouse and chat
 
-**What the players do is `keyPressed`, `keyHeld`, `clicked`, `mouse` and `chatted`.** A
+**`keyPressed`, `keyHeld`, `clicked`, `mouse` and `chatted` read what the players do.** A
 press, a click and a typed line are true on the one frame they arrive, so a program looks
 for them in a loop that runs every frame, or listens with `on.key` and `on.chat`:
 
@@ -2124,8 +2270,9 @@ between computers, and it is the same in a game played alone.
   asking for one is an error. A key still does whatever the game normally does with it.
 - `clicked(player, "left" | "right" | "middle")` is the same as `keyPressed` for a mouse
   button.
-- `on.key("F7", (p) => …)` runs a function each time a player presses the key
-  (`{ from: P1 }` for one player's).
+- `on.key("F7", (p) => …)` runs a function each time a player presses the key. For one
+  player's presses, add `{ from: P1 }` at the end: `on.key("F7", (p) => …, { from: P1 })`.
+  `on.chat` takes it too.
 
 ### The mouse and locations
 
@@ -2153,7 +2300,9 @@ fits.
 - `{what:unit}` reads a unit type by its name (`Terran Marine` or `TerranMarine`, or the
   map's custom name). It takes the rest of the line, so it comes last.
 - `{kind:ore|gas}` reads one of the listed words, as its place in the list (0, 1, …).
-- Names and words match whatever their capitals, and a pattern reads up to three values.
+- Unit names and listed words match whatever their capitals. The pattern's own words do
+  not: `-SPAWN` does not fit `-spawn`.
+- A pattern reads up to three values.
 - The values are typed from the pattern: after `m.` the editor offers `n` and `what`, and
   `m.what` is a `UnitType` an action takes at once.
 
@@ -2172,9 +2321,8 @@ death counter, a switch or a string. It takes:
 - hidden units of Player 12 at the map's top-left corner, six for each human player and
   six more when the mouse is read.
 
-Outside a program these functions are an error; otherwise `if (keyPressed(…))` there would
-quietly always be true. Simulate presses no keys, so input reads as nothing there. A
-[test](trigscript.md#tests) can press them.
+Outside a program these functions are an error. Simulate presses no keys, so input reads
+as nothing there. A [test](trigscript.md#tests) can press them.
 
 ### What only one computer knows
 
@@ -2199,8 +2347,11 @@ mouse buttons, the command card and the screen's width:
 A local value may choose what is shown on this computer. It may not change the game: every
 computer would change it differently and the games would fall out of sync, so the editor
 refuses it. `await sync(player, value)` sends that player's value to every computer and
-gives it back a few frames later, the same everywhere. `select(P1, local.selected!)` makes
-this computer's selection the player's selection on every computer.
+gives it back a few frames later, the same everywhere. The value is a whole number from 0
+to 1 048 574, and one call sends up to four, read on the same frame:
+`const [x, y] = await sync(P1, local.mouse.x, local.mouse.y);`.
+`select(P1, local.selected!)` makes this computer's selection the player's selection on
+every computer.
 
 ```ts
 program(async () => {
@@ -2267,10 +2418,11 @@ is cut off, and the game says so once in red.
 
 Texts take `+`, `+=`, templates, the comparisons, `if (s)` (not empty), `switch (s)`,
 `length`, `s[i]`, `at()`, `charAt()`, `charCodeAt()`, `codePointAt()`, `slice()`,
-`substring()`, `indexOf()`, `includes()`, `startsWith()`, `endsWith()`, `padStart()`,
-`padEnd()`, `repeat()`, `concat()`, `trim()`, `trimStart()`, `trimEnd()`, `toUpperCase()`
-and `toLowerCase()` (A to Z only), `replace()` and `replaceAll()` of a text, `split()` at
-a text, `parseInt()`, `isNaN()`, `String(n)`, `n.toString()` and `for (const ch of s)`.
+`substring()`, `indexOf()`, `lastIndexOf()`, `includes()`, `startsWith()`, `endsWith()`,
+`padStart()`, `padEnd()`, `repeat()`, `concat()`, `trim()`, `trimStart()`, `trimEnd()`,
+`toUpperCase()` and `toLowerCase()` (A to Z only), `replace()` and `replaceAll()` of a
+text, `split()` at a text, `parseInt()`, `isNaN()`, `String(n)`, `n.toString()` and
+`for (const ch of s)`.
 
 ```ts
 program(() => {
@@ -2316,10 +2468,12 @@ script.
 
 In a `.tsx` file, `<line>…</line>` is a line of text that may hold the program's values,
 `<bar value={hp} max={100} width={10} />` is a bar of squares, and `<cell color={c} />` is
-a square of one of the game's text colours. `print` takes a line, and
-`ui.lines(player, () => …)` keeps the lines in a player's text area and draws them again
-when the values in them change. The [`trigscript/ui`](trigscript-library.md#ui) library
-builds panels, meters, menus and dialogs from them.
+a square of one of the game's text colours, such as `textColors.red`.
+`<line color="yellow">` colours a line, and `<span color="red">…</span>` a part of one.
+`print` takes a line, and `ui.lines(player, () => …)` keeps the lines in a player's text
+area and draws them again when the values in them change. The
+[`trigscript/ui`](trigscript-library.md#ui) library builds panels, meters, menus and
+dialogs from them.
 
 ```tsx
 program(async () => {
@@ -2347,8 +2501,10 @@ script makes when it is built. `tone()`, `noise()`, `pluck()`, `fm()` and `silen
 clips; `.fade()`, `.filter()`, `.delay()`, `.reverb()` and `.limit()` change them;
 `mixdown()` lays clips over one another, and `together()` turns down clips the game will
 play at once. `.lufs` says how loud a clip is as a whole, in LUFS, the measure streaming
-services use, and `.loudness(lufs)` makes it that loud. `.duck(key)` turns a clip down
-while another sounds, to make room for a melody in what plays under it.
+services use, and `.loudness(lufs)` makes it that loud. A clip shorter than 0.4 seconds
+has no LUFS, and `.loudness()` leaves it as it is: use `.gain(0.5)`, which makes it half
+as loud. `.duck(key)` turns a clip down while another sounds, to make room for a melody in
+what plays under it.
 
 ```ts
 const beep = tone("A5", 0.1, { wave: "square", volume: 0.3 });
@@ -2415,10 +2571,10 @@ for each, with an example and everything it holds.
 | [`trigscript/workers`](trigscript-library.md#workers) | New workers rallied to minerals or gas start gathering, and idle workers get a light |
 | [`trigscript/spells`](trigscript-library.md#spells) | Medics that cast Restoration on their own |
 
-`fog`, `screen`, `cutscene` and `markIdleWorkers()` each take one of the map's first 63
-locations that the map does not use, with `reserveLocation(why)`. A script of your own can
-call it too: the location is chosen when the script is built, and the reason shows with
-the map's requirements.
+`fog`, `screen` and `markIdleWorkers()` each take one of the map's first 63 locations that
+the map does not use, and `cutscene` takes two, with `reserveLocation(why)`. A script of
+your own can call it too: the location is chosen when the script is built, and the reason
+shows with the map's requirements.
 
 ### Libraries from other plugins
 
@@ -2430,7 +2586,7 @@ other plugins](trigscript-library.md#libraries-from-other-plugins).
 ## What a program does not have
 
 Outside `program()` the script is all of TypeScript, since it runs in the editor. Inside
-one, these cannot become something the game does. Each is refused with a message as you
+one, these cannot become something the game does. Most are refused with a message as you
 type:
 
 | Not there | Write instead |
@@ -2445,16 +2601,17 @@ type:
 | `for…in` | `for…of`, or a loop over a list the script knows |
 | A player or a location from a variable in a condition or a read (`minerals(p)`) | A `for…of` over the players, with `if (p == leader)` ([Variables in actions](#variables-in-actions)) |
 | A text, a record or a unit in `shared()`; `push` to a shared list | A shared number for each field of a record; for a text, its place in a list the script made; a shared list with every place written out |
-| `delete` | A field that says the value is gone (`hp = 0`), or a `Map` |
+| `delete` | `r.note = undefined` for an optional field, or a `Map`, which has `delete(key)` |
 | `typeof x` or `"key" in x` as a test while the game runs | A variable of one type, or a number kept beside it to `switch` on; for an optional field, `r.note === undefined` |
 | A function that calls itself and waits | A loop that waits: `while (n > 0) { …; await sleep(…); n--; }` |
 | An `async` function or a generator kept as a value | Call it where it is written, or `start()` it |
-| A function that returns a record or `null`, or one of two records | The record's place in its list, −1 for none; or make the records instances of a class |
+| A function that returns a record or `null`, or one of two records | `return foes.find(…)`; the record's place in its list, −1 for none; or make the records instances of a class |
+| A list of records inside a record or an instance, when the program changes it (`camp.foes`) | A list with a name of its own, `const foes = [{ hp: 3 }]`; or make the records instances of a class |
 | `return c ? a : b` with two instances | `if (c) return a; return b;` |
 | A variable that holds a number or a text by turns | Two variables |
 | `throw` of something that is not an error; a caught error kept in a variable | `throw new Error(…)` or a class that extends it; copy what you need out of it in the `catch` |
 | What `splice` takes out, as a value | Read it first: `xs.slice(start, end)` |
-| `flat`; `map` into texts or records; `find`, `filter` or `slice` of an array of texts | `push` in a `for…of` |
+| `flat` and `flatMap`; `map` into units, arrays or instances of a class; `map` of the game's units into texts or records; `find`, `some` or `slice` of an array of texts | `push` in a `for…of` |
 | Regular expressions, and `replace` with a function, on a made text | `replace`, `replaceAll` or `split` with a text |
 | A `Map` whose values are texts or records, or whose keys are texts other than a union the script knows | The index of a row in an array of records, as the value |
 | Methods or getters on an object literal | A class |
@@ -2464,5 +2621,5 @@ type:
 | A local value (`local.*`) that changes the game | `await sync(player, value)` first |
 | The unit or the weapon that hit, in `on.attacked`; making a hit do less by changing `amount` | Look for a unit of `by` that is aimed at `u`; heal the unit afterwards ([Hearing a hit](#hearing-a-hit)) |
 | `stats()` of a type or a weapon picked while the game runs (`stats(u.type)`) | An `if` for each type, with `stats(units.…)` inside |
-| Writing a unit's position or cloak | Nothing: Remastered refuses these writes ([Units](#units)) |
+| Writing a unit's position or cloak | `u.order()` or `moveUnit()` for the position; for the cloak, nothing ([Units](#units)) |
 | Playing on the classic game (1.16.1) | `trigger()` only |

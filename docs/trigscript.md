@@ -19,10 +19,9 @@ triggers.
 
 Code inside `program(() => { … })` runs in the game instead. It has variables, arrays,
 text, functions, classes, loops and `sleep`, so a lives counter or a wave timer is a loop
-rather than a dozen triggers with hand-numbered death counts. TrigScript builds programs
-into the map itself when it is [saved](guide.md#saving), in under a second, and **a map
-with a program in it needs StarCraft: Remastered**. If the map must play on the classic
-game, use `trigger()` only.
+rather than a dozen triggers with hand-numbered death counts. Programs are built into the
+map when you [save](guide.md#saving) it, and **a map with a program in it needs StarCraft:
+Remastered**. If the map must play on the classic game, use `trigger()` only.
 
 ![The TrigScript editor on a wave-defence script: the files on the left and the code checked as you type](images/trigscript.webp)
 
@@ -112,8 +111,8 @@ offers a list, the argument is a short word:
 - an order is `"move"`, `"patrol"` or `"attack"`;
 - a unit count is a number or `"All"`.
 
-The full list is in the [Reference](#argument-words). StarEdit's own labels, such as
-`"At least"`, work too. Hover over any function in the editor to see its arguments.
+The full list is in the [Reference](#argument-words). Hover over any function in the
+editor to see its arguments.
 
 `not(condition)` gives the opposite of a condition, when a single condition can express
 it: `not(bring(…, ">=", 1))` is "at most 0".
@@ -287,11 +286,12 @@ it is saved or tested (see [Saving and building](#saving-and-building)).
 
 ### What is worked out when the script is applied
 
-This is the one rule to keep in mind. **Everything the program reads from outside its body
-is worked out once, when the script is applied**, before the game starts: a constant, a
-helper, a condition, an action. The editor underlines those parts with dots, so you can
-see the boundary as you type. That is what lets a helper written outside the program
-supply actions inside it.
+This is the one rule to keep in mind. **What the program reads from outside its body is
+worked out once, when the script is applied**, before the game starts: a constant, a
+helper called with known values, a condition, an action. The editor underlines those parts
+with dots, so you can see the boundary as you type. That is what lets a helper written
+outside the program supply actions inside it. A helper called with one of the program's
+variables, such as `twice(wave)`, runs in the game instead.
 
 In the picture, the lines beside the gold bar run once in the editor, and the lines beside
 the blue bar run in the game, where `price` is the number 150 and `reward(P1)` is the
@@ -314,7 +314,9 @@ actions](trigscript-language.md#variables-in-actions) has the full list, with ex
 first pass. Its body runs until it reaches a `sleep()` or its end, all within one frame of
 the game, and the next frame it carries on from there. A body that ends stops for good. So
 the loop above is a game loop: it looks at the beacon, sends a wave if the alarm is up,
-and sleeps twenty seconds.
+and sleeps twenty seconds. It looks at the beacon only once in those twenty seconds, so a
+unit that crosses it in between is missed. To catch every unit, look every frame, as the
+[gate example](#examples-of-programs) does.
 
 In the picture, a program that sleeps three frames at a time runs on frames 2, 5 and 8,
 while one that sleeps a frame at a time runs on every frame.
@@ -577,9 +579,6 @@ damage, so the shares are not exact. [Combat](trigscript-language.md#combat) exp
 part.
 
 ```ts
-import { program, on, stats, defineWeapon, createUnit, setResources, print, name, reserveLocation, units, weapons, P1, P2, P8, AllPlayers, type Player } from "trigscript";
-
-// A boss for two players: angry at half its hit points, and its bounty shared by the damage each has done.
 const BOSS = units.TorrasqueUltralisk;
 const NEST = reserveLocation("the boss's young");
 const rage = defineWeapon({ from: weapons.KaiserBladesTorrasque, damage: 80, cooldown: 10 });
@@ -629,8 +628,8 @@ for every frame, the units whose sight covers exactly its white parts. In the ga
 those units is made and taken away in the same trigger pass, and what it saw stays lit
 until the next frame, when the library has the game put every tile back in fog. A frame
 takes about 125 units on average and 356 at the most. The language guide describes [files
-the script imports](trigscript-language.md#files-the-script-imports) and [the `fog`
-library](trigscript-language.md#the-standard-library).
+the script imports](trigscript-language.md#files-the-script-imports), and the library
+guide [the `fog` library](trigscript-library.md#fog).
 
 ```ts
 import { fog } from "trigscript/fog";
@@ -811,9 +810,7 @@ real grand at sixteen strengths for every third key, with the pedal and the stri
 ringing under it; the strings, crash and timpani are recordings from VSCO 2 Community
 Edition; the synths and drums are made by the script. The remix is in 4/4 at 128 beats a
 minute, each bar of the original's 3/8 becoming half a bar. It is mixed with the melody
-first: the harmony goes down whenever the melody plays, and a check run on the finished
-sound requires the melody to stand at least 6 dB over everything else in its range in
-every bar it plays.
+first: the harmony goes down 6 dB whenever the melody plays.
 
 ```js
 const grand = music.sampled(piano, { resonance: 0.07 });
@@ -830,18 +827,17 @@ const take = music.perform({ meter: "4/4", bpm: 128 }, parts);
 const harmony = music.render(take, { parts: HARMONY }).duck(melody, { depth: 6, threshold: -30 });
 ```
 
-These sampled instruments are not in the editor's TrigScript yet. The script builds from a
-checkout of the [TrigScript repository](https://github.com/scm-js/plugin-trigscript),
-which also holds the tool that turns the piano and orchestra recordings into the
-`.samples` files the script imports.
+The editor cannot make the `.samples` files this script imports, and a whole piano's
+recordings are too large to keep in a map. So the script builds from a checkout of the
+[TrigScript repository](https://github.com/scm-js/plugin-trigscript), which also holds the
+tool that makes those files from the piano and orchestra recordings.
 
 **The picture** is worked out when the script is built: for every frame, the notes
 sounding at that moment and where each falls. The program only plays back the changes: a
 unit is made, taken away, or handed with Give Units to the player of its new colour, which
 recolours it where it stands. Remastered shows the picture about 95 ms ahead of a sound
-started in the same frame, so the music starts two frames early. One long sound keeps time
-with the game: in the recording, it matches the file to the sample at every ten-second
-mark from start to end.
+started in the same frame, so the music starts two frames early. One long sound stays in
+time with the game from start to end.
 
 **The map.** 128 × 128 Space Platform: Space at the top, black on the minimap, for the
 falling notes, and Platform at the bottom for the stage the camera watches. Player 1 owns
@@ -965,8 +961,8 @@ The epScript examples here were built with euddraft 0.11 and eudplib 0.81.
 
 ### Speed and size
 
-We built the same test maps both ways, with TrigScript's own build and with eudplib, and
-ran them on the same machine. The figures are from October 2026, and they are rounded:
+We built the same test maps with TrigScript and with eudplib and ran them on the same
+machine. The figures are from October 2026, and they are rounded:
 
 - **Building** a small test map took under a second in the editor, against about five
   seconds through euddraft.
@@ -991,11 +987,11 @@ calls alone, with no program, plays on every version.
   modules](trigscript-library.md), and other scmJS plugins can provide [libraries of their
   own](trigscript-library.md#libraries-from-other-plugins). Neither runs Python.
 - **Fields Remastered refuses.** `memory()` and `setMemory()` reach any address, as
-  eudplib does, but the named fields are only the ones Remastered lets a map use. Writing
-  a unit's position, for one, ends a Remastered game with "EUD not supported", so it is
-  not offered.
+  eudplib does, but the named fields are only the ones Remastered lets a map use. A unit's
+  position, for one, can be read but not written: move a unit with `u.order()` or
+  `moveUnit()`.
 - **The community.** eudplib has years of maps, guides and libraries behind it, many of
-  them in Korean. TrigScript's own build is new; it dates from October 2026.
+  them in Korean. TrigScript is much younger and has far fewer.
 
 ## Testing and Simulate
 
@@ -1025,10 +1021,11 @@ run](triggers.md#how-triggers-run).
 
 **Simulate** (Ctrl+F5 in the TrigScript window) runs the script for 480 frames, twenty
 seconds of the game at Fastest. It lists, under the code, every action that ran with its
-frame and its line in the script, and the final value of every program variable. Triggers
-and programs run side by side, so a death count a program sets is seen by a trigger. A
-program or a trigger of a force runs for each of its players, and each line says whose it
-is.
+frame and its line in the script, and the final value of every program variable. Mistakes
+the game says nothing about, such as reading past the end of an array, come first in the
+list. Triggers and programs run side by side, so a death count a program sets is seen by a
+trigger. A program or a trigger of a force runs for each of its players, and each line
+says whose it is.
 
 ![Simulate: the script's actions, each with its frame and line](images/trigscript-simulate.webp)
 
@@ -1092,7 +1089,7 @@ test("the second wave is bigger", (sim) => {
 A test of a fight. Nothing fights in the simulator, so the test makes the hit:
 
 ```ts
-import { on, setResources, test, expect, units, locations, P1, P8 } from "trigscript";
+import { test, expect } from "trigscript";
 
 on.attacked({ owner: P8, type: units.ZergUltralisk }, (u, amount, by) => {
   setResources(by, "add", amount, "ore");
@@ -1113,10 +1110,10 @@ test is the game's: nothing runs on frame 1, the first pass is on frame 2, and
 
 | What a test does | With |
 | --- | --- |
-| Change the world | `sim.place(player, type, location, count?)`, `sim.hit(unit, amount, { by })`, `sim.kill(unit, by?)`, `sim.remove(unit)`, `sim.give(unit, to)`, `sim.move(unit, to)`, `sim.morph(unit, type)`, `sim.setResources(player, amount, "ore")`, `sim.noRoom(location)` |
+| Change the world | `sim.place(player, type, location, count?)`, `sim.hit(unit, amount, { by })`, `sim.kill(unit, by?)`, `sim.remove(unit)`, `sim.give(unit, to)`, `sim.move(unit, to)`, `sim.morph(unit, type)`, `sim.setResources(player, amount, "ore")`, `sim.noRoom(location)`, `sim.seed(n)` for other `random()` results (in the simulator) |
 | Let time pass | `sim.frames(n)`, `sim.seconds(n)`, `sim.until(() => …)` |
-| Act as a player | `sim.press("F2")`, `sim.click()`, `sim.type("-give 100")`, `sim.moveMouse(x, y)` |
-| Read the world | `sim.count(player, type, location?)`, `sim.units(filter?)`, `sim.resources(player)`, `sim.deaths(player, type)`, `sim.switch(n)` |
+| Act as a player | `sim.press("F7")`, `sim.click()`, `sim.type("-give 100")`, `sim.moveMouse(x, y)`, `sim.moveCamera(x, y)`, `sim.selectUnits(units)`. Another player goes last: `sim.press("F7", P2)` |
+| Read the world | `sim.count(player, type, location?)`, `sim.units(filter?)`, `sim.resources(player)`, `sim.deaths(player, type)`, `sim.kills(player, type)`, `sim.switch(n)`, `sim.location(location)` |
 | Read a program | `sim.program("waves").wave` |
 | See what was shown | `sim.printed()`, `expect(sim).toHavePrinted("Wave 2")` |
 
@@ -1127,6 +1124,8 @@ test is the game's: nothing runs on frame 1, the first pass is on frame 2, and
   in that list.
 - `sim.units()` and `sim.count()` with a location take the units whose centre is inside
   it. `bring()` and `countUnits()` in the script also take one that touches its edge.
+- `sim.count()`, `sim.kills()`, `sim.deaths()` and `sim.resources()` take a player,
+  `CurrentPlayer`, `AllPlayers`, a force, `players.Allies` or `players.Foes`.
 - In the simulator everybody starts with no ore and no gas.
   `sim.setResources(P1, 500, "ore")` gives a player 500 ore.
 - `sim.hit(unit, 30, { by: P1 })` is a hit of 30 points by Player 1. It takes a defensive
@@ -1195,9 +1194,18 @@ keep `sim.hit()` for the tests you want checked after every change.
 - It needs a script with a program in it.
 - The game it runs is StarCraft 1.16.1 with its limits on EUD taken away, not Remastered.
   Play the finished map in Remastered too.
-- `sim.noRoom()` works in the simulator only.
-- `sim.count()`, `sim.kills()`, `sim.deaths()` and `sim.resources()` take a player,
-  `CurrentPlayer`, `AllPlayers`, a force, `players.Allies` or `players.Foes`.
+- `sim.noRoom()` and `sim.morph()` work in the simulator only.
+- One player sits at the computer the test runs on. Only that player can press keys, click
+  and type, and `sim.printed()` has only what that player was shown. For more, name the
+  players: `test("a duel", { players: [P1, P2] }, (sim) => { … })` runs a copy of the game
+  for each, and fails if the copies fall out of step. This needs Chrome or Edge.
+
+**To see how a test went wrong**, press the bug icon on its row in the Testing view. The
+test runs once in the game with every step recorded, and the **Debug** view walks through
+the recording forwards and backwards, a line (F10) or a frame (F11) at a time. Beside the
+code it shows the values each line wrote. F9 sets a breakpoint, F5 goes on to the next one
+and Shift+F5 stops. It needs what tests in the game need, and it cannot debug a test that
+names several `players`.
 
 ## The workspace
 
@@ -1222,11 +1230,12 @@ same keys:
 `main.ts` is where the script starts. *New file* and *New folder* add to it, and a row's
 pencil and bin rename and remove a file. To move a file or folder, drag it onto a folder,
 or rename it with a folder before its name. The `import`s that pointed at it are rewritten
-to match, and the notice that says so has an **Undo**. Folders mean nothing to TrigScript
-itself: `tests/` is a habit, not a rule.
+to match, and the notice that says so has an **Undo**. Folders are for your own order:
+TrigScript treats a file the same wherever it is.
 
-Edits are saved into the map as you type, since the files are part of the map archive,
-like a sound. Ctrl+S saves the map from inside the TrigScript window too.
+The script is part of the map, like a sound, and your edits go into the open map as you
+type. They reach the file on disk when you save the map, and Ctrl+S does that from inside
+the TrigScript window too.
 
 The code is checked as you type, against the map's own names: `locations.` completes to
 the locations the map has, `units.` to every unit type (and the map's custom names),
@@ -1248,7 +1257,7 @@ keep placing units while the code sits next to them.
 
 ![The script beside the map](images/trigscript-beside.webp)
 
-Beside the map, the names in the code and the objects on the map know about each other:
+Beside the map, the names in the code are linked to the objects on the map:
 
 - **Ctrl+click** on `locations.Beacon` scrolls the map to the location and flashes it.
   Hovering over the name says where it is and how big.
@@ -1297,7 +1306,8 @@ script, and the notice on Save says so. The notice offers two ways out:
 - **Apply** replaces the unchanged triggers and keeps the edited ones as hand-made
   triggers right after the new block, so a wave system tuned in one trigger does not come
   back twice.
-- **Append instead** leaves all of them as they are and adds a fresh block after them.
+- **Append instead**, and then **Apply**, leaves all of them as they are and adds a fresh
+  block after them.
 
 **Import the Map's Triggers** (under **…**) goes the other way: it rewrites the map's
 hand-made triggers as `trigger()` calls, in their order, so a map made in the Trigger
@@ -1306,12 +1316,12 @@ Editor can carry on as a script.
 ### Saving and building
 
 A script with programs is *built* when the map is saved, tested or exported. TrigScript
-lays the programs out in the file being written, as the game's own triggers after the
-map's strings, and makes the file a Remastered one. It takes under a second, and nothing
-else has to be installed. The build also tidies the map as euddraft's build would: a null
-terrain tile becomes tile 1, and a placed unit's flags are made to agree with its values.
-The Output panel of the TrigScript window lists what it changed. A notice shows while the
-build runs, and its **Save without it** button saves at once, without the programs.
+writes the programs into the file and makes it a Remastered map. It takes a second or two
+for most scripts, and nothing else has to be installed. The build also tidies the map as
+euddraft's build would: a null terrain tile becomes tile 1, and a placed unit's flags are
+made to agree with its values. The Output panel of the TrigScript window lists what it
+changed. A notice shows while the build runs, and its **Save without it** button saves at
+once, without the programs.
 
 A script that uses something TrigScript does not support yet cannot be built. Problems
 shows an error on the line that says what to write instead, and the script's tests are not
@@ -1323,9 +1333,8 @@ that it is checking whether the map takes the programs, and the answer follows a
 short pause. If nobody in the map plays for a program, that is a warning: the script is
 fine, and the map's player settings are what to change.
 
-A map with triggers from Magenta (the plugin that writes triggers as sentences) is built
-in the same pass: Magenta turns its rows into TrigScript and hands them to this build, so
-the two share one layout.
+A map can have a script and triggers from Magenta (the plugin that writes triggers as
+sentences). Saving builds both together.
 
 The file you get is the one to play and to share. It also holds the map as you see it in
 the editor, which is what comes back when you open it again, so the trigger list never
@@ -1381,8 +1390,6 @@ whether or not the source is kept.
 
 ### Argument words
 
-StarEdit's labels work too.
-
 | Argument | Words |
 | --- | --- |
 | Comparison | `">="`, `"<="`, `"=="` |
@@ -1411,6 +1418,9 @@ subtitle setting.
 | `aiScripts.` | The AI scripts by StarEdit name; a four-letter code as a string works too. |
 | `weapons.`, `upgrades.`, `techs.` | The game's weapons, upgrades and technologies, for `stats()`. |
 | `colors.` | The player colours. |
+| `orders.` | What a unit can be doing, for `u.orderId` and `on.order`. |
+| `sounds.` | The map's sounds, for `playWav`. |
+| `races.`, `slots.` | What `race(p)` and `slot(p)` give. |
 | A number | Accepted wherever a name is: an EUD player, an unlisted unit id. |
 
 ### Inside a program
@@ -1425,7 +1435,8 @@ it.
 | `let n = 0`, `let f = false`, `let s = ""`, `let u: Unit \| null = null`, `let p = { … }` | A number, a boolean, a text, a unit, a record. [Variables](trigscript-language.md#variables-and-records) |
 | `u8`, `u16`, `u32`, `fixed` | Numbers never below zero, and a number with a fraction. [Whole numbers](trigscript-language.md#whole-numbers), [fractions](trigscript-language.md#numbers-with-a-fraction) |
 | `u32(x)`, `i32(x)` | The same 32 bits read the other way, where a `u32` meets a plain number. |
-| `Math.sqrt`, `Math.hypot`, `Math.sin`, `Math.cos`, `Math.atan2`, … | Fixed numbers. `Math.min`, `max`, `abs`, `floor` and `clamp(x, lo, hi)` work on whole ones. |
+| `Math.sqrt`, `Math.hypot`, `Math.sin`, `Math.cos`, `Math.atan2`, … | Each gives a number with a fraction. |
+| `Math.min`, `Math.max`, `Math.abs`, `Math.floor`, `clamp(x, lo, hi)` | The smaller, the larger, the number without its sign, rounded down, and kept within `lo` … `hi`. |
 | `number[]`, `string[]`, `Unit[]`, `{ … }[]`, `number[][]` | Arrays. One that is pushed to grows. [Arrays](trigscript-language.md#arrays) |
 | `includes`, `indexOf`, `lastIndexOf` | Whether and where a list has a value, on the program's arrays and on lists the script made. |
 | `forEach`, `some`, `every`, `find`, `findIndex`, `reduce`, `map`, `filter`, `sort`, `reverse` | Array methods that take a function, on arrays and on units (`unitsOf(P1).filter(…)`). [The methods](trigscript-language.md#the-methods-that-take-a-function) |
@@ -1446,7 +1457,7 @@ it.
 | `first(filter?)`, `nearest(type, location, filter?)`, `randomUnit(filter?)` | One unit, or `null`. |
 | `const u = createUnit(p, type, 1, location)` | The unit it made, or `null` when there was no room. [The unit `createUnit` makes](trigscript-language.md#the-unit-createunit-makes) |
 | `u.hp`, `u.shields`, `u.energy`, `u.kills`, `u.cooldown`, `u.buildTime`, `u.stim` …, `u.invincible` | Read and written. `u.hp = 0` kills. [A unit's fields](trigscript-language.md#a-units-fields) |
-| `u.maxHp`, `u.maxShields`, `u.owner`, `u.type`, `u.x`, `u.y`, `u.speed`, `u.burrowed`, `u.cloaked`, `u.underAttack`, `u.inTransport`, `u.orderTarget`, `u.orderTargetX`, `u.orderTargetY`, `u.moveTarget`, `u.orderState`, `u.queuedOrders`, `u.acidSpores`, `u.opticalFlare`, `u.morphingInto`, `a.distanceTo(b)` | Read only. |
+| `u.maxHp`, `u.maxShields`, `u.owner`, `u.type`, `u.x`, `u.y`, `u.speed`, `u.burrowed`, `u.cloaked`, `u.underAttack`, `u.inTransport`, `u.orderId`, `u.orderTarget`, `u.orderTargetX`, `u.orderTargetY`, `u.moveTarget`, `u.orderState`, `u.queuedOrders`, `u.acidSpores`, `u.opticalFlare`, `u.morphingInto`, `a.distanceTo(b)` | Read only. |
 | `u.order(kind, location)`, `u.gather(target)`, `u.cast(tech, target)`, `u.stop()`, `u.give(player)`, `u.kill()`, `u.remove()`, `u.damage(n)`, `u.heal(n)`, `u.locate(location)` | What a unit can be told. `damage` and `heal` also take `{ percent }`; `damage` and `kill` take `{ by: P1 }`, whose kill it is. |
 | `on.created`, `on.died`, `on.killed`, `on.morphed`, `on.order` | A function run each time something happens to a unit. [Events](trigscript-language.md#events) |
 | `on.attacked(filter?, (u, amount, by) => …)` | A function run when another player's attack hurts a unit. [Hearing a hit](trigscript-language.md#hearing-a-hit) |
@@ -1458,9 +1469,10 @@ it.
 | `mouse(p)`, `underMouse(p, filter?)`, `centerLocation(location, x, y)`, `bounds(location)` | The cursor's place on the map; the unit nearest it, or `null`; a location moved onto a point; where a location is now. |
 | `chatted(p, pattern)`, `on.chat(pattern, fn)` | `null`, or the values read out of a typed line. [Chat](trigscript-language.md#chat) |
 | `local.player`, `local.camera`, `local.mouse`, `local.selected`, `local.card`, `local.screen`, `await sync(p, value)` | What only this computer knows, and sending it to every computer. [Local values](trigscript-language.md#what-only-one-computer-knows) |
+| `select(p, units)` | Makes these units the player's selection, up to twelve. |
 | `` displayText(`… ${n} …`) ``, `name(p)`, `color(p)` | A text with numbers, a player's name and colour in it, for the current player. [Text](trigscript-language.md#text) |
 | `print(text, { to?, position? })` | The same for others, in the `"chat"` area or on the `"center"` line, which holds 217 bytes. |
-| `<line>`, `<bar>`, `<cell>`, `ui.lines(p, () => …)` | Lines of JSX, in a `.tsx` file. [Lines of JSX](trigscript-language.md#lines-of-jsx) |
+| `<line>`, `<span>`, `<bar>`, `<cell>`, `ui.lines(p, () => …)` | Lines of JSX, in a `.tsx` file. [Lines of JSX](trigscript-language.md#lines-of-jsx) |
 | `playWav(sound, 0)`, `tone()`, `noise()`, `pluck()` | Sounds, including clips the script makes. [Sounds](trigscript-language.md#sounds) |
 | `import … from "trigscript/<name>"` | The standard library. [Libraries](trigscript-language.md#libraries) |
 
@@ -1473,16 +1485,20 @@ keeps F2 to F6 to itself. Buttons are `"left"`, `"right"` and `"middle"`.
 Outside `program()` the script is all of TypeScript: it runs when it is applied, with the
 whole language and its standard library. Inside a program, nearly all of the language
 works as in TypeScript, and what differs is set out in one table at [TrigScript beside
-TypeScript](trigscript-language.md#trigscript-beside-typescript). Everything a program
-cannot do is refused with a message as you type, never passed over in silence; [What a
-program does not have](trigscript-language.md#what-a-program-does-not-have) says what to
-write instead.
+TypeScript](trigscript-language.md#trigscript-beside-typescript). If you use something a
+program cannot do, Problems says so as you type. [What a program does not
+have](trigscript-language.md#what-a-program-does-not-have) says what to write instead.
 
 The compiler and the commands TrigScript offers other plugins are described in the
 plugin's own README at
 [scm-js/plugin-trigscript](https://github.com/scm-js/plugin-trigscript).
 
 ## Troubleshooting
+
+**A script that worked before has errors, or does something else.** A newer TrigScript can
+refuse a mistake that an older one let through, or correct what a line does. The error
+says what to write. The plugin's README lists what each version changed, under [Upgrading
+an older script](https://github.com/scm-js/plugin-trigscript#upgrading-an-older-script).
 
 **The TrigScript window stays on "Loading the editor…".** The first time it opens, it
 downloads the code editor and TypeScript from jsDelivr, so it needs an internet connection
@@ -1498,8 +1514,8 @@ in the map are older than the script. Saving or testing the map applies it, or p
 
 **The status bar says "Triggers edited outside the script".** Someone edited the script's
 triggers in the Trigger Editor or the Text Trigger Editor, and saving does not apply the
-script until that is settled. Click the item and choose **Apply** or **Append instead**;
-see [Triggers edited by hand](#triggers-edited-by-hand).
+script until that is settled. Click the item and press **Apply**, or **Append instead**
+and then **Apply**; see [Triggers edited by hand](#triggers-edited-by-hand).
 
 **A notice says the map renamed something the script names.** A location or switch was
 renamed on the map. **Update references** changes the script to match.
@@ -1515,6 +1531,11 @@ renamed on the map. **Update references** changes the script to match.
 
 **A map with a program does not start in the game.** Programs need StarCraft: Remastered.
 For the classic game (1.16.1), use only `trigger()`.
+
+**The game ends with "EUD ERROR: 0x…".** A line of the script, or another trigger of the
+map, touched memory that Remastered does not let a map use. **Find an EUD Error…**, under
+**…**, asks for the code. It plays the map and its tests in the browser and marks the
+lines that touched that place. It needs what [tests in the game](#tests-in-the-game) need.
 
 **Nothing happens in the game.** Check that the game type is *Use Map Settings*: melee
 games ignore the map's triggers. Check that the trigger's players are in the game, and see

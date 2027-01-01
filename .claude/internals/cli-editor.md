@@ -143,10 +143,10 @@ Hidden from the overview. On a TTY it is a CliError (exit 2); an end with no shu
   errors *are* the compile's; what the build itself refuses is asked apart (next bullet). Plain data, 1-based, no fs, `ts` passed in. Monaco keeps its own worker-side service (its
   layout is `node_modules/trigscript/…`); moving the window onto `ScriptLanguage` is possible, not done. The CLI file is
   only the protocol and the file system.
-- **What the build refuses comes after a longer pause.** After TrigScript 4.8 `check()` compiles with `own: false` and
+- **What the build refuses comes after a longer pause.** Since TrigScript 4.9 `check()` compiles with `own: false` and
   `refusal(own)` says whether the build takes the programs. It is called `ASK_AFTER` (1 s) after a check with no errors,
   with who plays, the map's size and the script's settings as the editor's window asks (`service.ts#ownCheck`; without
-  a map the plugin asks of any map). A language without `refusal` (the pinned 4.8.0, whose `check()` does not know the
+  a map the plugin asks of any map). A language without `refusal` (4.8.0 and older, whose `check()` does not know the
   refusals either) is not asked.
   **Trap: `refusal()` answers about the last `check()`, and `setFile` does not clear that.** So `ask` reads the disk
   again and compares all the answer depends on (`stateOf`); a difference is a new check, not an answer. `ws.turn` counts

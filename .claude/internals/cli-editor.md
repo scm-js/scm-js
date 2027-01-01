@@ -140,9 +140,19 @@ Hidden from the overview. On a TTY it is a CliError (exit 2); an end with no shu
   `LanguageService` over the script laid out exactly as `compileScript` lays it out (`trigscript.d.ts` from the map's
   names, `__trigscript__/<module>` for the stdlib, `__libraries__/<id>/…`, `lib.d.ts` = the concatenated es2023 lib),
   with the compiler's options (`scriptCompilerOptions`), and `check()` = `compileScript(…, { sounds: false })`, so the
-  errors *are* the build's. Plain data, 1-based, no fs, `ts` passed in. Monaco keeps its own worker-side service (its
+  errors *are* the compile's; what the build itself refuses is asked apart (next bullet). Plain data, 1-based, no fs, `ts` passed in. Monaco keeps its own worker-side service (its
   layout is `node_modules/trigscript/…`); moving the window onto `ScriptLanguage` is possible, not done. The CLI file is
   only the protocol and the file system.
+- **What the build refuses comes after a longer pause.** Since TrigScript 4.9 `check()` compiles with `own: false` and
+  `refusal(own)` says whether the build takes the programs. It is called `ASK_AFTER` (1 s) after a check with no errors,
+  with who plays, the map's size and the script's settings as the editor's window asks (`service.ts#ownCheck`; without
+  a map the plugin asks of any map). A language without `refusal` (4.8.0 and older, whose `check()` does not know the
+  refusals either) is not asked.
+  **Trap: `refusal()` answers about the last `check()`, and `setFile` does not clear that.** So `ask` reads the disk
+  again and compares all the answer depends on (`stateOf`); a difference is a new check, not an answer. `ws.turn` counts
+  changes and checks: the call holds the thread, so the server reads what arrived meanwhile (20 ms) before it publishes,
+  and drops an answer from an older turn. A check publishes first, which clears a refusal shown before, so one that is
+  still there goes and comes back a second later.
 - **Trap: `paths` without `baseUrl` and an empty current directory.** `compileScript`'s host says `""`; module
   resolution copes, but printing a type that names a library's module (a hover of `typeof import("waves/spawn")`) goes
   through `getLocalModuleSpecifier`, which computes `getPathsBasePath(...) || baseUrl` → `undefined` → a TypeError
@@ -166,12 +176,12 @@ Hidden from the overview. On a TTY it is a CliError (exit 2); an end with no shu
   stdin ends. Their licence files are `License.txt`, which `scripts/lib/notices.mjs` looks for. Console goes to stderr.
   One workspace per script root, made single-flight (an open and a request racing made two). English always
   (`setLocale("en")`).
-- **Speed**: a check is a few hundred ms in the bundle; completion, hover and definition answer in a few ms.
+- **Speed**: a check is a few hundred ms in the bundle, `refusal()` up to as long again; completion, hover and definition answer in a few ms.
 - **Tests** (`tests/cli-lsp.test.ts`) speak LSP (Content-Length frames) in process over PassThrough pipes (on a
   text-unpacked map) and to the built `cli/dist/scmjs.mjs` over stdio (skipped when not built; the child is spawned
   **without `VITEST*`**). Both skip when the vendored plugin has no `language.ts`. Driven for real from Vim 9.1
   (`job_start` with `in_mode/out_mode: 'lsp'`); the guide's Neovim and Helix snippets and the plugin's VS Code extension
-  have not been tried.
+  have not been tried. The tests of the refusal skip when the vendored language has none.
 - **UX trap, documented**: VS Code's or `ts_ls`'s own TypeScript also checks these files without TrigScript's
   declarations and calls `program`, `units` … unknown. The guide says to set `typescript.validate.enable: false` for the
   maps folder, or keep `ts_ls` off it.

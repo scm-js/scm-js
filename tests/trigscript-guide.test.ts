@@ -30,6 +30,8 @@ const plugin = join(root, "plugins", "trigscript");
 const have = existsSync(join(plugin, "compiler", "compiler.ts")) && existsSync(join(plugin, "bundle", "lib.mjs"));
 
 const GUIDES = ["docs/trigscript.md", "docs/trigscript-language.md", "docs/trigscript-library.md"];
+/** Who plays and how large the map is: with it the compiler also says what the build would refuse. */
+const MAP = { players: { slots: [0, 1], forces: [0, 1, 0, 0, 0, 0, 0, 0] }, humans: [0], width: 64 * 32, height: 64 * 32 };
 const LOCATIONS = ["Beacon", "Spawn", "Base", "Hill", "Shop", "Pen", "Gate", "Exit", "Cursor"];
 
 /** A guide's fenced `ts` and `tsx` blocks, each with the line it starts on. */
@@ -84,11 +86,12 @@ describe.skipIf(!have)("the TrigScript guides' examples", () => {
       expect(blocks.length, guide).toBeGreaterThan(8);
       for (const { line, code, tsx } of blocks) {
         const at = `${guide}:${line}`;
-        // An example that carries a test() is also run: each location a box of its own, side by side.
-        const tests = /\btest\(/.test(code) ? { world: { locations: Object.fromEntries(names.locations.entries.map((e: { value: number }) => [e.value, { left: e.value * 1000, top: 0, right: e.value * 1000 + 200, bottom: 200 }])) } } : undefined;
+        // An example that carries a test() is also run: each location a box of its own, side by side, and every unit type
+        // with 400 hit points (the editor hands over the map's; without any, a unit has 1).
+        const tests = /\btest\(/.test(code) ? { world: { unitStats: Object.fromEntries(Array.from({ length: 228 }, (_, type) => [type, { hp: 400 }])), locations: Object.fromEntries(names.locations.entries.map((e: { value: number }) => [e.value, { left: e.value * 1000, top: 0, right: e.value * 1000 + 200, bottom: 200 }])) } } : undefined;
         const videos = Object.fromEntries([...code.matchAll(/from "\.\/([\w-]+\.video)"/g)].map((m) => [m[1], standIn()]));
         const libraries = /from "waves"/.test(code) ? { waves: { "index.ts": WAVES } } : undefined;
-        const result = compileScript(ts, { ...files(code, tsx), ...videos }, names, { lib, ...(tests ? { tests } : {}), ...(libraries ? { libraries } : {}) });
+        const result = compileScript(ts, { ...files(code, tsx), ...videos }, names, { lib, own: MAP, ...(tests ? { tests } : {}), ...(libraries ? { libraries } : {}) });
         for (const d of result.diagnostics) failures.push(`${at} (${d.file}:${d.line}) ${d.message}`);
         if (tests && !result.tests?.results.length) failures.push(`${at}: the example's tests did not run`);
         for (const t of result.tests?.results ?? []) if (t.status === "failed") failures.push(`${at}: the test "${t.id}" fails: ${t.message}`);

@@ -281,6 +281,7 @@ export const MOVED = {
   "/trigscript/keys-the-mouse-and-chat/": "/trigscript-language/keys-the-mouse-and-chat/",
   "/trigscript/text/": "/trigscript-language/text/",
   "/trigscript/functions-and-classes/": "/trigscript-language/functions/",
+  "/trigscript-language/edges/": "/trigscript-language/waiting-and-tasks/#rose-and-once",
 };
 
 /**

@@ -23,12 +23,12 @@
 <text x="42" y="310" font-size="14" fill="#e6e8ee" font-weight="600">Only in the game</text>
 <g font-size="13" fill="#e6e8ee">
 <text x="42" y="336">• units walking, fighting and being built</text>
-<text x="42" y="358">• a unit dying in a fight (a test kills it with sim.kill)</text>
+<text x="42" y="358">• a unit hurt or killed in a fight (a test uses sim.hit)</text>
 <text x="42" y="380">• scores and the countdown timer, which read 0 in the</text>
 <text x="54" y="398">simulator</text>
 <text x="42" y="420">• the real players' keys, mouse and chat</text>
 </g>
 
 <text x="24" y="462" font-size="12.5" fill="#9aa3b2">A script that waits for the enemy to die waits for ever in</text>
-<text x="24" y="480" font-size="12.5" fill="#9aa3b2">Simulate. Check it with a test that kills the units, or play the map.</text>
+<text x="24" y="480" font-size="12.5" fill="#9aa3b2">Simulate. Check it with a test that hits the units, or play the map.</text>
 </svg>

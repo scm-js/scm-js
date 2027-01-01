@@ -244,7 +244,7 @@ describe.skipIf(!have)("scmjs map script: in and out of a map", () => {
     expect(bad).toMatchObject({ added: ["main.ts"], compiles: false, unchecked: null, written: { path: map } });
     const lines = printScriptImport("ums.scx", bad).map(visible);
     expect(lines[0]).toMatch(/^ums\.scx: main\.ts added · written to .*ums\.scx · /);
-    expect(lines[1]).toMatch(/^main\.ts:1:\d+ error Property 'Gate' does not exist/);
+    expect(lines[1]).toMatch(/^main\.ts:1:\d+ error (Property 'Gate' does not exist|There is no locations\.Gate in the map)/);
     expect(lines.at(-1)).toMatch(/^✖ 1 error in the script\. The files are kept in the map: import the corrected ones\.$/);
     // Kept in the file, though it does not compile.
     expect((await readScript(await open())).files).toEqual({ "main.ts": 'trigger(P1, [always()], [displayText(locations.Gate)]);\n' });
@@ -303,7 +303,7 @@ describe.skipIf(!have)("a map's script, read and written", () => {
     expect(overview).toContain("  switches.*: AlarmRaised");
     expect(overview).toMatch(/ {2}units\.\*: \d{3} names/);
     expect(searchApi(entries, "display text").lines.slice(0, 3)).toEqual(["// ── Actions ──", "/** Display Text Message — Display, Text */", "declare function displayText(text: string, always?: boolean): Action;"]);
-    expect(searchApi(entries, "middle").lines.join("\n")).toMatch(/readonly Middle: Location<\d+>;/);
+    expect(searchApi(entries, "middle").lines.join("\n")).toMatch(/readonly Middle: Location(<\d+>)?;/);
     // With no map, the game's own names.
     expect(apiOverview(await scriptDeclarations(null), apiEntries(await scriptDeclarations(null))).join("\n")).not.toContain("AlarmRaised");
   });
@@ -335,7 +335,7 @@ describe.skipIf(!have)("scmjs mcp: the script tools", () => {
       expect(wrong.isError).toBeFalsy();
       const lines = text(wrong).split("\n");
       expect(lines[0]).toBe("ums.scx: main.ts, hail.ts added");
-      expect(lines[1]).toMatch(/^main\.ts:2:16 error Property 'Midle' does not exist on type .*Did you mean 'Middle'\?/);
+      expect(lines[1]).toMatch(/^main\.ts:2:16 error (Property 'Midle' does not exist on type .*Did you mean 'Middle'\?|There is no locations\.Midle\. Write locations\.Middle\.)/);
       expect(lines.slice(-3)).toEqual(["✖ 1 error in the script. The files are kept in the map; send the corrected ones.", expect.stringMatching(/^Written to .*ums\.scx/), "The map's triggers are as they were."]);
       expect(wrong.structuredContent).toMatchObject({ compiles: false, added: ["main.ts", "hail.ts"] });
 

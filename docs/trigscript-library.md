@@ -760,7 +760,8 @@ is one inside a transport.
 ## Spells
 
 `trigscript/spells` lets a Medic cast Restoration on its own. A unit hit by Lockdown or
-Plague near an idle Medic is restored without the player clicking anything.
+Plague near an idle Medic is restored without the player clicking anything. To cast a
+spell from your own script, use [`u.cast()`](trigscript-language.md#casting-spells).
 
 ```ts
 import { autoRestore } from "trigscript/spells";

@@ -891,7 +891,7 @@ code: moving a map over means writing its code again.
 | `EUDArray`, `EUDVArray` | `number[]`, fixed or growing, with `push`, `map`, `filter`, `sort` and the rest ([Arrays](trigscript-language.md#arrays)) |
 | Writes to weapons.dat and the damage table | `stats(weapons.…)`, `defineWeapon()` and `damageTable` ([Combat](trigscript-language.md#combat)) |
 | `foreach (cunit : EUDLoopCUnit())`, `CUnit` | `for (const u of unitsOf(P1))`, `u.hp`, `u.order(…)` ([Units](trigscript-language.md#units)) |
-| `f_dwread_epd`, `SetMemory`, `MemoryEPD` | `stats()` and `memory.*` for the named fields; `memory()` and `setMemory()` for any address ([The game's tables and memory](trigscript-language.md#the-games-tables-and-memory)) |
+| `f_dwread_epd`, `f_wread`, `f_bread`, `SetMemory`, `MemoryEPD` | `stats()` or a unit's field, if the value has one. For any other, `memory.u32[address]`, `memory.u16[address]` or `memory.u8[address]`, with the address itself, not its EPD ([Memory by address](trigscript-language.md#memory-by-address)) |
 | `StringBuffer`, `f_sprintf` | A template literal: `` displayText(`Wave ${wave}`) `` ([Text](trigscript-language.md#text)) |
 | The MSQC plugin (keys and the mouse) | `keyPressed`, `keyHeld`, `clicked`, `mouse`, with nothing to configure ([Keys, the mouse and chat](trigscript-language.md#keys-the-mouse-and-chat)) |
 | The chatEvent plugin | `chatted(player, "-spawn {n} {what:unit}")` and `on.chat` |
@@ -986,10 +986,9 @@ calls alone, with no program, plays on every version.
 - **euddraft plugins and Python libraries.** TrigScript has its own [library of
   modules](trigscript-library.md), and other scmJS plugins can provide [libraries of their
   own](trigscript-library.md#libraries-from-other-plugins). Neither runs Python.
-- **Fields Remastered refuses.** `memory()` and `setMemory()` reach any address, as
-  eudplib does, but the named fields are only the ones Remastered lets a map use. A unit's
-  position, for one, can be read but not written: move a unit with `u.order()` or
-  `moveUnit()`.
+- **Fields Remastered refuses.** `memory.u32[address]` takes any address, as eudplib does,
+  but the named fields are only the ones Remastered lets a map use. A unit's position, for
+  one, can be read but not written: move a unit with `u.order()` or `moveUnit()`.
 - **The community.** eudplib has years of maps, guides and libraries behind it, many of
   them in Korean. TrigScript is much younger and has far fewer.
 
@@ -1003,12 +1002,12 @@ The simulator models death counts, switches, preserve, the order of the trigger 
 game's arithmetic and the map's players. It has units: the ones placed on the map, then
 whatever `createUnit` makes, `giveUnits` hands over, `moveUnit` moves and `killUnitAt`
 kills, which `bring` and `command` count. It leaves out what it cannot know without the
-game: nothing walks, nothing fights and nothing is built, so no unit dies unless the
-script (or a test) kills it, and `on.attacked` runs only for a hit a test makes. Scores
-and the countdown read 0, and keys, clicks, the mouse and chat read as nothing. `stats()`
-starts from the map's own settings. A few numbers the simulator does not know, such as a
-weapon's cooldown, read 0, and Simulate says so at the line. The picture sets the two
-lists side by side.
+game: nothing walks, nothing fights, no spell is cast and nothing is built, so no unit
+dies unless the script (or a test) kills it, and `on.attacked` runs only for a hit a test
+makes. Scores and the countdown read 0, and keys, clicks, the mouse and chat read as
+nothing. `stats()` starts from the map's own settings. A few numbers the simulator does
+not know, such as a weapon's cooldown, read 0, and Simulate says so at the line. The
+picture sets the two lists side by side.
 
 ![What Simulate and the tests see, and what only the game has](images/trigscript-simulator.svg)
 
@@ -1416,7 +1415,7 @@ subtitle setting.
 | `locations.` | The map's locations by name; `Anywhere` and `NoLocation`. |
 | `switches.` | `Switch1` … `Switch256`, and any name the map sets. |
 | `aiScripts.` | The AI scripts by StarEdit name; a four-letter code as a string works too. |
-| `weapons.`, `upgrades.`, `techs.` | The game's weapons, upgrades and technologies, for `stats()`. |
+| `weapons.`, `upgrades.`, `techs.` | The game's weapons, upgrades and technologies, for `stats()`. `techs.` also names the spell for `u.cast()`. |
 | `colors.` | The player colours. |
 | `orders.` | What a unit can be doing, for `u.orderId` and `on.order`. |
 | `sounds.` | The map's sounds, for `playWav`. |
@@ -1458,18 +1457,20 @@ it.
 | `const u = createUnit(p, type, 1, location)` | The unit it made, or `null` when there was no room. [The unit `createUnit` makes](trigscript-language.md#the-unit-createunit-makes) |
 | `u.hp`, `u.shields`, `u.energy`, `u.kills`, `u.cooldown`, `u.buildTime`, `u.stim` …, `u.invincible` | Read and written. `u.hp = 0` kills. [A unit's fields](trigscript-language.md#a-units-fields) |
 | `u.maxHp`, `u.maxShields`, `u.owner`, `u.type`, `u.x`, `u.y`, `u.speed`, `u.burrowed`, `u.cloaked`, `u.underAttack`, `u.inTransport`, `u.orderId`, `u.orderTarget`, `u.orderTargetX`, `u.orderTargetY`, `u.moveTarget`, `u.orderState`, `u.queuedOrders`, `u.acidSpores`, `u.opticalFlare`, `u.morphingInto`, `a.distanceTo(b)` | Read only. |
-| `u.order(kind, location)`, `u.gather(target)`, `u.cast(tech, target)`, `u.stop()`, `u.give(player)`, `u.kill()`, `u.remove()`, `u.damage(n)`, `u.heal(n)`, `u.locate(location)` | What a unit can be told. `damage` and `heal` also take `{ percent }`; `damage` and `kill` take `{ by: P1 }`, whose kill it is. |
+| `u.order(kind, location)`, `u.gather(target)`, `u.stop()`, `u.give(player)`, `u.kill()`, `u.remove()`, `u.damage(n)`, `u.heal(n)`, `u.locate(location)` | What a unit can be told. `damage` and `heal` also take `{ percent }`; `damage` and `kill` take `{ by: P1 }`, whose kill it is. |
+| `u.cast(spell, target)`, `u.cast(spell, x, y)`, `u.cast(spell, location)` | Casts a spell at a unit, a point or the middle of a location. [Casting spells](trigscript-language.md#casting-spells) |
 | `on.created`, `on.died`, `on.killed`, `on.morphed`, `on.order` | A function run each time something happens to a unit. [Events](trigscript-language.md#events) |
 | `on.attacked(filter?, (u, amount, by) => …)` | A function run when another player's attack hurts a unit. [Hearing a hit](trigscript-language.md#hearing-a-hit) |
 | `stats(unitType)`, `stats(weapon)`, `stats(upgrade)`, `stats(tech)`, `stats(player)` | The game's tables. [The game's tables](trigscript-language.md#the-games-tables-and-memory) |
 | `defineWeapon({ from, … })` | A weapon of your own, at the top of a file; up to 14 a map. [Weapons of your own](trigscript-language.md#weapons-of-your-own) |
 | `damageTable.explosive.small` | How many percent of a damage type reaches a size of unit. [Damage types and armor](trigscript-language.md#damage-types-and-armor) |
 | `memory.game.frame`, `memory.map.width`, `memory.vision.countdown` | Other values of the game. |
+| `memory.u8[address]`, `memory.u16[address]`, `memory.u32[address]` | One, two or four bytes of the game's memory, read and written. [Memory by address](trigscript-language.md#memory-by-address) |
 | `keyPressed(p, key)`, `keyHeld(p, key)`, `clicked(p, button)`, `on.key(key, fn)` | Keys and mouse buttons. [Keys](trigscript-language.md#keys-and-buttons) |
 | `mouse(p)`, `underMouse(p, filter?)`, `centerLocation(location, x, y)`, `bounds(location)` | The cursor's place on the map; the unit nearest it, or `null`; a location moved onto a point; where a location is now. |
 | `chatted(p, pattern)`, `on.chat(pattern, fn)` | `null`, or the values read out of a typed line. [Chat](trigscript-language.md#chat) |
 | `local.player`, `local.camera`, `local.mouse`, `local.selected`, `local.card`, `local.screen`, `await sync(p, value)` | What only this computer knows, and sending it to every computer. [Local values](trigscript-language.md#what-only-one-computer-knows) |
-| `select(p, units)` | Makes these units the player's selection, up to twelve. |
+| `select(p, units)` | Makes these units the player's selection, up to twelve. [Selecting units for a player](trigscript-language.md#selecting-units-for-a-player) |
 | `` displayText(`… ${n} …`) ``, `name(p)`, `color(p)` | A text with numbers, a player's name and colour in it, for the current player. [Text](trigscript-language.md#text) |
 | `print(text, { to?, position? })` | The same for others, in the `"chat"` area or on the `"center"` line, which holds 217 bytes. |
 | `<line>`, `<span>`, `<bar>`, `<cell>`, `ui.lines(p, () => …)` | Lines of JSX, in a `.tsx` file. [Lines of JSX](trigscript-language.md#lines-of-jsx) |

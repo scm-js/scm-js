@@ -28,7 +28,7 @@ what each part does, and what to write instead of the few parts that are not the
 | [Reading the game](#reading-the-game) | Every condition's quantity as a number; facts about the players |
 | [Units](#units) | Loops over units, picks, the unit `createUnit` makes, a unit's fields and what it can be told |
 | [Events](#events) | `on.created`, `on.died`, `on.killed`, `on.attacked`, `on.morphed`, `on.order` |
-| [The game's tables and memory](#the-games-tables-and-memory) | `stats()` for costs, weapons, upgrades and colours; `memory`; what changes with a mod |
+| [The game's tables and memory](#the-games-tables-and-memory) | `stats()` for costs, weapons, upgrades and colours; `memory`; any other value by its address; what changes with a mod |
 | [Combat](#combat) | Hearing each hit with `on.attacked`; damage in a player's name; weapons of your own; the damage table |
 | [Keys, the mouse and chat](#keys-the-mouse-and-chat) | Presses, clicks, the cursor, typed lines; `local` and `sync()` |
 | [Text](#text) | Texts with values, `string` variables and their methods, lines of JSX |
@@ -1842,15 +1842,16 @@ to every unit using it at once. A write lasts for the rest of the game.
 - A Goliath's and a Siege Tank's `groundWeapon` and `airWeapon` are those of the turret,
   which is what fires.
 - `stats()` needs a type, a weapon or an upgrade that is named in the script.
-  `stats(u.type)` is an error.
+  `stats(u.type)` is an error. To look up the type of a unit met in the game, use [the
+  table's address](#tables-by-address).
 
 [Combat](#combat) explains the weapon fields, and how to make a weapon of your own.
 
-**`memory` holds other values of the game** that have no name of their own, each with a
-hover that says what Remastered does with it: `memory.game.frame` (frames since the game
-began), `memory.map.width` and `memory.map.height` (in tiles), and
-`memory.vision.countdown` (set it to 1, and on the next frame every tile goes back into
-fog and each unit reveals what it sees again).
+**`memory` has names for a few other values of the game**, each with a hover that says
+what Remastered does with it: `memory.game.frame` (frames since the game began),
+`memory.map.width` and `memory.map.height` (in tiles), and `memory.vision.countdown` (set
+it to 1, and on the next frame every tile goes back into fog and each unit reveals what it
+sees again).
 
 ```ts
 program(() => {
@@ -1859,8 +1860,160 @@ program(() => {
 });
 ```
 
-`memory(address, comparison, value)` and `setMemory(address, modifier, value)` reach any
-value of the game's memory by its address (EUD), in a trigger or a program.
+### Memory by address
+
+StarCraft keeps many more values in its memory than `stats()` and a unit's fields reach.
+If you have the address of one, from an EUD guide or a list of offsets, a program can read
+and write it, as EUD triggers do.
+
+Look for a named field first. Named fields stay out of the memory Remastered refuses, and
+they use the numbers the game shows. An address is for a value that has no name, or for a
+unit type the script does not know in advance.
+
+```ts
+const SPACE_TAKEN = 0x664410;     // how much room each unit type takes in a transport
+
+program(() => {
+  memory.u8[SPACE_TAKEN + units.TerranGoliath] = 1;      // it was 2
+});
+```
+
+A Goliath now takes one space in a Dropship, as a Marine does. The change lasts for the
+rest of the game.
+
+Addresses are those of StarCraft 1.16.1, the ones EUD guides list. Remastered uses the
+same addresses for the parts of memory it lets a map reach. If a guide gives an EPD number
+instead, the address is `0x58A364 + 4 * epd`.
+
+**Pick the size your list gives for the value.** With a larger one, a write also changes
+the value beside it.
+
+| In the script | Size | Holds | The address must be a multiple of |
+| --- | --- | --- | --- |
+| `memory.u8[address]` | 1 byte | 0 … 255 | 1 |
+| `memory.u16[address]` | 2 bytes | 0 … 65 535 | 2 |
+| `memory.u32[address]` | 4 bytes | 0 … 4 294 967 295 | 4 |
+
+All three take `=`, `+=`, `++` and the rest, as a variable does, and go anywhere a number
+goes. Two things are different from a variable:
+
+- A number that does not fit keeps its lowest bits. 300 written to a `memory.u8` becomes
+  44, where a `u8` variable would stop at 255.
+- `memory.u32` is never below zero when it is compared directly. If the value can be
+  negative, write `i32(memory.u32[address]) < 0`. A value above 2 147 483 647 prints as a
+  negative number unless you write `u32(memory.u32[address])`.
+
+**In a `trigger()`**, use the condition `memory(address, comparison, value)` and the
+action `setMemory(address, modifier, value)`. They reach four bytes, and the address and
+the value have to be known when the script is built.
+
+### Tables by address
+
+Much of the game's data is in tables. A table about units has one entry for each unit
+type, in the order of their ids, so the address of an entry is the start of the table plus
+the size of an entry times the id. Write the unit type itself where the id goes. Weapons,
+upgrades and technologies have tables of their own that work the same way.
+
+This pays a player the price of each unit they kill. `stats(u.type).minerals` is an error,
+because the type is known only once something dies:
+
+```ts
+const MINERAL_COST = 0x663888;    // two bytes for each unit type
+
+on.killed((u, by) => {
+  setResources(by, "add", memory.u16[MINERAL_COST + 2 * u.type], "ore");
+});
+```
+
+The price of a Zergling or a Scourge is that of the egg, which hatches two, so each one
+killed pays for both.
+
+These unit tables are a place to start. Each has an entry for all 228 of the game's unit
+types. Put a unit type such as `units.ZergOverlord` or `u.type` in place of `type`:
+`memory.u16[start + 2 * type]` is an entry of two bytes, and `memory.u8[start + type]` is
+an entry of one byte.
+
+| Start | Entry | What it holds |
+| --- | --- | --- |
+| `0x663888` | 2 bytes | Minerals the unit costs |
+| `0x65FD00` | 2 bytes | Gas it costs |
+| `0x663408` | 2 bytes | Score for making one |
+| `0x663EB8` | 2 bytes | Score for killing one |
+| `0x664410` | 1 byte | Room it takes in a transport |
+| `0x660988` | 1 byte | Room it has for other units, 8 at most |
+
+An Overlord, a Dropship and a Shuttle have room for 8 already, and the game has no place
+to keep a ninth passenger. To fit more in, lower the room each passenger takes, as with
+the Goliath above.
+
+### The list of units by address
+
+Some values are addresses themselves. The game keeps a record of 336 bytes for each unit.
+The four bytes at `0x628430` are the address of the first record, and each record holds
+the address of the next one. The last holds 0. Units inside a transport, a Bunker or a
+refinery, and units still in training, are in a second list, which starts at `0x6283EC`.
+
+This gives every Zergling of Player 1 thirty seconds to live, by setting the timer the
+game uses for Broodlings:
+
+```ts
+const FIRST_UNIT = 0x628430;
+// Where each value is in a unit's record:
+const NEXT = 0x04, OWNER = 0x4C, TYPE = 0x64, TIME_LEFT = 0x110;
+
+program(async () => {
+  while (true) {
+    let unit = memory.u32[FIRST_UNIT];
+    while (unit != 0) {
+      if (memory.u8[unit + OWNER] == P1 && memory.u16[unit + TYPE] == units.ZergZergling) {
+        // 0 means no limit yet. 30 seconds of 24 frames:
+        if (memory.u16[unit + TIME_LEFT] == 0) memory.u16[unit + TIME_LEFT] = 30 * 24;
+      }
+      unit = memory.u32[unit + NEXT];
+    }
+    await sleep(seconds(1));
+  }
+});
+```
+
+For another unit, change `units.ZergZergling` to its type. A group such as `units.Men`
+matches nothing here, because a record holds the unit's exact type. A unit whose time runs
+out does not count as a death, so `deaths()` does not see it.
+
+Every round has to reach the line that reads `NEXT`. If a `continue` skips it, the loop
+stays on the same record and the game freezes.
+
+BWAPI, a library for StarCraft bots, lists the whole [unit
+record](https://github.com/bwapi/bwapi/blob/main/bwapi/BWAPI/Source/BW/CUnit.h) and many
+[other
+addresses](https://github.com/bwapi/bwapi/blob/main/bwapi/BWAPI/Source/BW/Offsets.h) of
+1.16.1.
+
+### When an address is wrong
+
+You can use any address, including one that ends the game, and the map still builds. When
+the editor knows of a problem, it underlines the line in yellow:
+
+| The editor says | What happens |
+| --- | --- |
+| *ends the game* | Remastered stops the game with "EUD ERROR". |
+| *no effect* | Remastered ignores the write. |
+| *not seen in Remastered* | Nobody has tried this address in Remastered. Try it before you rely on it. |
+| *this computer's own* | Each player's computer has a different value there, such as the cursor or the camera. You can show it. If it changes anything in the game without going through [`sync()`](#what-only-one-computer-knows) first, the players' games stop matching and players are dropped. |
+| *may split the game* | The line writes a [`local`](#what-only-one-computer-knows) value to the game's memory, with the same result. |
+
+The first four appear only when the address is known when the script is built. There is no
+such warning for an address the program works out from its variables, such as
+`unit + TIME_LEFT` above, or for `memory()` and `setMemory()`. Play the finished map in
+Remastered. If the game ends with "EUD ERROR", [Find an EUD
+Error…](trigscript.md#troubleshooting) finds the line.
+
+An address known when the script is built is an error if it is not a multiple of the size.
+One the program works out is rounded down to a multiple.
+
+**Simulate** knows only the values `stats()` can read, such as what a unit costs. Any
+other address reads 0 until the script writes to it, and the list of units is empty. Use
+[tests in the game](trigscript.md#tests-in-the-game) for scripts that read anything else.
 
 ### With a mod
 

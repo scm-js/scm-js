@@ -891,7 +891,7 @@ code: moving a map over means writing its code again.
 | `EUDArray`, `EUDVArray` | `number[]`, fixed or growing, with `push`, `map`, `filter`, `sort` and the rest ([Arrays](trigscript-language.md#arrays)) |
 | Writes to weapons.dat and the damage table | `stats(weapons.…)`, `defineWeapon()` and `damageTable` ([Combat](trigscript-language.md#combat)) |
 | `foreach (cunit : EUDLoopCUnit())`, `CUnit` | `for (const u of unitsOf(P1))`, `u.hp`, `u.order(…)` ([Units](trigscript-language.md#units)) |
-| `f_dwread_epd`, `SetMemory`, `MemoryEPD` | `stats()` and `memory.*` for the named fields; `memory()` and `setMemory()` for any address ([The game's tables and memory](trigscript-language.md#the-games-tables-and-memory)) |
+| `f_dwread_epd`, `f_wread`, `f_bread`, `SetMemory`, `MemoryEPD` | `stats()` or a unit's field, if the value has one. For any other, `memory.u32[address]`, `memory.u16[address]` or `memory.u8[address]`, with the address itself, not its EPD ([Memory by address](trigscript-language.md#memory-by-address)) |
 | `StringBuffer`, `f_sprintf` | A template literal: `` displayText(`Wave ${wave}`) `` ([Text](trigscript-language.md#text)) |
 | The MSQC plugin (keys and the mouse) | `keyPressed`, `keyHeld`, `clicked`, `mouse`, with nothing to configure ([Keys, the mouse and chat](trigscript-language.md#keys-the-mouse-and-chat)) |
 | The chatEvent plugin | `chatted(player, "-spawn {n} {what:unit}")` and `on.chat` |
@@ -986,10 +986,9 @@ calls alone, with no program, plays on every version.
 - **euddraft plugins and Python libraries.** TrigScript has its own [library of
   modules](trigscript-library.md), and other scmJS plugins can provide [libraries of their
   own](trigscript-library.md#libraries-from-other-plugins). Neither runs Python.
-- **Fields Remastered refuses.** `memory()` and `setMemory()` reach any address, as
-  eudplib does, but the named fields are only the ones Remastered lets a map use. A unit's
-  position, for one, can be read but not written: move a unit with `u.order()` or
-  `moveUnit()`.
+- **Fields Remastered refuses.** `memory.u32[address]` takes any address, as eudplib does,
+  but the named fields are only the ones Remastered lets a map use. A unit's position, for
+  one, can be read but not written: move a unit with `u.order()` or `moveUnit()`.
 - **The community.** eudplib has years of maps, guides and libraries behind it, many of
   them in Korean. TrigScript is much younger and has far fewer.
 
@@ -1465,6 +1464,7 @@ it.
 | `defineWeapon({ from, … })` | A weapon of your own, at the top of a file; up to 14 a map. [Weapons of your own](trigscript-language.md#weapons-of-your-own) |
 | `damageTable.explosive.small` | How many percent of a damage type reaches a size of unit. [Damage types and armor](trigscript-language.md#damage-types-and-armor) |
 | `memory.game.frame`, `memory.map.width`, `memory.vision.countdown` | Other values of the game. |
+| `memory.u8[address]`, `memory.u16[address]`, `memory.u32[address]` | One, two or four bytes of the game's memory, read and written. [Memory by address](trigscript-language.md#memory-by-address) |
 | `keyPressed(p, key)`, `keyHeld(p, key)`, `clicked(p, button)`, `on.key(key, fn)` | Keys and mouse buttons. [Keys](trigscript-language.md#keys-and-buttons) |
 | `mouse(p)`, `underMouse(p, filter?)`, `centerLocation(location, x, y)`, `bounds(location)` | The cursor's place on the map; the unit nearest it, or `null`; a location moved onto a point; where a location is now. |
 | `chatted(p, pattern)`, `on.chat(pattern, fn)` | `null`, or the values read out of a typed line. [Chat](trigscript-language.md#chat) |

@@ -1002,12 +1002,12 @@ The simulator models death counts, switches, preserve, the order of the trigger 
 game's arithmetic and the map's players. It has units: the ones placed on the map, then
 whatever `createUnit` makes, `giveUnits` hands over, `moveUnit` moves and `killUnitAt`
 kills, which `bring` and `command` count. It leaves out what it cannot know without the
-game: nothing walks, nothing fights and nothing is built, so no unit dies unless the
-script (or a test) kills it, and `on.attacked` runs only for a hit a test makes. Scores
-and the countdown read 0, and keys, clicks, the mouse and chat read as nothing. `stats()`
-starts from the map's own settings. A few numbers the simulator does not know, such as a
-weapon's cooldown, read 0, and Simulate says so at the line. The picture sets the two
-lists side by side.
+game: nothing walks, nothing fights, no spell is cast and nothing is built, so no unit
+dies unless the script (or a test) kills it, and `on.attacked` runs only for a hit a test
+makes. Scores and the countdown read 0, and keys, clicks, the mouse and chat read as
+nothing. `stats()` starts from the map's own settings. A few numbers the simulator does
+not know, such as a weapon's cooldown, read 0, and Simulate says so at the line. The
+picture sets the two lists side by side.
 
 ![What Simulate and the tests see, and what only the game has](images/trigscript-simulator.svg)
 
@@ -1415,7 +1415,7 @@ subtitle setting.
 | `locations.` | The map's locations by name; `Anywhere` and `NoLocation`. |
 | `switches.` | `Switch1` … `Switch256`, and any name the map sets. |
 | `aiScripts.` | The AI scripts by StarEdit name; a four-letter code as a string works too. |
-| `weapons.`, `upgrades.`, `techs.` | The game's weapons, upgrades and technologies, for `stats()`. |
+| `weapons.`, `upgrades.`, `techs.` | The game's weapons, upgrades and technologies, for `stats()`. `techs.` also names the spell for `u.cast()`. |
 | `colors.` | The player colours. |
 | `orders.` | What a unit can be doing, for `u.orderId` and `on.order`. |
 | `sounds.` | The map's sounds, for `playWav`. |
@@ -1457,7 +1457,8 @@ it.
 | `const u = createUnit(p, type, 1, location)` | The unit it made, or `null` when there was no room. [The unit `createUnit` makes](trigscript-language.md#the-unit-createunit-makes) |
 | `u.hp`, `u.shields`, `u.energy`, `u.kills`, `u.cooldown`, `u.buildTime`, `u.stim` …, `u.invincible` | Read and written. `u.hp = 0` kills. [A unit's fields](trigscript-language.md#a-units-fields) |
 | `u.maxHp`, `u.maxShields`, `u.owner`, `u.type`, `u.x`, `u.y`, `u.speed`, `u.burrowed`, `u.cloaked`, `u.underAttack`, `u.inTransport`, `u.orderId`, `u.orderTarget`, `u.orderTargetX`, `u.orderTargetY`, `u.moveTarget`, `u.orderState`, `u.queuedOrders`, `u.acidSpores`, `u.opticalFlare`, `u.morphingInto`, `a.distanceTo(b)` | Read only. |
-| `u.order(kind, location)`, `u.gather(target)`, `u.cast(tech, target)`, `u.stop()`, `u.give(player)`, `u.kill()`, `u.remove()`, `u.damage(n)`, `u.heal(n)`, `u.locate(location)` | What a unit can be told. `damage` and `heal` also take `{ percent }`; `damage` and `kill` take `{ by: P1 }`, whose kill it is. |
+| `u.order(kind, location)`, `u.gather(target)`, `u.stop()`, `u.give(player)`, `u.kill()`, `u.remove()`, `u.damage(n)`, `u.heal(n)`, `u.locate(location)` | What a unit can be told. `damage` and `heal` also take `{ percent }`; `damage` and `kill` take `{ by: P1 }`, whose kill it is. |
+| `u.cast(spell, target)`, `u.cast(spell, x, y)`, `u.cast(spell, location)` | Casts a spell at a unit, a point or the middle of a location. [Casting spells](trigscript-language.md#casting-spells) |
 | `on.created`, `on.died`, `on.killed`, `on.morphed`, `on.order` | A function run each time something happens to a unit. [Events](trigscript-language.md#events) |
 | `on.attacked(filter?, (u, amount, by) => …)` | A function run when another player's attack hurts a unit. [Hearing a hit](trigscript-language.md#hearing-a-hit) |
 | `stats(unitType)`, `stats(weapon)`, `stats(upgrade)`, `stats(tech)`, `stats(player)` | The game's tables. [The game's tables](trigscript-language.md#the-games-tables-and-memory) |
@@ -1469,7 +1470,7 @@ it.
 | `mouse(p)`, `underMouse(p, filter?)`, `centerLocation(location, x, y)`, `bounds(location)` | The cursor's place on the map; the unit nearest it, or `null`; a location moved onto a point; where a location is now. |
 | `chatted(p, pattern)`, `on.chat(pattern, fn)` | `null`, or the values read out of a typed line. [Chat](trigscript-language.md#chat) |
 | `local.player`, `local.camera`, `local.mouse`, `local.selected`, `local.card`, `local.screen`, `await sync(p, value)` | What only this computer knows, and sending it to every computer. [Local values](trigscript-language.md#what-only-one-computer-knows) |
-| `select(p, units)` | Makes these units the player's selection, up to twelve. |
+| `select(p, units)` | Makes these units the player's selection, up to twelve. [Selecting units for a player](trigscript-language.md#selecting-units-for-a-player) |
 | `` displayText(`… ${n} …`) ``, `name(p)`, `color(p)` | A text with numbers, a player's name and colour in it, for the current player. [Text](trigscript-language.md#text) |
 | `print(text, { to?, position? })` | The same for others, in the `"chat"` area or on the `"center"` line, which holds 217 bytes. |
 | `<line>`, `<span>`, `<bar>`, `<cell>`, `ui.lines(p, () => …)` | Lines of JSX, in a `.tsx` file. [Lines of JSX](trigscript-language.md#lines-of-jsx) |

@@ -191,8 +191,11 @@ Variables hold numbers, booleans, texts, units and players.
 (`p.lives -= 1`, `if (p.alive)`), nested records included. A declared type
 (`let p: { n: u8 } = { n: 0 }`, an `interface`, a `type`) is honoured. A record handed to
 a function reaches it by reference, and `p = { lives: 3, gold: 0, alive: true }` sets
-every field at once. Variables live in the game's memory while the map is played. They use
-no death counters or switches, and add no triggers to the list.
+every field at once. Giving one record to another, `t.cur = a`, copies its fields, so it
+is an error to change one of the two and then read the other. Write `t.cur = { ...a }` for
+a copy, or go on with one name. To keep what was in `t.cur` before it gets another record,
+copy it first: `const old = { ...t.cur }`. Variables live in the game's memory while the
+map is played. They use no death counters or switches, and add no triggers to the list.
 
 A number, a text, a boolean, a unit or a player may be declared without a value and given
 one later: `let n: number;`. A list, a `Map`, a record or an instance needs its first
@@ -325,6 +328,9 @@ stored into one is an error.
   decimals and is taken as written, so `Math.ceil(100 * 0.07)` is 7, where JavaScript
   gives 8. Without the rounding, `gold * 1.1` is a fixed number, and past 32 767 it is
   wrong. Nothing warns about that.
+- A rate such as 0.7 is not exact in a variable. With `let rate = 0.7`,
+  `Math.floor(10 * rate)` is 6, and the editor marks the line "can be one off". Keep such
+  a rate in percent: with `let percent = 70`, `Math.floor(10 * percent / 100)` is 7.
 
 ```ts
 program(() => {
@@ -458,10 +464,13 @@ program(() => {
 - A record with an array in it takes that array along when it leaves its list, so
   `const s = squads.shift()` is an error for one. Read what you need of `squads[0]` first,
   and then write `squads.shift();` on its own line.
-- A record handed to a [task](#tasks) is a place in the list. If the list changes while
-  the task waits, the task can go on with another record. Hand it the record's `id` and
-  look it up after each wait, `foes.find((f) => f.id === id)`, or make the record an
-  instance of a [class](#classes).
+- Give a record a name before you hand it to a [task](#tasks):
+  `const boss = foes[1]; start(burn(boss));`. The task then keeps that record, even if the
+  list changes while the task waits. Without the name, `start(burn(foes[1]))` is an error
+  if the list may change.
+- A name is not enough in a loop, nor in a function or an event's handler if the list may
+  change. There, make the records instances of a [class](#classes), or keep the record's
+  `id` and look it up again after each wait: `foes.find((f) => f.id === id)`.
 
 **An array of units** keeps the units themselves: `const squad: Unit[] = []`,
 `squad.push(u)`, `squad[i].hp = 10`, `squad.pop()?.kill()`. Unlike a loop over the game's
@@ -804,9 +813,11 @@ it is declared decides when the game is asked:
 **A loop runs to the end within the frame.** `while (i < 10) { …; i++; }` does all ten
 rounds at once. So a loop that never ends and never sleeps would never give the frame
 back, and the game would freeze. The editor refuses a loop that it can see never ends, and
-says where to put a `sleep(frames(1))`. It accepts any loop with a `break` in it, so check
-those yourself: `while (true) { if (kills(P1, units.ZergZergling) >= 10) break; }` freezes
-the game, because no unit can die before the frame is over.
+says where to put a `sleep(frames(1))`. It also refuses
+`while (true) { if (kills(P1, units.ZergZergling) >= 10) break; }`, because no unit can
+die before the frame is over. It does not find every such loop:
+`while (true) { n -= 1; if (n > 5) break; }` is accepted, because the loop changes `n`,
+and freezes the game if `n` starts at 3.
 
 A `for` whose start, bound and step are known when the script is applied, such as
 `for (let i = 0; i < 3; i++)`, is **written out round by round**, with `i` a plain value
@@ -1245,10 +1256,13 @@ program(() => {
 The first text is shown each time Player 1 comes to the beacon, the second once in the
 game.
 
-A `rose()` or `once()` has one memory for the place where it is written. In a loop over
-units, or in the handler of an event, all the units share it: with two bosses, only the
-first to fall below 100 hit points sets off `once(u.hp < 100)`. To do something once for
-each unit, keep the units it was done for in a `Set`:
+A `rose()` or `once()` has one memory for the place where it is written. In a loop that is
+[written out](#control-flow) round by round, or one over a [generator](#generators), each
+round has its own, so `once()` can be true once in each. For once in all, use a variable
+made before the loop. In a loop over units, or in the handler of an event, all the units
+share it: with two bosses, only the first to fall below 100 hit points sets off
+`once(u.hp < 100)`. To do something once for each unit, keep the units it was done for in
+a `Set`:
 
 ```ts
 program(() => {
@@ -1277,7 +1291,8 @@ variable: write `let angry = shared(false)` at the top of the file, and
 `if (!angry && u.hp < 100) { angry = true; … }` in the handler.
 
 In a [task](#tasks) or an `async` handler, use a variable declared inside it in place of
-`once()`. A `once()` there may have been used up by an earlier task.
+`once()`. A `once()` there may have been used up by an earlier task. A `rose()` there
+stays false if the condition was already true for an earlier task. The editor marks both.
 
 ## Owners and per-player programs
 
@@ -1340,10 +1355,13 @@ program(async () => {
   `isHost(CurrentPlayer)` is true for Player 1.
 - `TEAM.includes(CurrentPlayer)`, `TEAM.indexOf(CurrentPlayer)` and
   `switch (CurrentPlayer)` look for that player.
-- `lives[CurrentPlayer]` is that player's own place in the list. The list needs a place
-  for every player the program runs for, and a list with too few is an error. A
-  `Record<Player, number>` works the same way, and so does `BONUS.get(CurrentPlayer)` of a
-  `Map` made outside the program.
+- `lives[CurrentPlayer]` is that player's own place in the list, with Player 1's first.
+  Give the list a place for every player the program runs for. If a list of numbers that
+  nothing changes is too short, write `START[CurrentPlayer] ?? 0` for the players it
+  leaves out. Other lists that are too short are an error, except one whose length
+  changes, with `push()`, `pop()` or `list = […]`: there the missing place reads 0.
+- A `Record<Player, number>` works the same way, and so does `BONUS.get(CurrentPlayer)` of
+  a `Map` made outside the program.
 - Player 1 is kept as the number 0, and so is a place with no player in it. Where a
   program cannot tell the two apart, for example in the keys of a `Map` of players that a
   loop goes through, a comparison with `CurrentPlayer` is false for Player 1 even where it
@@ -1362,8 +1380,18 @@ program(() => {
 }, { owner: [P1, P2] });
 ```
 
-Ask about `CurrentPlayer` inside a program. Outside one it is an error, since only the
-game knows which player the program is running for.
+Compare `CurrentPlayer`, or use it as a place in a list, only inside a program. Outside
+one that is an error, since only the game knows which player it is. A `trigger()` can give
+ore to `CurrentPlayer`, but it cannot look up `START[CurrentPlayer]`. Where each player
+needs a different number, make a trigger for each:
+
+```ts
+const START = [50, 75];
+
+for (const p of [P1, P2]) {
+  trigger(p, [always()], [setResources(p, "add", START[p], "ore")]);
+}
+```
 
 **As a number, `CurrentPlayer` is 13**, whichever player the program is running for. Do
 not calculate with it or put it in a text: `CurrentPlayer + 1` is 14, and
@@ -1371,24 +1399,17 @@ not calculate with it or put it in a text: `CurrentPlayer + 1` is 14, and
 `${name(CurrentPlayer)}`. For the player's number, keep the numbers in a list:
 
 ```ts
-let slot = shared([1, 2]);
+const NUMBERS = [1, 2];
 
 program(() => {
-  print(`You are Player ${slot[CurrentPlayer]}`);
+  print(`You are Player ${NUMBERS[CurrentPlayer]}`);
 }, { owner: [P1, P2] });
 ```
 
-These go by the number 13 and do not find the player:
-
-| Does not work | Write |
-| --- | --- |
-| `START[CurrentPlayer]`, where `const START = [10, 20]` is a list that nothing changes | A `Map` as above, or `let start = shared([10, 20])` and `start[CurrentPlayer]` |
-| `CurrentPlayer` as the place in a list whose length changes, with `push()`, `pop()` or `list = […]` | A list with all its places written out |
-| `CurrentPlayer` as a key of a `Map<number, …>` made in the program | A `Record<Player, number>` |
-
-A `Map<Player, …>` or a `Set<Player>` made inside a program does not take `CurrentPlayer`
-as a key, and the error says so. In a per-player program use a plain variable, which is
-already one per player.
+A `Map<number, …>` made in a program takes `CurrentPlayer` as the key 13, the same for
+every player, and the editor warns about it. A `Map<Player, …>` or a `Set<Player>` made in
+a program does not take `CurrentPlayer` at all. In a per-player program use a plain
+variable, which is already one per player.
 
 ### Variables that programs share
 
@@ -1440,10 +1461,11 @@ program(() => {
 
 `before` is each player's own, and `total` is one number for both.
 
-A shared variable holds a number, a boolean, or a list of either. If a number starts whole
-and gets a fraction later, write its type: `let speed: fixed = shared(1)`. A shared list
-keeps its length, so write out every place at the start, as in `shared([0, 0, 0])` or
-`shared(new Array(12).fill(0))`. `push` is an error.
+A shared variable holds a number, a boolean, a player, or a list of one of these. If a
+number starts whole and gets a fraction later, write its type:
+`let speed: fixed = shared(1)`. A shared list keeps its length, so write out every place
+at the start, as in `shared([0, 0, 0])` or `shared(new Array(12).fill(0))`. `push` is an
+error.
 
 It gets its first value once, when the game starts, and that value has to be one the
 script knows. A `shared()` inside a loop is not set back on the next round, nor on another
@@ -1454,9 +1476,10 @@ program runs its players in slot order. A program that runs later sees a change 
 same frame. One that has already run sees it on the next frame.
 
 A plain `let` at the top of a file, without `shared()`, is a value of the script. A
-program can read it, and gets an error if it tries to change it. To share a player, write
-the type: `let turn: Player = shared(P1)`. Without it, `turn == CurrentPlayer` is never
-true.
+program can read it, and gets an error if it tries to change it.
+
+`let turn = shared(P1)` shares a player. `turn == CurrentPlayer` is then true for the
+player whose turn it is.
 
 In a script of several files, export the variable and import it where it is read.
 TypeScript does not let a file assign to something it imported, so change it through a
@@ -1681,12 +1704,11 @@ a Terran building under a third burns, so heal it after.
 - `gather(target)`, which sends an SCV, Probe or Drone to mine a mineral field, or to
   gather from a Refinery, Extractor or Assimilator. Any other unit, or any other target,
   is left as it is;
-- `cast(techs.Restoration, target)`, a Medic's Restoration at a unit. It is the only spell
-  `cast` takes: any other technology is an error when the script is built;
+- `cast(techs.PsionicStorm, target)`, which casts a spell at a unit, a point or a location
+  ([Casting spells](#casting-spells));
 - `stop()`, which makes the unit give up its order where it stands;
-- `give(player)`, `kill()`, `remove()`. After a `give`, count the new owner's units with a
-  location, `countUnits(P2, units.TerranMarine, locations.Anywhere)`: without one, the
-  game's own count does not include the unit, and is one too few once it dies;
+- `give(player)`, `kill()`, `remove()`. `give` hands over that unit alone: what is inside
+  a transport, a Bunker or a Carrier stays with its old player;
 - `damage(n)` and `heal(n)`, or `{ percent: 50 }` of the type's maximum. Damage goes
   straight to the hit points, past shields and armor. `damage(n, { by: P1 })` and
   `kill({ by: P1 })` make it Player 1's kill ([Damage and kills in a player's
@@ -1694,20 +1716,102 @@ a Terran building under a third burns, so heal it after.
 - `locate(location)`, which centres a location on the unit so that `createUnit` and the
   other actions can happen where it stands.
 
-`gather`, `cast` and `stop` skip the checks the game makes when a player gives the same
-order. `gather` does not ask whose gas building it is or whether it is finished, and
-`cast` does not ask whether Restoration is researched or the Medic has the energy (the
-game drops a cast it has no energy for, and walks the Medic into range). A unit that is
-burrowed, or loaded in a transport or a Bunker, is left as it is by all three.
+`gather` does not ask whose gas building it is or whether it is finished. A unit that is
+burrowed, or loaded in a transport or a Bunker, is left as it is by `gather`, `cast` and
+`stop`.
+
+Functions take and return units (`function weakest(): Unit | null`), and `a == b` says
+whether two are the same unit.
+
+### Casting spells
+
+`cast()` takes the spell and what to cast it at: a unit, a point in pixels, or the middle
+of a location.
+
+```ts
+program(() => {
+  const templar = first({ owner: P1, type: units.ProtossHighTemplar });
+  const enemy = first({ owner: P2, type: units.ZergHydralisk });
+  if (templar && enemy) templar.cast(techs.PsionicStorm, enemy);
+
+  const vessel = first({ owner: P1, type: units.TerranScienceVessel });
+  if (vessel) vessel.cast(techs.EMPShockwave, vessel.x + 64, vessel.y);
+
+  const arbiter = first({ owner: P1, type: units.ProtossArbiter });
+  if (arbiter) arbiter.cast(techs.Recall, locations.Base);
+});
+```
+
+The spell does not have to be researched. It costs its usual energy, and the caster walks
+into range first. A caster without enough energy goes on with what it was doing.
+
+| Cast at | Spells |
+| --- | --- |
+| A unit, a point or a location | `DarkSwarm`, `DisruptionWeb`, `EMPShockwave`, `Ensnare`, `Maelstrom`, `Plague`, `PsionicStorm`, `Recall`, `ScannerSweep`, `StasisField` |
+| A unit only | `Consume`, `DefensiveMatrix`, `Feedback`, `Hallucination`, `Healing`, `Infestation`, `Irradiate`, `Lockdown`, `MindControl`, `OpticalFlare`, `Parasite`, `Restoration`, `SpawnBroodlings`, `YamatoGun` |
+| A point or a location only | `SpiderMines` |
+
+**A unit can cast another unit's spells.** Any unit that has a spell in the game, heroes
+included, can cast nearly every spell in the table. A Ghost can cast Dark Swarm, for
+example. The limits are:
+
+- Infestation needs a Queen, Healing needs a Medic, and Spider Mines need a Vulture that
+  has mines left.
+- A Comsat Station casts only Scanner Sweep, and a Vulture lays only Spider Mines.
+- A Dark Templar can cast too. Other units with no spell of their own, such as a Marine,
+  do nothing.
+
+**A loop can call `cast()` every frame.** Calling it again does not interrupt a spell the
+unit has begun, or charge for it twice. Ask first whether the spell is still needed, or
+the caster spends all its energy on the same unit. This keeps a Defensive Matrix on a
+Marine at the gate:
+
+```ts
+program(() => {
+  while (true) {
+    const vessel = first({ owner: P1, type: units.TerranScienceVessel });
+    const marine = first({ owner: P1, type: units.TerranMarine, at: locations.Gate });
+    if (vessel && marine && marine.matrix == 0) vessel.cast(techs.DefensiveMatrix, marine);
+    sleep(frames(1));
+  }
+});
+```
+
+- At a target the spell does not work on, such as Lockdown at a Marine, nothing is cast
+  and no energy is spent, but the caster loses the order it had. Check the target's type
+  first.
+- If the target is cloaked or burrowed and the caster cannot see it, the caster waits
+  until you call `u.stop()` on it. A Vulture waits in the same way when something stands
+  where the mine should go.
+- Computer players' units do not cast Stasis Field or Plague at a point or a location.
+  Give them a unit.
+- Siege Mode, Burrowing, Personnel Cloaking, Cloaking Field and Stim Packs have no target,
+  so `cast()` refuses them. For Stim Packs, write `u.stim = 37; u.damage(10);`, which is
+  about 12 seconds of the effect for the usual 10 hit points.
+
+Simulate gives the order but casts nothing. To see what a spell does, run a [test in the
+game](trigscript.md#tests-in-the-game).
+
+### Selecting units for a player
 
 `select(player, unit)` or `select(player, [a, b])` makes those units the player's
 selection: the panel shows them, and the player's next orders go to them. The game draws
 no selection circles under them. Write the units out in the list, one to twelve of them;
 an array kept in a variable is an error. A unit that dies or is removed leaves the
-selection, and the others stay.
+selection, and the others stay. The player's next click or drag replaces the selection as
+usual.
 
-Functions take and return units (`function weakest(): Unit | null`), and `a == b` says
-whether two are the same unit.
+**Right clicks may need one click from the player first.** A right click gives an order
+only if the units the player last selected by hand were their own and at least one of them
+is still alive. So after a `select()` at the start of the game, or when a new hero
+replaces a dead one, a right click does nothing until the player has clicked one of their
+units. Tell them to, with a line such as `print("Click your hero")`.
+
+**Call `select()` when the choice changes, not every frame.** For one frame after each
+call, the game can crash or drop a unit from the selection. It happens when something the
+player had selected by hand is lost or changes in that frame: a building burns down, or a
+unit dies of Irradiate, is mind controlled, merges into an Archon or starts to morph. A
+very quick click in that frame can do it too.
 
 ### Units kept across a wait
 
@@ -2540,7 +2644,8 @@ the current player. `print(text, { to, position })` shows it to someone else (a 
 `AllPlayers` or a force), or, with `position: "center"`, on the line in the middle of the
 screen where the game's own messages appear. That line holds 217 bytes (a letter is 1, a
 Korean character 3). A longer text written in the script is an error, and a made one is
-cut there, at the end of a character. A boolean or a condition of the game in a text is
+cut there, at the end of a character. In the chat area an empty text shows no line at all.
+For an empty line, write `print(" ")`. A boolean or a condition of the game in a text is
 `true` or `false`, as it is when the text is shown. A player in a text is a number that
 counts from 0, so Player 1 is 0: write `${p + 1}`, or `${name(p)}` for a player the script
 names. A program's texts never take a string of the map you edit: the build gives them
@@ -2722,7 +2827,7 @@ for each, with an example and everything it holds.
 | [`trigscript/screen`](trigscript-library.md#screen) | A grid of pixels on the map and the minimap |
 | [`trigscript/music`](trigscript-library.md#music) | Instruments, patterns and songs |
 | [`trigscript/workers`](trigscript-library.md#workers) | New workers rallied to minerals or gas start gathering, and idle workers get a light |
-| [`trigscript/spells`](trigscript-library.md#spells) | Medics that cast Restoration on their own |
+| [`trigscript/spells`](trigscript-library.md#spells) | Medics that cast Restoration on their own. For other spells, see [Casting spells](#casting-spells) |
 
 `fog`, `screen` and `markIdleWorkers()` each take one of the map's first 63 locations that
 the map does not use, and `cutscene` takes two, with `reserveLocation(why)`. A script of
